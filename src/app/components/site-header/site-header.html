@@ -1,0 +1,116 @@
+<header class="site-header">
+  <!-- Banner Masthead oficial de Noticiero Médico -->
+  <div class="masthead-wrap">
+    <div class="nm-site-container masthead-inner">
+      <a routerLink="/" class="masthead-link" [attr.aria-label]="settings().site_name + ' - Inicio'">
+        <img
+          [src]="settings().masthead_image_url || '/images/logo-noticiero-medico.png'"
+          [alt]="settings().site_name + ' — ' + settings().tagline"
+          class="masthead-banner"
+        />
+      </a>
+    </div>
+  </div>
+
+  <!-- Barra de navegación principal -->
+  <div class="main-nav-bar">
+    <div class="nm-site-container nav-inner">
+      <button
+        type="button"
+        class="mobile-toggle"
+        [attr.aria-expanded]="mobileMenuOpen()"
+        aria-label="Abrir menú de navegación"
+        (click)="toggleMobileMenu()"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          @if (!mobileMenuOpen()) {
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          } @else {
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          }
+        </svg>
+        <span>Menú</span>
+      </button>
+
+      <nav class="primary-nav" [class.open]="mobileMenuOpen()" aria-label="Navegación principal">
+        <ul class="nav-list">
+          <li>
+            <a
+              routerLink="/"
+              routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              (click)="closeMobileMenu()"
+            >
+              Inicio
+            </a>
+          </li>
+          <li>
+            <a routerLink="/quienes-somos" routerLinkActive="active" (click)="closeMobileMenu()">
+              Quienes somos
+            </a>
+          </li>
+          <li>
+            <a routerLink="/contenido" routerLinkActive="active" (click)="closeMobileMenu()">
+              Contenido
+            </a>
+          </li>
+          <li>
+            <a routerLink="/contacto" routerLinkActive="active" (click)="closeMobileMenu()">
+              Contacto
+            </a>
+          </li>
+          <li class="mobile-admin-item">
+            <a routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">
+              Administrador
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="social-links" aria-label="Redes sociales">
+          <a
+            href="https://www.facebook.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="social-icon"
+            title="Facebook"
+            aria-label="Facebook de Noticiero Médico"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z" />
+            </svg>
+          </a>
+          <a
+            href="https://x.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="social-icon"
+            title="X (Twitter)"
+            aria-label="X de Noticiero Médico"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+            </svg>
+          </a>
+        </div>
+
+        <a
+          routerLink="/admin"
+          routerLinkActive="admin-active"
+          class="admin-btn"
+          (click)="closeMobileMenu()"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" />
+          </svg>
+          <span>Administrador</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</header>

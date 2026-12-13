@@ -1,0 +1,87 @@
+<div class="contact-page">
+  <div class="nm-blog-container">
+    <div class="contact-card">
+      <div class="contact-intro">
+        <span class="kicker">Redacción</span>
+        <h1>Contacto</h1>
+        <p>
+          ¿Deseas enviar un artículo científico, anunciar un congreso médico en nuestra agenda o
+          comunicarte con el comité editorial de Noticiero Médico Ecuador? Escríbenos a través del
+          siguiente formulario.
+        </p>
+
+        <div class="contact-info-list">
+          <div>
+            <strong>Sede editorial</strong>
+            <span>Quito, Ecuador</span>
+          </div>
+          <div>
+            <strong>Cobertura</strong>
+            <span>Salud pública, ciencia médica, especialidades clínicas y gremiales</span>
+          </div>
+        </div>
+      </div>
+
+      <form class="contact-form" (ngSubmit)="onSubmit()">
+        <label>
+          <span>Nombre completo *</span>
+          <input
+            type="text"
+            name="name"
+            required
+            placeholder="Ej. Dra. María Fernanda López"
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event)"
+          />
+        </label>
+
+        <label>
+          <span>Correo electrónico *</span>
+          <input
+            type="email"
+            name="email"
+            required
+            placeholder="correo@ejemplo.com"
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+          />
+        </label>
+
+        <label>
+          <span>Asunto</span>
+          <input
+            type="text"
+            name="subject"
+            placeholder="Envío de artículo / Agenda médica / Consulta general"
+            [ngModel]="subject()"
+            (ngModelChange)="subject.set($event)"
+          />
+        </label>
+
+        <label>
+          <span>Mensaje *</span>
+          <textarea
+            name="message"
+            rows="5"
+            required
+            placeholder="Escribe tu mensaje..."
+            [ngModel]="message()"
+            (ngModelChange)="message.set($event)"
+          ></textarea>
+        </label>
+
+        @if (feedback(); as fb) {
+          <p class="form-feedback" [class.error]="!fb.ok">{{ fb.message }}</p>
+        }
+
+        <button
+          type="submit"
+          class="nm-btn-primary"
+          [disabled]="sending() || !name().trim() || !email().trim() || !message().trim()"
+        >
+          {{ sending() ? 'Enviando...' : 'Enviar mensaje' }}
+        </button>
+      </form>
+    </div>
+  </div>
+</div>

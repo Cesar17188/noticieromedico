@@ -1,0 +1,111 @@
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Title } from '@angular/platform-browser';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { combineLatest } from 'rxjs';
+import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
+import { PostCardComponent } from '../../components/post-card/post-card';
+import { BlogPost, Category } from '../../models/blog.models';
+import { BlogService } from '../../services/blog.service';
+
+const PAGE_SIZE = 12;
+
+@Component({
+  selector: 'app-blog-feed',
+  standalone: true,
+  imports: [RouterLink, BlogCategoryNavComponent, PostCardComponent],
+  templateUrl: './blog-feed.html',
+  styleUrl: './blog-feed.scss',
+})
+export class BlogFeedComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly blogService = inject(BlogService);
+  private readonly titleService = inject(Title);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly posts = signal<BlogPost[]>([]);
+  protected readonly totalPosts = signal(0);
+  protected readonly categories = signal<Category[]>([]);
+  protected readonly popularTags = signal<{ name: string; count: number }[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly loadingMore = signal(false);
+
+  protected readonly activeCategorySlug = signal<string | null>(null);
+  protected readonly activeTag = signal<string | null>(null);
+  protected readonly searchQuery = signal<string>('');
+
+  protected readonly activeCategory = computed(() => {
+    const slug = this.activeCategorySlug();
+    return slug ? (this.categories().find((c) => c.slug === slug) ?? null) : null;
+  });
+
+  protected readonly remainingCount = computed(() =>
+    Math.max(0, this.totalPosts() - this.posts().length),
+  );
+  protected readonly hasMore = computed(() => this.remainingCount() > 0);
+
+  ngOnInit(): void {
+    void this.blogService.getCategories().then((cats) => this.categories.set(cats));
+    void this.blogService.getPopularTags(18).then((tags) => this.popularTags.set(tags));
+
+    combineLatest([this.route.paramMap, this.route.queryParamMap])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([params, queryParams]) => {
+        const categorySlug = params.get('slug');
+        const tag = params.get('tag');
+        const q = queryParams.get('q') ?? '';
+
+        this.activeCategorySlug.set(categorySlug);
+        this.activeTag.set(tag);
+        this.searchQuery.set(q);
+        void this.loadFirstPage(categorySlug ?? undefined, tag ?? undefined, q || undefined);
+      });
+  }
+
+  private async loadFirstPage(categorySlug?: string, tag?: string, query?: string): Promise<void> {
+    this.loading.set(true);
+    const page = await this.blogService.getPostsPage({
+      categorySlug,
+      tag,
+      query,
+      limit: PAGE_SIZE,
+      offset: 0,
+    });
+    this.posts.set(page.items);
+    this.totalPosts.set(page.total);
+    this.loading.set(false);
+
+    if (categorySlug) {
+      const cats =
+        this.categories().length > 0 ? this.categories() : await this.blogService.getCategories();
+      const matched = cats.find((c) => c.slug === categorySlug);
+      this.titleService.setTitle(
+        `${matched?.name ?? categorySlug} | Contenido · Noticiero Médico Ecuador`,
+      );
+    } else if (tag) {
+      this.titleService.setTitle(`Etiqueta: ${tag} | Noticiero Médico Ecuador`);
+    } else if (query) {
+      this.titleService.setTitle(`Resultados para "${query}" | Noticiero Médico Ecuador`);
+    } else {
+      this.titleService.setTitle('Contenido | Noticiero Médico Ecuador');
+    }
+  }
+
+  protected async loadMore(): Promise<void> {
+    if (this.loadingMore() || !this.hasMore()) return;
+    this.loadingMore.set(true);
+    try {
+      const page = await this.blogService.getPostsPage({
+        categorySlug: this.activeCategorySlug() ?? undefined,
+        tag: this.activeTag() ?? undefined,
+        query: this.searchQuery() || undefined,
+        limit: PAGE_SIZE,
+        offset: this.posts().length,
+      });
+      this.posts.update((curr) => [...curr, ...page.items]);
+      this.totalPosts.set(page.total);
+    } finally {
+      this.loadingMore.set(false);
+    }
+  }
+}

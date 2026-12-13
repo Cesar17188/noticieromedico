@@ -1,0 +1,2161 @@
+<div class="admin-page">
+  <div class="nm-site-container">
+    <!-- Encabezado principal del Módulo Administrador -->
+    <header class="admin-header">
+      <div>
+        <span class="kicker">Módulo de Administrador &middot; Noticiero Médico</span>
+        <h1>Gestión Editorial y Visual del Blog</h1>
+      </div>
+
+      <div class="header-right">
+        <div
+          class="status-pill"
+          [class.connected]="supabase.connectionState() === 'connected'"
+          [class.error]="supabase.connectionState() === 'error'"
+        >
+          <span class="status-dot"></span>
+          @switch (supabase.connectionState()) {
+            @case ('connected') {
+              Conectado a Supabase
+            }
+            @case ('checking') {
+              Verificando conexión...
+            }
+            @case ('error') {
+              Sin conexión con Supabase
+            }
+            @default {
+              Modo demostración local
+            }
+          }
+        </div>
+        <a routerLink="/" class="nm-btn-outline btn-compact">Ver blog en vivo &rarr;</a>
+      </div>
+    </header>
+
+    @if (supabase.connectionState() === 'error') {
+      <div class="setup-notice error-notice">
+        <div>
+          <strong>No se pudo conectar con Supabase:</strong>
+          {{ supabase.lastConnectionError() || 'Error de red o permisos.' }}
+          Revisa tu conexión a internet, la consola del navegador (F12) o si el proyecto en Supabase está pausado.
+        </div>
+        <button type="button" class="nm-btn-outline btn-compact" (click)="retrySupabaseConnection()">
+          Reintentar conexión
+        </button>
+      </div>
+    } @else if (!supabase.isConfigured) {
+      <div class="setup-notice">
+        <strong>Modo demostración activo:</strong> Todos los cambios (categorías, entradas destacadas,
+        tipografía, tablas, superíndices, etiquetas, SEO y diseño visual) se guardan en tiempo real en
+        tu navegador. Cuando conectes Supabase en <code>src/environments/environment.ts</code> y
+        ejecutes <code>supabase/schema.sql</code>, el mismo panel trabajará directo contra PostgreSQL y Storage.
+      </div>
+    }
+
+    @if (!canEdit) {
+      @if (supabase.isAuthenticated() && !supabase.canAccessAdmin()) {
+        <section class="panel-card">
+          <h2>Acceso editorial restringido</h2>
+          <p class="muted-desc">
+            Iniciaste sesión como <strong>{{ supabase.user()?.email }}</strong> con rol
+            <span class="role-badge">{{ supabase.role() }}</span>. Solo los roles
+            <strong>admin</strong>, <strong>escritor</strong> y <strong>ayudante</strong> pueden
+            gestionar el blog. Solicita a un administrador actualizar tu rol en
+            <code>public.profiles</code>.
+          </p>
+          <button type="button" class="nm-btn-outline" (click)="onLogout()">Cerrar sesión</button>
+        </section>
+      } @else {
+        <section class="panel-card">
+          <h2>Iniciar sesión en Supabase Auth</h2>
+          <p class="muted-desc">
+            Usa las credenciales creadas en Authentication &rarr; Users de tu proyecto Supabase.
+          </p>
+
+          <form class="admin-form narrow-form" (ngSubmit)="onLogin()">
+            <label>
+              <span>Correo electrónico</span>
+              <input
+                type="email"
+                name="email"
+                required
+                [ngModel]="loginEmail()"
+                (ngModelChange)="loginEmail.set($event)"
+              />
+            </label>
+            <label>
+              <span>Contraseña</span>
+              <input
+                type="password"
+                name="password"
+                required
+                [ngModel]="loginPassword()"
+                (ngModelChange)="loginPassword.set($event)"
+              />
+            </label>
+
+            @if (loginError()) {
+              <p class="error-msg">{{ loginError() }}</p>
+            }
+
+            <button type="submit" class="nm-btn-primary" [disabled]="signingIn()">
+              {{ signingIn() ? 'Verificando...' : 'Ingresar al Administrador' }}
+            </button>
+          </form>
+        </section>
+      }
+    } @else {
+      @if (supabase.isAuthenticated()) {
+        <div class="session-bar">
+          <div class="session-info">
+            <span>Sesión activa: <strong>{{ supabase.user()?.email }}</strong></span>
+            <span class="role-badge">{{ supabase.role() }}</span>
+          </div>
+          <button type="button" class="nm-btn-outline btn-compact" (click)="onLogout()">
+            Cerrar sesión
+          </button>
+        </div>
+      }
+
+      <!-- Pestañas del Módulo Administrador (filtradas por rol RBAC) -->
+      <nav class="admin-tabs" aria-label="Secciones de administración">
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'dashboard'"
+          (click)="setTab('dashboard')"
+        >
+          Dashboard
+        </button>
+
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'posts'"
+          (click)="setTab('posts')"
+        >
+          Entradas del Blog ({{ dashboard()?.total_posts ?? totalPosts() }})
+        </button>
+
+        @if (supabase.canManageCategories()) {
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="activeTab() === 'categories'"
+            (click)="setTab('categories')"
+          >
+            Categorías y Destacados ({{ categories().length }})
+          </button>
+        }
+
+        @if (supabase.canEditVisualSettings()) {
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="activeTab() === 'intro'"
+            (click)="setTab('intro')"
+          >
+            Introducción del Mes
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="activeTab() === 'visual'"
+            (click)="setTab('visual')"
+          >
+            Diseño Visual del Portal
+          </button>
+        }
+
+        @if (supabase.canManageUsers()) {
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="activeTab() === 'team'"
+            (click)="setTab('team')"
+          >
+            Equipo y Roles ({{ profiles().length }})
+          </button>
+        }
+      </nav>
+
+      <!-- ====================================================================
+           PESTAÑA 0: DASHBOARD EDITORIAL Y ANALÍTICA (PANTALLA INICIAL)
+           ==================================================================== -->
+      @if (activeTab() === 'dashboard') {
+        @if (loadingDashboard() && !dashboard()) {
+          <section class="panel-card">
+            <p class="empty-note">Cargando métricas del portal...</p>
+          </section>
+        } @else if (dashboard(); as m) {
+          <!-- Accesos rápidos directos: Publicadas, Borradores y Nueva entrada -->
+          <section class="dash-actions-bar">
+            <button type="button" class="dash-action-card primary" (click)="startNewPost()">
+              <span class="action-kicker">Acción rápida</span>
+              <strong>+ Nueva entrada</strong>
+              <small>Redactar y publicar o guardar borrador</small>
+            </button>
+
+            <button
+              type="button"
+              class="dash-action-card doc-import-card"
+              (click)="openWordImporter()"
+            >
+              <span class="action-kicker">Word / Google Docs</span>
+              <strong>Importar documento (.docx)</strong>
+              <small>Detecta Sección, Título, Subtítulo y Cuerpo automáticamente &rarr;</small>
+            </button>
+
+            <button
+              type="button"
+              class="dash-action-card"
+              (click)="openPostsByStatus('published')"
+            >
+              <span class="action-kicker">En línea</span>
+              <strong>Entradas subidas ({{ m.published_posts | number }})</strong>
+              <small>Ver, editar y gestionar publicaciones activas &rarr;</small>
+            </button>
+
+            <button
+              type="button"
+              class="dash-action-card draft-card"
+              (click)="openPostsByStatus('draft')"
+            >
+              <span class="action-kicker">Revisión previa</span>
+              <strong>Borradores ({{ m.draft_posts | number }})</strong>
+              <small>Revisar entradas pendientes antes de publicar &rarr;</small>
+            </button>
+          </section>
+
+          <!-- Tarjetas KPI principales -->
+          <section class="kpi-grid" aria-label="Indicadores clave del portal">
+            <article class="kpi-card">
+              <span class="kpi-label">Total noticias subidas</span>
+              <strong class="kpi-value">{{ m.total_posts | number }}</strong>
+              <span class="kpi-sub">
+                {{ m.published_posts | number }} publicadas &middot; {{ m.draft_posts | number }} borradores
+              </span>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-label-row">
+                <span class="kpi-label">Visitantes únicos</span>
+                <span class="kpi-tag" [class.live]="!m.is_estimated_traffic">
+                  {{ m.is_estimated_traffic ? 'Estimado' : 'En vivo' }}
+                </span>
+              </div>
+              <strong class="kpi-value">{{ m.unique_visitors | number }}</strong>
+              <span class="kpi-sub">
+                {{ m.total_views | number }} visualizaciones acumuladas
+              </span>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-label-row">
+                <span class="kpi-label">Lectores únicos</span>
+                <span class="kpi-tag" [class.live]="!m.is_estimated_traffic">
+                  {{ m.is_estimated_traffic ? 'Estimado' : 'En vivo' }}
+                </span>
+              </div>
+              <strong class="kpi-value">{{ m.unique_readers | number }}</strong>
+              <span class="kpi-sub">
+                Usuarios que abrieron al menos un artículo
+              </span>
+            </article>
+
+            <article class="kpi-card">
+              <span class="kpi-label">Tiempo medio de lectura</span>
+              <strong class="kpi-value">{{ m.avg_reading_minutes }} min</strong>
+              <span class="kpi-sub">
+                @if (m.avg_real_read_seconds >= 5) {
+                  Sesión real promedio: {{ formatReadSeconds(m.avg_real_read_seconds) }}
+                } @else {
+                  Promedio estimado por artículo publicado
+                }
+              </span>
+            </article>
+
+            <article class="kpi-card">
+              <span class="kpi-label">Publicadas últimos 30 días</span>
+              <strong class="kpi-value">{{ m.posts_last_30_days | number }}</strong>
+              <span class="kpi-sub">Ritmo editorial mensual actual</span>
+            </article>
+
+            <article class="kpi-card">
+              <span class="kpi-label">Comunidad e interacción</span>
+              <strong class="kpi-value">{{ m.total_contacts | number }}</strong>
+              <span class="kpi-sub">
+                {{ m.total_likes | number }} me gusta &middot; {{ m.total_comments | number }} comentarios
+              </span>
+            </article>
+          </section>
+
+          @if (m.is_estimated_traffic && supabase.isConfigured) {
+            <div class="dash-info-tip">
+              <strong>Analítica en tiempo real lista para activar:</strong>
+              Visitantes únicos y lectores únicos se están estimando desde las vistas históricas.
+              Si ejecutas la <strong>Sección 10</strong> de <code>supabase/schema.sql</code> en tu
+              SQL Editor, el portal comenzará a registrar visitantes únicos, lectores únicos y
+              tiempo real de permanencia por artículo en <code>public.page_visits</code>.
+            </div>
+          }
+
+          <!-- Panel inferior en 2 columnas: Top leídas + Borradores + Categorías -->
+          <div class="dash-two-col">
+            <!-- Columna izquierda: Entradas más leídas + Distribución por categoría -->
+            <div class="dash-col-stack">
+              <section class="panel-card">
+                <div class="card-head-row">
+                  <h2>Entradas más leídas</h2>
+                  <button
+                    type="button"
+                    class="link-reset"
+                    (click)="openPostsByStatus('published')"
+                  >
+                    Ver todas las publicadas &rarr;
+                  </button>
+                </div>
+
+                <div class="dash-list">
+                  @for (item of m.top_posts; track item.id; let idx = $index) {
+                    <div class="dash-list-row">
+                      <span class="rank-num">{{ idx + 1 }}</span>
+                      <div class="dash-list-info">
+                        <button
+                          type="button"
+                          class="row-title-btn"
+                          (click)="openPostByIdFromDashboard(item.id)"
+                        >
+                          {{ item.title | stripHtml }}
+                        </button>
+                        <span class="row-meta">
+                          {{ item.category_name }} &middot;
+                          <strong>{{ item.views_count | number }} vistas</strong> &middot;
+                          {{ item.likes_count | number }} me gusta &middot;
+                          {{ item.reading_time_minutes }} min
+                        </span>
+                      </div>
+                      <a [routerLink]="['/post', item.slug]" class="row-action">Ver</a>
+                    </div>
+                  } @empty {
+                    <p class="empty-note">Aún no hay entradas publicadas.</p>
+                  }
+                </div>
+              </section>
+
+              <section class="panel-card">
+                <div class="card-head-row">
+                  <h2>Distribución por categoría</h2>
+                  @if (supabase.canManageCategories()) {
+                    <button type="button" class="link-reset" (click)="setTab('categories')">
+                      Gestionar secciones &rarr;
+                    </button>
+                  }
+                </div>
+
+                <div class="cat-bars">
+                  @for (catStat of m.category_breakdown; track catStat.slug) {
+                    <button
+                      type="button"
+                      class="cat-bar-row"
+                      (click)="openPostsByStatus('all', catStat.slug)"
+                    >
+                      <div class="cat-bar-head">
+                        <span>{{ catStat.name }}</span>
+                        <strong>{{ catStat.post_count | number }}</strong>
+                      </div>
+                      <div class="cat-bar-track">
+                        <div
+                          class="cat-bar-fill"
+                          [style.width.%]="(catStat.post_count / maxCategoryCount()) * 100"
+                        ></div>
+                      </div>
+                    </button>
+                  }
+                </div>
+              </section>
+            </div>
+
+            <!-- Columna derecha: Borradores pendientes de publicación -->
+            <div class="dash-col-stack">
+              <section class="panel-card">
+                <div class="card-head-row">
+                  <h2>Borradores previos a publicación</h2>
+                  <button type="button" class="link-reset" (click)="openPostsByStatus('draft')">
+                    Ver todos ({{ m.draft_posts }}) &rarr;
+                  </button>
+                </div>
+
+                <div class="dash-list">
+                  @for (draft of m.recent_drafts; track draft.id) {
+                    <div class="dash-list-row">
+                      <span class="badge-draft">Borrador</span>
+                      <div class="dash-list-info">
+                        <button
+                          type="button"
+                          class="row-title-btn"
+                          (click)="openPostByIdFromDashboard(draft.id)"
+                        >
+                          {{ draft.title | stripHtml }}
+                        </button>
+                        <span class="row-meta">
+                          {{ draft.category_name }}
+                          @if (draft.updated_at || draft.published_at) {
+                            &middot; {{ (draft.updated_at || draft.published_at) | esDate: 'full' }}
+                          }
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        class="row-action primary"
+                        (click)="openPostByIdFromDashboard(draft.id)"
+                      >
+                        Revisar
+                      </button>
+                    </div>
+                  } @empty {
+                    <div class="empty-drafts-box">
+                      <p>No hay borradores pendientes en este momento.</p>
+                      <button type="button" class="nm-btn-outline btn-compact" (click)="startNewPost()">
+                        + Crear nuevo borrador
+                      </button>
+                    </div>
+                  }
+                </div>
+              </section>
+
+              @if (supabase.canEditVisualSettings()) {
+                <section class="panel-card">
+                  <h2>Atajos de diseño editorial</h2>
+                  <p class="muted-desc">
+                    Ajusta rápidamente la introducción mensual o la identidad visual de la portada.
+                  </p>
+                  <div class="quick-links-col">
+                    <button
+                      type="button"
+                      class="nm-btn-outline"
+                      (click)="setTab('intro')"
+                    >
+                      Editar Introducción del Mes (2 o 3 columnas)
+                    </button>
+                    <button
+                      type="button"
+                      class="nm-btn-outline"
+                      (click)="setTab('visual')"
+                    >
+                      Personalizar Colores, Banner y Fuentes
+                    </button>
+                  </div>
+                </section>
+              }
+            </div>
+          </div>
+        }
+      }
+
+      <!-- ====================================================================
+           PESTAÑA 1: ENTRADAS DEL BLOG (CREAR, EDITAR, FORMATO, TAGS Y SEO)
+           ==================================================================== -->
+      @if (activeTab() === 'posts') {
+        @if (!editorOpen()) {
+          <section class="panel-card">
+            <div class="panel-toolbar">
+              <div class="toolbar-filters">
+                <div class="status-pills" role="group" aria-label="Filtrar por estado">
+                  <button
+                    type="button"
+                    class="status-pill-btn"
+                    [class.active]="postStatusFilter() === 'all'"
+                    (click)="onStatusFilterChange('all')"
+                  >
+                    Todas ({{ dashboard()?.total_posts ?? totalPosts() }})
+                  </button>
+                  <button
+                    type="button"
+                    class="status-pill-btn"
+                    [class.active]="postStatusFilter() === 'published'"
+                    (click)="onStatusFilterChange('published')"
+                  >
+                    Publicadas ({{ dashboard()?.published_posts ?? 0 }})
+                  </button>
+                  <button
+                    type="button"
+                    class="status-pill-btn"
+                    [class.active]="postStatusFilter() === 'draft'"
+                    (click)="onStatusFilterChange('draft')"
+                  >
+                    Borradores ({{ dashboard()?.draft_posts ?? 0 }})
+                  </button>
+                </div>
+
+                <input
+                  type="search"
+                  class="filter-input"
+                  placeholder="Buscar por título, resumen o tema..."
+                  [ngModel]="postSearch()"
+                  (ngModelChange)="onSearchInputChange($event)"
+                />
+                <select
+                  class="filter-select"
+                  [ngModel]="postCategoryFilter()"
+                  (ngModelChange)="onCategoryFilterChange($event)"
+                >
+                  <option value="">Todas las categorías</option>
+                  @for (cat of categories(); track cat.id) {
+                    <option [value]="cat.slug">{{ cat.name }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="toolbar-cta-group">
+                <button type="button" class="nm-btn-outline" (click)="openWordImporter()">
+                  Importar Word / Docs
+                </button>
+                <button type="button" class="nm-btn-primary" (click)="startNewPost()">
+                  + Nueva entrada de blog
+                </button>
+              </div>
+            </div>
+
+            @if (loadingPosts() || loadingPostDetail()) {
+              <p class="empty-note">
+                {{ loadingPostDetail() ? 'Cargando contenido completo de la entrada...' : 'Cargando entradas...' }}
+              </p>
+            } @else {
+              <div class="posts-list">
+                @for (post of filteredPosts(); track post.id) {
+                  <div class="post-row">
+                    <img [src]="post.cover_image_url" [alt]="post.title | stripHtml" loading="lazy" class="row-thumb" />
+
+                    <div class="post-row-info">
+                      <div class="row-title-line">
+                        <button type="button" class="row-title-btn" (click)="startEditPost(post)">
+                          {{ post.title | stripHtml }}
+                        </button>
+                        @if (post.is_featured) {
+                          <span class="badge-star">Destacada</span>
+                        }
+                        @if (!post.is_published) {
+                          <span class="badge-draft">Borrador</span>
+                        }
+                      </div>
+                      <span class="row-meta">
+                        <strong>{{ post.category.name }}</strong> &middot;
+                        {{ post.author.full_name }} &middot;
+                        {{ post.published_at | esDate: 'full' }} &middot;
+                        {{ post.tags.length }} etiquetas &middot;
+                        {{ post.seo_title || post.seo_description ? 'SEO personalizado' : 'SEO automático' }}
+                      </span>
+                    </div>
+
+                    <div class="post-row-actions">
+                      @if (canEditPostItem(post)) {
+                        <button type="button" class="row-action primary" (click)="startEditPost(post)">
+                          Editar
+                        </button>
+                      }
+                      @if (post.is_published) {
+                        <a [routerLink]="['/post', post.slug]" class="row-action">Ver</a>
+                      }
+                      @if (supabase.canDeletePosts()) {
+                        <button type="button" class="row-action danger" (click)="onDeletePost(post)">
+                          Eliminar
+                        </button>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <p class="empty-note">No se encontraron entradas con los filtros actuales.</p>
+                }
+              </div>
+
+              @if (hasMorePosts()) {
+                <div class="admin-load-more">
+                  <span class="row-meta">
+                    Mostrando {{ posts().length }} de {{ totalPosts() }} entradas
+                  </span>
+                  <button
+                    type="button"
+                    class="nm-btn-outline btn-compact"
+                    [disabled]="loadingMorePosts()"
+                    (click)="loadMoreAdminPosts()"
+                  >
+                    {{ loadingMorePosts() ? 'Cargando...' : 'Cargar 25 entradas más' }}
+                  </button>
+                </div>
+              }
+            }
+          </section>
+        } @else {
+          <!-- EDITOR COMPLETO DE ENTRADA -->
+          <section class="panel-card editor-shell">
+            <div class="editor-top-bar">
+              <div>
+                <button type="button" class="back-link" (click)="closePostEditor()">
+                  &larr; Volver al listado de entradas
+                </button>
+                <h2>{{ editingPostId() ? 'Editar entrada de blog' : 'Nueva entrada de blog' }}</h2>
+              </div>
+
+              <div class="editor-top-actions">
+                <button
+                  type="button"
+                  class="nm-btn-outline btn-compact"
+                  (click)="previewMode.set(!previewMode())"
+                >
+                  {{ previewMode() ? 'Volver al editor' : 'Vista previa de la entrada' }}
+                </button>
+                <button
+                  type="button"
+                  class="nm-btn-primary btn-compact"
+                  [disabled]="savingPost() || !postTitle().trim() || !postExcerpt().trim()"
+                  (click)="onSavePost()"
+                >
+                  {{ savingPost() ? 'Guardando...' : editingPostId() ? 'Guardar cambios' : 'Publicar entrada' }}
+                </button>
+              </div>
+            </div>
+
+            @if (postFeedback(); as fb) {
+              <div class="feedback-banner" [class.error]="!fb.ok">
+                <span>{{ fb.message }}</span>
+                @if (fb.slug) {
+                  <a [routerLink]="['/post', fb.slug]" class="feedback-link">
+                    Abrir entrada publicada &rarr;
+                  </a>
+                }
+              </div>
+            }
+
+            <!-- IMPORTADOR AUTOMÁTICO DE WORD (.docx) / GOOGLE DOCS -->
+            @if (!previewMode()) {
+              <section
+                class="doc-importer-box"
+                [class.drag-over]="importDragOver()"
+                (dragover)="onDocDragOver($event)"
+                (dragleave)="onDocDragLeave()"
+                (drop)="onDocDrop($event)"
+              >
+                <div class="doc-importer-head">
+                  <div>
+                    <span class="action-kicker">Importación automática Word / Google Docs</span>
+                    <h3>Sube un archivo <code>.docx</code> y el sistema formatea la entrada automáticamente</h3>
+                    <p class="muted-desc">
+                      Formato esperado: <strong>1.ª línea:</strong> Sección &middot;
+                      <strong>2.ª línea:</strong> Título Principal &middot;
+                      <strong>3.ª línea:</strong> Subtítulo (opcional) &middot;
+                      <strong>Resto:</strong> Cuerpo (conserva negritas, cursivas, superíndices, tablas e imágenes).
+                      En Google Docs usa <em>Archivo &rarr; Descargar &rarr; Microsoft Word (.docx)</em>.
+                    </p>
+                  </div>
+
+                  <label class="nm-btn-outline btn-compact doc-upload-btn">
+                    <input
+                      type="file"
+                      accept=".docx,.html,.htm,.txt"
+                      [disabled]="importingDoc()"
+                      (change)="onDocFileSelected($event)"
+                    />
+                    {{ importingDoc() ? 'Procesando documento...' : 'Seleccionar .docx / .html' }}
+                  </label>
+                </div>
+
+                @if (importError()) {
+                  <p class="error-msg">{{ importError() }}</p>
+                }
+
+                @if (importedDoc(); as doc) {
+                  <div class="doc-import-summary">
+                    <div class="summary-items">
+                      <span><strong>Archivo:</strong> {{ doc.fileName }}</span>
+                      <span>
+                        <strong>Sección detectada:</strong>
+                        @if (doc.matchedCategory) {
+                          <em class="match-ok">{{ doc.matchedCategory.name }}</em>
+                        } @else {
+                          <em class="match-warn">
+                            "{{ doc.detectedSectionRaw || 'No detectada' }}" (selecciona manualmente abajo)
+                          </em>
+                        }
+                      </span>
+                      <span><strong>Lectura estimada:</strong> {{ doc.readingTimeMinutes }} min</span>
+                      @if (doc.embeddedImagesCount > 1) {
+                        <span>
+                          <strong>Imágenes:</strong>
+                          <em class="match-ok">
+                            {{ doc.embeddedImagesCount }} imágenes ubicadas en su posición original (1.ª asignada como portada)
+                          </em>
+                        </span>
+                      } @else if (doc.embeddedImagesCount === 1 || doc.uploadedImagesCount > 0) {
+                        <span>
+                          <strong>Portada:</strong>
+                          <em class="match-ok">Imagen extraída del documento (ubicada en su posición original)</em>
+                        </span>
+                      } @else {
+                        <span>
+                          <strong>Portada:</strong>
+                          <em class="match-ok">
+                            {{ searchingImages() ? 'Buscando imagen acorde al título...' : 'Sugerida automáticamente según el título (puedes cambiarla abajo)' }}
+                          </em>
+                        </span>
+                      }
+                      @if (doc.tablesCount > 0) {
+                        <span>
+                          <strong>Tablas:</strong>
+                          <em class="match-ok">
+                            {{ doc.tablesCount }} {{ doc.tablesCount === 1 ? 'tabla clínica formateada' : 'tablas clínicas formateadas' }}
+                          </em>
+                        </span>
+                      }
+                    </div>
+
+                    <label class="checkbox-field subtitle-toggle">
+                      <input
+                        type="checkbox"
+                        [ngModel]="importUseThirdLineAsSubtitle()"
+                        (ngModelChange)="onToggleImportSubtitle($event)"
+                      />
+                      <span>Tomar la 3.ª línea como subtítulo (desmarca si esta noticia no trae subtítulo)</span>
+                    </label>
+                  </div>
+                }
+              </section>
+            }
+
+            @if (previewMode()) {
+              <!-- VISTA PREVIA EN VIVO CON LA TIPOGRAFÍA Y CONTENIDO REAL -->
+              <div
+                class="live-post-preview"
+                [style.--post-title-font]="postTitleFont() || visualSettings().default_title_font"
+                [style.--post-body-font]="postBodyFont() || visualSettings().default_body_font"
+                [style.--post-title-size]="postTitleSize() + 'px'"
+                [style.--post-subtitle-size]="postSubtitleSize() + 'px'"
+                [style.--post-body-size]="postBodySize() + 'px'"
+              >
+                <div class="preview-meta">
+                  {{ postAuthorName() }} &middot; {{ postReadingTime() }} min de lectura &middot;
+                  {{ postCategorySlug() }}
+                </div>
+                <h1 class="preview-h1" [innerHTML]="safePreviewTitleHtml()"></h1>
+                @if (postSubtitle()) {
+                  <div class="preview-sub" [innerHTML]="safePreviewSubtitleHtml()"></div>
+                }
+                @if (showPreviewHero()) {
+                  <figure class="preview-fig">
+                    <img [src]="postCoverUrl()" [alt]="postTitle() | stripHtml" />
+                    @if (postCoverCaption()) {
+                      <figcaption>{{ postCoverCaption() }}</figcaption>
+                    }
+                  </figure>
+                }
+                <div class="nm-prose" [innerHTML]="safePreviewHtml()"></div>
+              </div>
+            } @else {
+              <form class="admin-form" (ngSubmit)="onSavePost()">
+                <!-- 1. Datos básicos y categoría -->
+                <div class="form-section">
+                  <h3>1. Datos generales y clasificación</h3>
+
+                  <div class="rich-field-block">
+                    <div class="rich-field-header">
+                      <span class="field-title-label">Título del artículo * <small>(selecciona cualquier parte para cambiar fuente, tamaño, negrita, cursiva, subrayado o dar Enter para salto de línea)</small></span>
+                      <div class="inline-px" title="Tamaño base del título (px)">
+                        <small>Base:</small>
+                        <input
+                          type="number"
+                          name="postTitleSizeQuick"
+                          min="20"
+                          max="64"
+                          aria-label="Tamaño de fuente del título en píxeles"
+                          [ngModel]="postTitleSize()"
+                          (ngModelChange)="postTitleSize.set(+$event || 40)"
+                        />
+                        <small>px</small>
+                      </div>
+                    </div>
+                    <app-rich-text-editor
+                      mode="compact"
+                      minHeight="68px"
+                      placeholder="Ej. Avances en terapias génicas en Ecuador"
+                      [value]="postTitle()"
+                      [bodyFont]="postTitleFont() || visualSettings().default_title_font"
+                      [bodySize]="postTitleSize()"
+                      (valueChange)="postTitle.set($event)"
+                    />
+                  </div>
+
+                  <div class="rich-field-block">
+                    <div class="rich-field-header">
+                      <span class="field-title-label">Subtítulo (opcional) <small>(permite formato parcial y saltos de línea con Enter)</small></span>
+                      <div class="inline-px" title="Tamaño base del subtítulo (px)">
+                        <small>Base:</small>
+                        <input
+                          type="number"
+                          name="postSubtitleSizeQuick"
+                          min="12"
+                          max="36"
+                          aria-label="Tamaño de fuente del subtítulo en píxeles"
+                          [ngModel]="postSubtitleSize()"
+                          (ngModelChange)="postSubtitleSize.set(+$event || 18)"
+                        />
+                        <small>px</small>
+                      </div>
+                    </div>
+                    <app-rich-text-editor
+                      mode="compact"
+                      minHeight="68px"
+                      placeholder="Bajada editorial debajo del título..."
+                      [value]="postSubtitle()"
+                      [bodyFont]="postBodyFont() || visualSettings().default_body_font"
+                      [bodySize]="postSubtitleSize()"
+                      (valueChange)="postSubtitle.set($event)"
+                    />
+                  </div>
+
+                  <div class="field-grid-2">
+                    <label>
+                      <span>Categoría (Sección) *</span>
+                      <select
+                        name="postCategorySlug"
+                        [ngModel]="postCategorySlug()"
+                        (ngModelChange)="postCategorySlug.set($event)"
+                      >
+                        @for (cat of categories(); track cat.id) {
+                          <option [value]="cat.slug">{{ cat.name }}</option>
+                        }
+                      </select>
+                    </label>
+
+                    <label>
+                      <span>Slug URL (opcional, se autogenera del título)</span>
+                      <input
+                        type="text"
+                        name="postSlug"
+                        [placeholder]="effectiveSlug()"
+                        [ngModel]="postSlug()"
+                        (ngModelChange)="postSlug.set($event)"
+                      />
+                    </label>
+                  </div>
+
+                  <div class="field-grid-3">
+                    <label>
+                      <span>Autor</span>
+                      <input
+                        type="text"
+                        name="postAuthorName"
+                        [ngModel]="postAuthorName()"
+                        (ngModelChange)="postAuthorName.set($event)"
+                      />
+                    </label>
+
+                    <label>
+                      <span>Tiempo de lectura (min)</span>
+                      <input
+                        type="number"
+                        name="postReadingTime"
+                        min="1"
+                        max="60"
+                        [ngModel]="postReadingTime()"
+                        (ngModelChange)="postReadingTime.set($event)"
+                      />
+                    </label>
+
+                    <label class="checkbox-field">
+                      <input
+                        type="checkbox"
+                        name="postIsFeatured"
+                        [ngModel]="postIsFeatured()"
+                        (ngModelChange)="postIsFeatured.set($event)"
+                      />
+                      <span>Marcar como entrada destacada</span>
+                    </label>
+                  </div>
+
+                  <div class="publish-state-row">
+                    @if (supabase.canPublishPosts()) {
+                      <label class="checkbox-field">
+                        <input
+                          type="checkbox"
+                          name="postIsPublished"
+                          [ngModel]="postIsPublished()"
+                          (ngModelChange)="postIsPublished.set($event)"
+                        />
+                        <span>Publicar inmediatamente (desmarca para guardar como Borrador)</span>
+                      </label>
+                    } @else {
+                      <span class="badge-draft">
+                        Rol Ayudante: esta entrada se guardará como Borrador para revisión editorial.
+                      </span>
+                    }
+                  </div>
+
+                  <!-- Portada + Buscador automático de imagen por título -->
+                  <div class="cover-row">
+                    <div class="cover-inputs">
+                      <label>
+                        <span>
+                          URL de imagen de portada
+                          @if (coverAutoOrigin() === 'document') {
+                            <em class="cover-badge doc">Del documento</em>
+                          } @else if (coverAutoOrigin() === 'suggested') {
+                            <em class="cover-badge auto">Sugerida por título</em>
+                          }
+                          @if (mirroringCover()) {
+                            <small class="muted-desc"> · Guardando copia en blog-media...</small>
+                          }
+                        </span>
+                        <input
+                          type="text"
+                          name="postCoverUrl"
+                          placeholder="/images/posts/og-hero.jpg o URL externa"
+                          [ngModel]="postCoverUrl()"
+                          (ngModelChange)="postCoverUrl.set($event); coverAutoOrigin.set('manual')"
+                        />
+                      </label>
+
+                      <div class="field-grid-2">
+                        <label>
+                          <span>O subir imagen desde tu equipo</span>
+                          <input type="file" accept="image/*" (change)="onCoverFileSelected($event)" />
+                          @if (uploadingCover()) {
+                            <small class="muted-desc">Procesando imagen...</small>
+                          }
+                        </label>
+                        <label>
+                          <span>Pie de foto de portada (opcional)</span>
+                          <input
+                            type="text"
+                            name="postCoverCaption"
+                            placeholder="Fuente o descripción de la imagen"
+                            [ngModel]="postCoverCaption()"
+                            (ngModelChange)="postCoverCaption.set($event)"
+                          />
+                        </label>
+                      </div>
+
+                      <!-- Buscador inteligente de imagen acorde al título -->
+                      <div class="suggest-img-bar">
+                        <input
+                          type="text"
+                          name="imageSearchQuery"
+                          placeholder="Buscar otra imagen por tema o dejar vacío para usar el título..."
+                          [ngModel]="imageSearchQuery()"
+                          (ngModelChange)="imageSearchQuery.set($event)"
+                        />
+                        <button
+                          type="button"
+                          class="nm-btn-outline btn-compact"
+                          [disabled]="searchingImages() || (!postTitle().trim() && !imageSearchQuery().trim())"
+                          (click)="findSuggestedImagesForTitle(undefined, undefined, false)"
+                        >
+                          {{ searchingImages() ? 'Buscando...' : 'Sugerir imágenes por título' }}
+                        </button>
+                      </div>
+                    </div>
+
+                    @if (postCoverUrl()) {
+                      <img [src]="postCoverUrl()" alt="Vista previa portada" class="cover-preview-img" />
+                    }
+                  </div>
+
+                  @if (suggestedImages().length > 0) {
+                    <div class="suggested-gallery">
+                      <span class="suggest-gallery-label">
+                        Imágenes sugeridas según el título (haz clic para seleccionar como portada):
+                      </span>
+                      <div class="suggested-gallery-grid">
+                        @for (img of suggestedImages(); track img.url) {
+                          <button
+                            type="button"
+                            class="suggested-thumb-btn"
+                            [class.selected]="postCoverUrl() === img.url"
+                            [title]="img.title"
+                            (click)="selectSuggestedImage(img)"
+                          >
+                            <img [src]="img.thumbUrl" [alt]="img.title" loading="lazy" />
+                            <span>{{ img.title }}</span>
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+
+                  <label>
+                    <span>Extracto / Resumen *</span>
+                    <textarea
+                      name="postExcerpt"
+                      rows="2"
+                      required
+                      placeholder="Resumen breve que aparece en tarjetas y listados..."
+                      [ngModel]="postExcerpt()"
+                      (ngModelChange)="postExcerpt.set($event)"
+                    ></textarea>
+                  </label>
+                </div>
+
+                <!-- 2. Tipografía personalizada de la entrada -->
+                <div class="form-section">
+                  <h3>2. Tipografía de esta entrada (título, subtítulo y cuerpo)</h3>
+                  <div class="field-grid-2">
+                    <label>
+                      <span>Fuente de títulos (H1, H2, H3)</span>
+                      <select
+                        name="postTitleFont"
+                        [ngModel]="postTitleFont()"
+                        (ngModelChange)="postTitleFont.set($event)"
+                      >
+                        @for (font of fontOptions; track font.value) {
+                          <option [value]="font.value">{{ font.label }}</option>
+                        }
+                      </select>
+                    </label>
+
+                    <label>
+                      <span>Fuente de subtítulo y cuerpo</span>
+                      <select
+                        name="postBodyFont"
+                        [ngModel]="postBodyFont()"
+                        (ngModelChange)="postBodyFont.set($event)"
+                      >
+                        @for (font of fontOptions; track font.value) {
+                          <option [value]="font.value">{{ font.label }}</option>
+                        }
+                      </select>
+                    </label>
+                  </div>
+
+                  <div class="field-grid-3">
+                    <label>
+                      <span>Tamaño del título H1 ({{ postTitleSize() }}px)</span>
+                      <div class="size-control-row">
+                        <input
+                          type="range"
+                          name="postTitleSize"
+                          min="20"
+                          max="64"
+                          [ngModel]="postTitleSize()"
+                          (ngModelChange)="postTitleSize.set(+$event)"
+                        />
+                        <input
+                          type="number"
+                          name="postTitleSizeNum"
+                          class="px-num-input"
+                          min="20"
+                          max="64"
+                          [ngModel]="postTitleSize()"
+                          (ngModelChange)="postTitleSize.set(+$event || 40)"
+                        />
+                      </div>
+                    </label>
+
+                    <label>
+                      <span>Tamaño del subtítulo ({{ postSubtitleSize() }}px)</span>
+                      <div class="size-control-row">
+                        <input
+                          type="range"
+                          name="postSubtitleSize"
+                          min="12"
+                          max="36"
+                          [ngModel]="postSubtitleSize()"
+                          (ngModelChange)="postSubtitleSize.set(+$event)"
+                        />
+                        <input
+                          type="number"
+                          name="postSubtitleSizeNum"
+                          class="px-num-input"
+                          min="12"
+                          max="36"
+                          [ngModel]="postSubtitleSize()"
+                          (ngModelChange)="postSubtitleSize.set(+$event || 18)"
+                        />
+                      </div>
+                    </label>
+
+                    <label>
+                      <span>Tamaño del cuerpo ({{ postBodySize() }}px)</span>
+                      <div class="size-control-row">
+                        <input
+                          type="range"
+                          name="postBodySize"
+                          min="14"
+                          max="26"
+                          [ngModel]="postBodySize()"
+                          (ngModelChange)="postBodySize.set(+$event)"
+                        />
+                        <input
+                          type="number"
+                          name="postBodySizeNum"
+                          class="px-num-input"
+                          min="14"
+                          max="26"
+                          [ngModel]="postBodySize()"
+                          (ngModelChange)="postBodySize.set(+$event || 18)"
+                        />
+                      </div>
+                    </label>
+                  </div>
+
+                  <!-- Vista previa instantánea de título y subtítulo -->
+                  <div class="typo-live-sample">
+                    <span class="sample-kicker">Vista previa de tamaño y fuente</span>
+                    <div
+                      class="sample-title"
+                      [style.fontFamily]="postTitleFont() || visualSettings().default_title_font"
+                      [style.fontSize.px]="postTitleSize()"
+                      [innerHTML]="safePreviewTitleHtml()"
+                    ></div>
+                    <div
+                      class="sample-subtitle"
+                      [style.fontFamily]="postBodyFont() || visualSettings().default_body_font"
+                      [style.fontSize.px]="postSubtitleSize()"
+                      [innerHTML]="safePreviewSubtitleHtml()"
+                    ></div>
+                  </div>
+                </div>
+
+                <!-- 3. Editor enriquecido WYSIWYG (Tablas, Superíndices, Subíndices, Fuentes, Tamaños) -->
+                <div class="form-section">
+                  <h3>3. Contenido del artículo (Editor visual con tablas y superíndices)</h3>
+                  <app-rich-text-editor
+                    [value]="postContentHtml()"
+                    [titleFont]="postTitleFont()"
+                    [bodyFont]="postBodyFont()"
+                    [titleSize]="postTitleSize()"
+                    [bodySize]="postBodySize()"
+                    (valueChange)="postContentHtml.set($event)"
+                  />
+                </div>
+
+                <!-- 4. Etiquetas y Entradas Relacionadas -->
+                <div class="form-section">
+                  <h3>4. Etiquetas y entradas relacionadas</h3>
+                  <p class="muted-desc">
+                    Las etiquetas vinculan automáticamente esta publicación con otras entradas relacionadas
+                    al final del artículo.
+                  </p>
+
+                  <div class="tag-input-row">
+                    <input
+                      type="text"
+                      name="newTagInput"
+                      placeholder="Escribe una etiqueta y presiona Enter (ej. diabetes, cardiología)"
+                      [ngModel]="newTagInput()"
+                      (ngModelChange)="newTagInput.set($event)"
+                      (keydown)="onTagKeydown($event)"
+                    />
+                    <button type="button" class="nm-btn-outline btn-compact" (click)="addTag()">
+                      Añadir etiqueta
+                    </button>
+                  </div>
+
+                  <div class="tags-chips">
+                    @for (tag of postTags(); track tag) {
+                      <span class="tag-chip">
+                        #{{ tag }}
+                        <button type="button" aria-label="Quitar etiqueta" (click)="removeTag(tag)">
+                          &times;
+                        </button>
+                      </span>
+                    } @empty {
+                      <span class="muted-desc">Sin etiquetas asignadas todavía.</span>
+                    }
+                  </div>
+
+                  @if (popularTags().length > 0) {
+                    <div class="suggested-tags">
+                      <span class="suggest-label">Sugeridas del blog:</span>
+                      @for (item of popularTags().slice(0, 12); track item.name) {
+                        <button type="button" class="suggest-btn" (click)="addTag(item.name)">
+                          + {{ item.name }}
+                        </button>
+                      }
+                    </div>
+                  }
+
+                  @if (liveRelatedPreview().length > 0) {
+                    <div class="related-preview-box">
+                      <strong>Entradas relacionadas que se mostrarán con estas etiquetas:</strong>
+                      <ul>
+                        @for (rel of liveRelatedPreview(); track rel.post.id) {
+                          <li>
+                            <span>{{ rel.post.title | stripHtml }}</span>
+                            <small>({{ rel.matches }} {{ rel.matches === 1 ? 'etiqueta en común' : 'etiquetas en común' }})</small>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                </div>
+
+                <!-- 5. Ajustes SEO de la entrada -->
+                <div class="form-section">
+                  <h3>5. Ajustes SEO de la entrada</h3>
+
+                  <div class="seo-grid">
+                    <div class="seo-fields">
+                      <label>
+                        <span>
+                          Meta Título SEO
+                          <small class="char-count" [class.warn]="effectiveSeoTitle().length > 60">
+                            ({{ effectiveSeoTitle().length }}/60)
+                          </small>
+                        </span>
+                        <input
+                          type="text"
+                          name="seoTitle"
+                          placeholder="Si queda vacío usa el título del artículo"
+                          [ngModel]="seoTitle()"
+                          (ngModelChange)="seoTitle.set($event)"
+                        />
+                      </label>
+
+                      <label>
+                        <span>
+                          Meta Descripción SEO
+                          <small class="char-count" [class.warn]="effectiveSeoDescription().length > 160">
+                            ({{ effectiveSeoDescription().length }}/160)
+                          </small>
+                        </span>
+                        <textarea
+                          name="seoDescription"
+                          rows="3"
+                          placeholder="Resumen optimizado para Google (120-160 caracteres)"
+                          [ngModel]="seoDescription()"
+                          (ngModelChange)="seoDescription.set($event)"
+                        ></textarea>
+                      </label>
+
+                      <div class="field-grid-2">
+                        <label>
+                          <span>Palabras clave (keywords)</span>
+                          <input
+                            type="text"
+                            name="seoKeywords"
+                            placeholder="medicina ecuador, diabetes, endocrinología"
+                            [ngModel]="seoKeywords()"
+                            (ngModelChange)="seoKeywords.set($event)"
+                          />
+                        </label>
+
+                        <label>
+                          <span>URL Canónica (opcional)</span>
+                          <input
+                            type="url"
+                            name="seoCanonicalUrl"
+                            placeholder="https://www.noticieromedico.com/post/..."
+                            [ngModel]="seoCanonicalUrl()"
+                            (ngModelChange)="seoCanonicalUrl.set($event)"
+                          />
+                        </label>
+                      </div>
+
+                      <div class="field-grid-2">
+                        <label>
+                          <span>Imagen Open Graph / Redes (opcional)</span>
+                          <input
+                            type="text"
+                            name="seoOgImageUrl"
+                            placeholder="Por defecto usa la imagen de portada"
+                            [ngModel]="seoOgImageUrl()"
+                            (ngModelChange)="seoOgImageUrl.set($event)"
+                          />
+                        </label>
+
+                        <label class="checkbox-field">
+                          <input
+                            type="checkbox"
+                            name="seoNoIndex"
+                            [ngModel]="seoNoIndex()"
+                            (ngModelChange)="seoNoIndex.set($event)"
+                          />
+                          <span>No indexar en buscadores (noindex)</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <!-- Vista previa en Google -->
+                    <div class="serp-card">
+                      <span class="serp-kicker">Vista previa en Google</span>
+                      <div class="serp-url">
+                        noticieromedico.com &rsaquo; post &rsaquo; {{ effectiveSlug() }}
+                      </div>
+                      <div class="serp-title">{{ effectiveSeoTitle() }}</div>
+                      <p class="serp-desc">{{ effectiveSeoDescription() }}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-footer-actions">
+                  <button type="button" class="nm-btn-outline" (click)="closePostEditor()">
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    class="nm-btn-primary"
+                    [disabled]="savingPost() || !postTitle().trim() || !postExcerpt().trim()"
+                  >
+                    {{ savingPost() ? 'Guardando...' : editingPostId() ? 'Guardar cambios' : 'Publicar entrada' }}
+                  </button>
+                </div>
+              </form>
+            }
+          </section>
+        }
+      }
+
+      <!-- ====================================================================
+           PESTAÑA 2: CATEGORÍAS (SECCIONES) Y ENTRADAS DESTACADAS POR CATEGORÍA
+           ==================================================================== -->
+      @if (activeTab() === 'categories') {
+        <div class="two-col-admin">
+          <!-- Formulario Crear / Editar Categoría -->
+          <section class="panel-card">
+            <div class="card-head-row">
+              <h2>{{ editingCategoryId() ? 'Editar categoría / sección' : 'Crear nueva categoría' }}</h2>
+              @if (editingCategoryId()) {
+                <button type="button" class="link-reset" (click)="startNewCategory()">+ Nueva</button>
+              }
+            </div>
+
+            <form class="admin-form" (ngSubmit)="onSaveCategory()">
+              <label>
+                <span>Nombre de la categoría (sección) *</span>
+                <input
+                  type="text"
+                  name="catName"
+                  required
+                  placeholder="Ej. Cardiología, Pediatría, Biotecnología"
+                  [ngModel]="catName()"
+                  (ngModelChange)="catName.set($event)"
+                />
+              </label>
+
+              <label>
+                <span>Slug URL (opcional)</span>
+                <input
+                  type="text"
+                  name="catSlug"
+                  placeholder="cardiologia"
+                  [ngModel]="catSlug()"
+                  (ngModelChange)="catSlug.set($event)"
+                />
+              </label>
+
+              <label>
+                <span>Subtítulo o crédito de sección (opcional)</span>
+                <input
+                  type="text"
+                  name="catSubtitle"
+                  placeholder="Ej. Dr. César Paz y Miño · Redacción Científica"
+                  [ngModel]="catSubtitle()"
+                  (ngModelChange)="catSubtitle.set($event)"
+                />
+              </label>
+
+              <label>
+                <span>Descripción</span>
+                <textarea
+                  name="catDescription"
+                  rows="2"
+                  placeholder="Descripción breve que aparece en la cabecera de la categoría"
+                  [ngModel]="catDescription()"
+                  (ngModelChange)="catDescription.set($event)"
+                ></textarea>
+              </label>
+
+              <div class="field-grid-2">
+                <label>
+                  <span>SEO Título de categoría (opcional)</span>
+                  <input
+                    type="text"
+                    name="catSeoTitle"
+                    placeholder="Título SEO para buscadores"
+                    [ngModel]="catSeoTitle()"
+                    (ngModelChange)="catSeoTitle.set($event)"
+                  />
+                </label>
+
+                <label>
+                  <span>SEO Descripción (opcional)</span>
+                  <input
+                    type="text"
+                    name="catSeoDescription"
+                    placeholder="Meta descripción de la categoría"
+                    [ngModel]="catSeoDescription()"
+                    (ngModelChange)="catSeoDescription.set($event)"
+                  />
+                </label>
+              </div>
+
+              <div class="field-grid-2">
+                <label>
+                  <span>Diseño visual en la portada</span>
+                  <select
+                    name="catLayout"
+                    [ngModel]="catLayout()"
+                    (ngModelChange)="catLayout.set($event)"
+                  >
+                    @for (opt of layoutOptions; track opt.value) {
+                      <option [value]="opt.value">{{ opt.label }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label>
+                  <span>Entradas visibles en portada</span>
+                  <input
+                    type="number"
+                    name="catLimit"
+                    min="1"
+                    max="12"
+                    [ngModel]="catLimit()"
+                    (ngModelChange)="catLimit.set(+$event)"
+                  />
+                </label>
+              </div>
+
+              <div class="checks-stack">
+                <label class="checkbox-field">
+                  <input
+                    type="checkbox"
+                    name="catShowOnHome"
+                    [ngModel]="catShowOnHome()"
+                    (ngModelChange)="catShowOnHome.set($event)"
+                  />
+                  <span>Mostrar esta sección en la página de inicio</span>
+                </label>
+
+                <label class="checkbox-field">
+                  <input
+                    type="checkbox"
+                    name="catIsPrimaryNav"
+                    [ngModel]="catIsPrimaryNav()"
+                    (ngModelChange)="catIsPrimaryNav.set($event)"
+                  />
+                  <span>Mostrar en la barra principal de categorías del blog</span>
+                </label>
+
+                <label class="checkbox-field">
+                  <input
+                    type="checkbox"
+                    name="catIsSpecial"
+                    [ngModel]="catIsSpecial()"
+                    (ngModelChange)="catIsSpecial.set($event)"
+                  />
+                  <span>Resaltar con banda visual de "Sección Especial"</span>
+                </label>
+              </div>
+
+              @if (categoryFeedback(); as cfb) {
+                <div class="feedback-banner" [class.error]="!cfb.ok">{{ cfb.message }}</div>
+              }
+
+              <button
+                type="submit"
+                class="nm-btn-primary"
+                [disabled]="savingCategory() || !catName().trim()"
+              >
+                {{ savingCategory() ? 'Guardando...' : editingCategoryId() ? 'Actualizar categoría' : 'Crear categoría' }}
+              </button>
+            </form>
+          </section>
+
+          <!-- Orden visual y selección de entradas destacadas por categoría -->
+          <section class="panel-card">
+            <h2>Secciones de la portada y entradas destacadas</h2>
+            <p class="muted-desc">
+              Reordena las secciones con las flechas &uarr;&darr; y pulsa <strong>Destacadas</strong>
+              para elegir qué entradas aparecen fijadas primero en cada categoría.
+            </p>
+
+            <div class="categories-stack">
+              @for (cat of categories(); track cat.id; let first = $first; let last = $last) {
+                <div class="cat-admin-item">
+                  <div class="cat-item-top">
+                    <div class="order-controls">
+                      <button
+                        type="button"
+                        class="order-btn"
+                        title="Subir sección"
+                        [disabled]="first"
+                        (click)="moveCategory(cat, 'up')"
+                      >
+                        &uarr;
+                      </button>
+                      <button
+                        type="button"
+                        class="order-btn"
+                        title="Bajar sección"
+                        [disabled]="last"
+                        (click)="moveCategory(cat, 'down')"
+                      >
+                        &darr;
+                      </button>
+                    </div>
+
+                    <div class="cat-item-info">
+                      <strong>{{ cat.name }}</strong>
+                      <div class="cat-badges">
+                        <span class="mini-badge">{{ getLayoutLabel(cat.home_layout) }}</span>
+                        <span class="mini-badge" [class.on]="cat.show_on_home">
+                          {{ cat.show_on_home ? 'Visible en inicio' : 'Oculta en inicio' }}
+                        </span>
+                        <span class="mini-badge">Límite: {{ cat.home_posts_limit }}</span>
+                      </div>
+                    </div>
+
+                    <div class="cat-item-actions">
+                      <button
+                        type="button"
+                        class="row-action primary"
+                        (click)="toggleFeaturedPanel(cat.id)"
+                      >
+                        &#9733; Destacadas ({{ cat.featured_post_ids.length }})
+                      </button>
+                      <button type="button" class="row-action" (click)="startEditCategory(cat)">
+                        Editar
+                      </button>
+                      @if (supabase.canDeleteCategories()) {
+                        <button type="button" class="row-action danger" (click)="onDeleteCategory(cat)">
+                          &times;
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  <!-- Panel desplegable para seleccionar entradas destacadas de esta categoría -->
+                  @if (expandedFeaturedCategoryId() === cat.id) {
+                    <div class="featured-picker">
+                      <p class="picker-title">
+                        Selecciona las entradas destacadas para <strong>{{ cat.name }}</strong>
+                        (aparecerán primero en la portada en el orden seleccionado):
+                      </p>
+
+                      @for (p of getPostsForCategory(cat.slug); track p.id) {
+                        <label class="picker-row" [class.pinned]="isPostPinnedInCategory(cat, p.id)">
+                          <input
+                            type="checkbox"
+                            [checked]="isPostPinnedInCategory(cat, p.id)"
+                            (change)="togglePinnedPost(cat, p.id)"
+                          />
+                          <span class="picker-post-title">{{ p.title | stripHtml }}</span>
+                          @if (getPinnedOrder(cat, p.id) > 0) {
+                            <span class="pin-rank">#{{ getPinnedOrder(cat, p.id) }} Destacada</span>
+                          }
+                        </label>
+                      } @empty {
+                        <p class="muted-desc">
+                          Esta categoría aún no tiene entradas asignadas. Crea una entrada y asígnala a
+                          "{{ cat.name }}".
+                        </p>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+        </div>
+      }
+
+      <!-- ====================================================================
+           PESTAÑA 3: INTRODUCCIÓN DE ENTRADAS DESTACADAS DEL MES (2 o 3 COLUMNAS)
+           ==================================================================== -->
+      @if (activeTab() === 'intro') {
+        <section class="panel-card">
+          <h2>Franja de Introducción · Entradas destacadas del mes</h2>
+          <p class="muted-desc">
+            Esta franja aparece en la portada inmediatamente después del banner principal. Redacta el
+            título, subtítulo y organiza el cuerpo manualmente en 2 o 3 columnas.
+          </p>
+
+          <form class="admin-form" (ngSubmit)="onSaveVisualSettings()">
+            <label class="checkbox-field">
+              <input
+                type="checkbox"
+                name="showMonthlyIntro"
+                [ngModel]="visualSettings().show_monthly_intro"
+                (ngModelChange)="updateVisualField('show_monthly_intro', $event)"
+              />
+              <span>Mostrar esta franja en la portada después del banner</span>
+            </label>
+
+            <div class="rich-field-block">
+              <div class="rich-field-header">
+                <span class="field-title-label">
+                  Título de la introducción *
+                  <small>(selecciona cualquier parte para cambiar fuente, tamaño, negrita, cursiva, subrayado o presiona Enter para salto de línea)</small>
+                </span>
+              </div>
+              <app-rich-text-editor
+                mode="compact"
+                minHeight="72px"
+                placeholder="Ej. Destacados del mes · Edición Noviembre"
+                [value]="visualSettings().monthly_intro_title"
+                [bodyFont]="visualSettings().monthly_intro_title_font"
+                [bodySize]="visualSettings().monthly_intro_title_size"
+                [baseWeight]="visualSettings().monthly_intro_title_weight"
+                [baseStyle]="visualSettings().monthly_intro_title_style"
+                (valueChange)="updateVisualField('monthly_intro_title', $event)"
+              />
+            </div>
+
+            <div class="rich-field-block">
+              <div class="rich-field-header">
+                <span class="field-title-label">
+                  Subtítulo / Bajada editorial
+                  <small>(selecciona cualquier parte para dar estilo parcial y usa Enter para saltos de línea)</small>
+                </span>
+              </div>
+              <app-rich-text-editor
+                mode="compact"
+                minHeight="76px"
+                placeholder="Resumen breve que presenta las publicaciones destacadas del mes..."
+                [value]="visualSettings().monthly_intro_subtitle"
+                [bodyFont]="visualSettings().monthly_intro_subtitle_font"
+                [bodySize]="visualSettings().monthly_intro_subtitle_size"
+                [baseWeight]="visualSettings().monthly_intro_subtitle_weight"
+                [baseStyle]="visualSettings().monthly_intro_subtitle_style"
+                (valueChange)="updateVisualField('monthly_intro_subtitle', $event)"
+              />
+            </div>
+
+            <div class="field-grid-2">
+              <label>
+                <span>Distribución del cuerpo en columnas</span>
+                <div class="col-toggle-group">
+                  <button
+                    type="button"
+                    class="col-toggle-btn"
+                    [class.active]="visualSettings().monthly_intro_columns === 2"
+                    (click)="updateVisualField('monthly_intro_columns', 2)"
+                  >
+                    2 columnas
+                  </button>
+                  <button
+                    type="button"
+                    class="col-toggle-btn"
+                    [class.active]="visualSettings().monthly_intro_columns === 3"
+                    (click)="updateVisualField('monthly_intro_columns', 3)"
+                  >
+                    3 columnas
+                  </button>
+                </div>
+              </label>
+            </div>
+
+            <!-- Tipografía de Título y Subtítulo de la introducción -->
+            <div class="form-section">
+              <h3>Tipografía del título y subtítulo</h3>
+
+              <div class="field-grid-3">
+                <label>
+                  <span>Fuente del título</span>
+                  <select
+                    name="monthlyIntroTitleFont"
+                    [ngModel]="visualSettings().monthly_intro_title_font"
+                    (ngModelChange)="updateVisualField('monthly_intro_title_font', $event)"
+                  >
+                    @for (font of fontOptions; track font.value) {
+                      <option [value]="font.value">{{ font.label }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label>
+                  <span>Tamaño del título ({{ visualSettings().monthly_intro_title_size }}px)</span>
+                  <div class="size-control-row">
+                    <input
+                      type="range"
+                      name="monthlyIntroTitleSizeRange"
+                      min="18"
+                      max="56"
+                      [ngModel]="visualSettings().monthly_intro_title_size"
+                      (ngModelChange)="updateVisualField('monthly_intro_title_size', +$event)"
+                    />
+                    <input
+                      type="number"
+                      name="monthlyIntroTitleSizeNum"
+                      class="px-num-input"
+                      min="18"
+                      max="56"
+                      [ngModel]="visualSettings().monthly_intro_title_size"
+                      (ngModelChange)="updateVisualField('monthly_intro_title_size', +$event || 28)"
+                    />
+                  </div>
+                </label>
+
+                <div class="field-grid-2">
+                  <label>
+                    <span>Grosor título</span>
+                    <select
+                      name="monthlyIntroTitleWeight"
+                      [ngModel]="visualSettings().monthly_intro_title_weight"
+                      (ngModelChange)="updateVisualField('monthly_intro_title_weight', $event)"
+                    >
+                      <option value="400">Regular</option>
+                      <option value="500">Medio</option>
+                      <option value="600">Seminegrita</option>
+                      <option value="700">Negrita</option>
+                    </select>
+                  </label>
+
+                  <label>
+                    <span>Estilo título</span>
+                    <select
+                      name="monthlyIntroTitleStyle"
+                      [ngModel]="visualSettings().monthly_intro_title_style"
+                      (ngModelChange)="updateVisualField('monthly_intro_title_style', $event)"
+                    >
+                      <option value="normal">Normal</option>
+                      <option value="italic">Cursiva</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field-grid-3">
+                <label>
+                  <span>Fuente del subtítulo</span>
+                  <select
+                    name="monthlyIntroSubtitleFont"
+                    [ngModel]="visualSettings().monthly_intro_subtitle_font"
+                    (ngModelChange)="updateVisualField('monthly_intro_subtitle_font', $event)"
+                  >
+                    @for (font of fontOptions; track font.value) {
+                      <option [value]="font.value">{{ font.label }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label>
+                  <span>Tamaño del subtítulo ({{ visualSettings().monthly_intro_subtitle_size }}px)</span>
+                  <div class="size-control-row">
+                    <input
+                      type="range"
+                      name="monthlyIntroSubtitleSizeRange"
+                      min="12"
+                      max="34"
+                      [ngModel]="visualSettings().monthly_intro_subtitle_size"
+                      (ngModelChange)="updateVisualField('monthly_intro_subtitle_size', +$event)"
+                    />
+                    <input
+                      type="number"
+                      name="monthlyIntroSubtitleSizeNum"
+                      class="px-num-input"
+                      min="12"
+                      max="34"
+                      [ngModel]="visualSettings().monthly_intro_subtitle_size"
+                      (ngModelChange)="updateVisualField('monthly_intro_subtitle_size', +$event || 16)"
+                    />
+                  </div>
+                </label>
+
+                <div class="field-grid-2">
+                  <label>
+                    <span>Grosor subtítulo</span>
+                    <select
+                      name="monthlyIntroSubtitleWeight"
+                      [ngModel]="visualSettings().monthly_intro_subtitle_weight"
+                      (ngModelChange)="updateVisualField('monthly_intro_subtitle_weight', $event)"
+                    >
+                      <option value="400">Regular</option>
+                      <option value="500">Medio</option>
+                      <option value="600">Seminegrita</option>
+                      <option value="700">Negrita</option>
+                    </select>
+                  </label>
+
+                  <label>
+                    <span>Estilo subtítulo</span>
+                    <select
+                      name="monthlyIntroSubtitleStyle"
+                      [ngModel]="visualSettings().monthly_intro_subtitle_style"
+                      (ngModelChange)="updateVisualField('monthly_intro_subtitle_style', $event)"
+                    >
+                      <option value="normal">Normal</option>
+                      <option value="italic">Cursiva</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Editores por columna (2 o 3 columnas) -->
+            <div class="form-section">
+              <h3>
+                Cuerpo de la introducción ({{ visualSettings().monthly_intro_columns }} columnas)
+              </h3>
+              <p class="muted-desc">
+                Edita el contenido de cada columna (puedes incluir subtítulos, negritas, enlaces a entradas, listas, superíndices o tablas).
+              </p>
+
+              <div class="intro-columns-editors">
+                <div class="intro-col-editor">
+                  <span class="col-editor-label">Columna 1</span>
+                  <app-rich-text-editor
+                    [value]="visualSettings().monthly_intro_body[0] || ''"
+                    (valueChange)="updateIntroColumn(0, $event)"
+                  />
+                </div>
+
+                <div class="intro-col-editor">
+                  <span class="col-editor-label">Columna 2</span>
+                  <app-rich-text-editor
+                    [value]="visualSettings().monthly_intro_body[1] || ''"
+                    (valueChange)="updateIntroColumn(1, $event)"
+                  />
+                </div>
+
+                @if (visualSettings().monthly_intro_columns === 3) {
+                  <div class="intro-col-editor">
+                    <span class="col-editor-label">Columna 3</span>
+                    <app-rich-text-editor
+                      [value]="visualSettings().monthly_intro_body[2] || ''"
+                      (valueChange)="updateIntroColumn(2, $event)"
+                    />
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Vista previa en vivo de la franja -->
+            <div class="form-section">
+              <h3>Vista previa en la portada</h3>
+              <div class="intro-live-preview">
+                <span class="preview-kicker">Edición mensual &middot; Selección editorial</span>
+                <h4
+                  [style.fontFamily]="visualSettings().monthly_intro_title_font"
+                  [style.fontSize.px]="visualSettings().monthly_intro_title_size"
+                  [style.fontWeight]="visualSettings().monthly_intro_title_weight"
+                  [style.fontStyle]="visualSettings().monthly_intro_title_style"
+                  [innerHTML]="introPreviewTitleHtml()"
+                ></h4>
+                @if (visualSettings().monthly_intro_subtitle) {
+                  <div
+                    class="preview-intro-sub"
+                    [style.fontFamily]="visualSettings().monthly_intro_subtitle_font"
+                    [style.fontSize.px]="visualSettings().monthly_intro_subtitle_size"
+                    [style.fontWeight]="visualSettings().monthly_intro_subtitle_weight"
+                    [style.fontStyle]="visualSettings().monthly_intro_subtitle_style"
+                    [innerHTML]="introPreviewSubtitleHtml()"
+                  ></div>
+                }
+                <div
+                  class="preview-intro-grid"
+                  [class.cols-2]="visualSettings().monthly_intro_columns === 2"
+                  [class.cols-3]="visualSettings().monthly_intro_columns === 3"
+                >
+                  @for (colHtml of introPreviewColumns(); track $index) {
+                    <div class="preview-intro-col nm-prose" [innerHTML]="colHtml"></div>
+                  }
+                </div>
+              </div>
+            </div>
+
+            @if (visualFeedback(); as vfb) {
+              <div class="feedback-banner" [class.error]="!vfb.ok">{{ vfb.message }}</div>
+            }
+
+            <div class="form-footer-actions">
+              <button type="submit" class="nm-btn-primary" [disabled]="savingVisual()">
+                {{ savingVisual() ? 'Guardando...' : 'Guardar introducción del mes' }}
+              </button>
+            </div>
+          </form>
+        </section>
+      }
+
+      <!-- ====================================================================
+           PESTAÑA 4: DISEÑO VISUAL GLOBAL DEL BLOG
+           ==================================================================== -->
+      @if (activeTab() === 'visual') {
+        <section class="panel-card">
+          <h2>Personalización visual del portal</h2>
+          <p class="muted-desc">
+            Modifica la identidad visual global (colores institucionales, cabecera masthead,
+            tipografía base y franja de suscripción). Los cambios se aplican inmediatamente en todo el blog.
+          </p>
+
+          <form class="admin-form" (ngSubmit)="onSaveVisualSettings()">
+            <div class="field-grid-2">
+              <label>
+                <span>Nombre del sitio</span>
+                <input
+                  type="text"
+                  name="siteName"
+                  [ngModel]="visualSettings().site_name"
+                  (ngModelChange)="updateVisualField('site_name', $event)"
+                />
+              </label>
+
+              <label>
+                <span>Lema / Subtítulo institucional</span>
+                <input
+                  type="text"
+                  name="tagline"
+                  [ngModel]="visualSettings().tagline"
+                  (ngModelChange)="updateVisualField('tagline', $event)"
+                />
+              </label>
+            </div>
+
+            <!-- Cabecera Masthead -->
+            <div class="form-section">
+              <h3>Banner superior (Masthead)</h3>
+              <div class="field-grid-2">
+                <label>
+                  <span>URL del banner principal</span>
+                  <input
+                    type="text"
+                    name="mastheadUrl"
+                    [ngModel]="visualSettings().masthead_image_url"
+                    (ngModelChange)="updateVisualField('masthead_image_url', $event)"
+                  />
+                </label>
+                <label>
+                  <span>O subir nuevo banner</span>
+                  <input type="file" accept="image/*" (change)="onMastheadFileSelected($event)" />
+                </label>
+              </div>
+              @if (visualSettings().masthead_image_url) {
+                <img
+                  [src]="visualSettings().masthead_image_url"
+                  alt="Vista previa masthead"
+                  class="masthead-preview"
+                />
+              }
+            </div>
+
+            <!-- Paleta de colores -->
+            <div class="form-section">
+              <h3>Paleta cromática institucional</h3>
+              <div class="field-grid-3">
+                <label>
+                  <span>Color primario (enlaces, botones, bordes)</span>
+                  <div class="color-picker-row">
+                    <input
+                      type="color"
+                      name="primaryColor"
+                      [ngModel]="visualSettings().primary_color"
+                      (ngModelChange)="updateVisualField('primary_color', $event)"
+                    />
+                    <input
+                      type="text"
+                      name="primaryColorHex"
+                      [ngModel]="visualSettings().primary_color"
+                      (ngModelChange)="updateVisualField('primary_color', $event)"
+                    />
+                  </div>
+                </label>
+
+                <label>
+                  <span>Color hover / énfasis oscuro</span>
+                  <div class="color-picker-row">
+                    <input
+                      type="color"
+                      name="primaryDarkColor"
+                      [ngModel]="visualSettings().primary_dark_color"
+                      (ngModelChange)="updateVisualField('primary_dark_color', $event)"
+                    />
+                    <input
+                      type="text"
+                      name="primaryDarkHex"
+                      [ngModel]="visualSettings().primary_dark_color"
+                      (ngModelChange)="updateVisualField('primary_dark_color', $event)"
+                    />
+                  </div>
+                </label>
+
+                <label>
+                  <span>Color de encabezados de sección</span>
+                  <div class="color-picker-row">
+                    <input
+                      type="color"
+                      name="navyColor"
+                      [ngModel]="visualSettings().navy_color"
+                      (ngModelChange)="updateVisualField('navy_color', $event)"
+                    />
+                    <input
+                      type="text"
+                      name="navyHex"
+                      [ngModel]="visualSettings().navy_color"
+                      (ngModelChange)="updateVisualField('navy_color', $event)"
+                    />
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Tipografía global predeterminada -->
+            <div class="form-section">
+              <h3>Tipografía predeterminada para las entradas</h3>
+              <div class="field-grid-2">
+                <label>
+                  <span>Fuente predeterminada de títulos</span>
+                  <select
+                    name="defaultTitleFont"
+                    [ngModel]="visualSettings().default_title_font"
+                    (ngModelChange)="updateVisualField('default_title_font', $event)"
+                  >
+                    @for (font of fontOptions; track font.value) {
+                      <option [value]="font.value">{{ font.label }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label>
+                  <span>Fuente predeterminada de subtítulo y cuerpo</span>
+                  <select
+                    name="defaultBodyFont"
+                    [ngModel]="visualSettings().default_body_font"
+                    (ngModelChange)="updateVisualField('default_body_font', $event)"
+                  >
+                    @for (font of fontOptions; track font.value) {
+                      <option [value]="font.value">{{ font.label }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+
+              <div class="field-grid-3">
+                <label>
+                  <span>Tamaño título H1 ({{ visualSettings().default_title_size }}px)</span>
+                  <input
+                    type="range"
+                    name="defaultTitleSize"
+                    min="20"
+                    max="64"
+                    [ngModel]="visualSettings().default_title_size"
+                    (ngModelChange)="updateVisualField('default_title_size', +$event)"
+                  />
+                </label>
+
+                <label>
+                  <span>Tamaño subtítulo ({{ visualSettings().default_subtitle_size }}px)</span>
+                  <input
+                    type="range"
+                    name="defaultSubtitleSize"
+                    min="12"
+                    max="36"
+                    [ngModel]="visualSettings().default_subtitle_size"
+                    (ngModelChange)="updateVisualField('default_subtitle_size', +$event)"
+                  />
+                </label>
+
+                <label>
+                  <span>Tamaño cuerpo ({{ visualSettings().default_body_size }}px)</span>
+                  <input
+                    type="range"
+                    name="defaultBodySize"
+                    min="14"
+                    max="26"
+                    [ngModel]="visualSettings().default_body_size"
+                    (ngModelChange)="updateVisualField('default_body_size', +$event)"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <!-- Franja de boletín -->
+            <div class="form-section">
+              <h3>Franja de suscripción en portada</h3>
+              <label class="checkbox-field">
+                <input
+                  type="checkbox"
+                  name="showNewsletter"
+                  [ngModel]="visualSettings().show_newsletter"
+                  (ngModelChange)="updateVisualField('show_newsletter', $event)"
+                />
+                <span>Mostrar franja "Suscríbase" en la página de inicio</span>
+              </label>
+
+              <div class="field-grid-2">
+                <label>
+                  <span>Título de la franja</span>
+                  <input
+                    type="text"
+                    name="newsletterTitle"
+                    [ngModel]="visualSettings().newsletter_title"
+                    (ngModelChange)="updateVisualField('newsletter_title', $event)"
+                  />
+                </label>
+                <label>
+                  <span>Descripción</span>
+                  <input
+                    type="text"
+                    name="newsletterDesc"
+                    [ngModel]="visualSettings().newsletter_description"
+                    (ngModelChange)="updateVisualField('newsletter_description', $event)"
+                  />
+                </label>
+              </div>
+            </div>
+
+            @if (visualFeedback(); as vfb) {
+              <div class="feedback-banner" [class.error]="!vfb.ok">{{ vfb.message }}</div>
+            }
+
+            <div class="form-footer-actions">
+              <button type="button" class="nm-btn-outline" (click)="onResetVisualSettings()">
+                Restaurar diseño original
+              </button>
+              <button type="submit" class="nm-btn-primary" [disabled]="savingVisual()">
+                {{ savingVisual() ? 'Guardando...' : 'Guardar diseño visual' }}
+              </button>
+            </div>
+          </form>
+        </section>
+      }
+
+      <!-- ====================================================================
+           PESTAÑA 5: EQUIPO Y ROLES (RBAC - SOLO ADMIN)
+           ==================================================================== -->
+      @if (activeTab() === 'team' && supabase.canManageUsers()) {
+        <section class="panel-card">
+          <h2>Equipo editorial y control de roles (RBAC)</h2>
+          <p class="muted-desc">
+            Gestiona los roles de los usuarios registrados en <code>public.profiles</code>:
+            <strong>admin</strong> (control total), <strong>escritor</strong> (crea/edita sus posts y categorías),
+            <strong>ayudante</strong> (solo borradores y moderación) y <strong>lector</strong> (sin acceso al panel).
+          </p>
+
+          @if (roleFeedback(); as rfb) {
+            <div class="feedback-banner" [class.error]="!rfb.ok">{{ rfb.message }}</div>
+          }
+
+          <div class="posts-list">
+            @for (prof of profiles(); track prof.id) {
+              <div class="post-row">
+                <div class="post-row-info">
+                  <div class="row-title-line">
+                    <strong>{{ prof.full_name || prof.email }}</strong>
+                    <span class="role-badge">{{ prof.role }}</span>
+                  </div>
+                  <span class="row-meta">{{ prof.email }}</span>
+                </div>
+
+                <div class="post-row-actions">
+                  <select
+                    class="filter-select"
+                    [ngModel]="prof.role"
+                    [disabled]="prof.id === supabase.user()?.id"
+                    (ngModelChange)="onChangeUserRole(prof, $event)"
+                  >
+                    @for (opt of roleOptions; track opt.value) {
+                      <option [value]="opt.value">{{ opt.label }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+            } @empty {
+              <p class="empty-note">No hay perfiles registrados todavía.</p>
+            }
+          </div>
+        </section>
+      }
+    }
+  </div>
+</div>

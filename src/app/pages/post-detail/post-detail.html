@@ -1,0 +1,377 @@
+<!-- Barra superior de categorías y buscador (idéntica a Wix Blog de noticieromedico.com) -->
+<app-blog-category-nav [activeCategorySlug]="post()?.category?.slug ?? null" />
+
+<div class="post-page-shell">
+  <div class="nm-blog-container">
+    @if (loading()) {
+      <div class="post-skeleton">
+        <div class="sk-line sk-meta"></div>
+        <div class="sk-line sk-title"></div>
+        <div class="sk-line sk-title short"></div>
+        <div class="sk-hero"></div>
+        <div class="sk-line"></div>
+        <div class="sk-line"></div>
+        <div class="sk-line short"></div>
+      </div>
+    } @else if (notFound()) {
+      <div class="not-found-box">
+        <h1>Entrada no encontrada</h1>
+        <p>El artículo que buscas no existe o fue movido durante la migración.</p>
+        <a routerLink="/contenido" class="nm-btn-primary">Ver todas las entradas</a>
+      </div>
+    } @else if (post(); as article) {
+      <!-- TARJETA PRINCIPAL DE LA ENTRADA DE BLOG (940px) -->
+      <article class="post-article" data-hook="post" [style]="postTypographyStyle()">
+        <!-- Encabezado de metadatos (Autor · Fecha · Tiempo de lectura · Acciones) -->
+        <header class="post-header">
+          <div class="post-meta-bar">
+            <div class="post-meta-left">
+              <img
+                [src]="article.author.avatar_url || '/images/author-noticiero-medico.jpg'"
+                [alt]="'Foto del escritor: ' + article.author.full_name"
+                class="author-avatar"
+              />
+              <span class="author-name" data-hook="user-name">{{ article.author.full_name }}</span>
+              <span class="meta-dot">&middot;</span>
+              <time [attr.datetime]="article.published_at" class="meta-date" data-hook="time-ago">
+                {{ article.published_at | esDate: 'full' }}
+              </time>
+              <span class="meta-dot">&middot;</span>
+              <span class="meta-read-time" data-hook="time-to-read">
+                {{ article.reading_time_minutes }} min de lectura
+              </span>
+            </div>
+
+            <div class="post-meta-actions nm-no-print">
+              <button
+                type="button"
+                class="icon-action-btn"
+                [class.active]="isSaved()"
+                [attr.aria-label]="isSaved() ? 'Quitar de guardados' : 'Guardar artículo'"
+                [title]="isSaved() ? 'Guardado' : 'Guardar para leer después'"
+                (click)="onToggleSave()"
+              >
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 19 19"
+                  [attr.fill]="isSaved() ? 'currentColor' : 'none'"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                >
+                  <path d="M5.5 3.5h8a.5.5 0 0 1 .5.5v11.5l-4.5-3.4L5 15.5V4a.5.5 0 0 1 .5-.5z" />
+                </svg>
+              </button>
+
+              <div class="more-menu-wrap">
+                <button
+                  type="button"
+                  class="icon-action-btn"
+                  aria-label="Más acciones"
+                  [attr.aria-expanded]="moreMenuOpen()"
+                  (click)="toggleMoreMenu()"
+                >
+                  <svg width="19" height="19" viewBox="0 0 19 19" fill="currentColor">
+                    <circle cx="9.5" cy="4.5" r="1.4" />
+                    <circle cx="9.5" cy="9.5" r="1.4" />
+                    <circle cx="9.5" cy="14.5" r="1.4" />
+                  </svg>
+                </button>
+
+                @if (moreMenuOpen()) {
+                  <div class="more-popover">
+                    <button type="button" (click)="copyLink()">Copiar enlace</button>
+                    <button type="button" (click)="shareTo('whatsapp')">Compartir en WhatsApp</button>
+                    <button type="button" (click)="printPost()">Imprimir entrada</button>
+                    <a
+                      [routerLink]="['/admin']"
+                      [queryParams]="{ edit: article.slug }"
+                      class="popover-link"
+                    >
+                      Editar en Administrador
+                    </a>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+          @if (article.updated_at) {
+            <p class="updated-date">
+              Actualizado: <span>{{ article.updated_at | esDate: 'full' }}</span>
+            </p>
+          }
+
+          <h1 class="post-title" data-hook="post-title" [innerHTML]="safeTitleHtml()"></h1>
+
+          @if (article.subtitle) {
+            <div class="post-subtitle" [innerHTML]="safeSubtitleHtml()"></div>
+          }
+        </header>
+
+        <!-- Imagen destacada / Galería expandible (solo si no está ya incluida dentro del cuerpo) -->
+        @if (showHeroImage()) {
+          <figure class="post-hero-figure" data-hook="post-hero-image">
+            <div class="hero-img-wrap" (click)="openLightbox(article.cover_image_url)" title="Ampliar imagen">
+              <img [src]="article.cover_image_url" [alt]="article.title | stripHtml" class="hero-img" />
+              <span class="expand-badge nm-no-print" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 3 21 3 21 9" />
+                  <polyline points="9 21 3 21 3 15" />
+                  <line x1="21" y1="3" x2="14" y2="10" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
+                </svg>
+              </span>
+            </div>
+            @if (article.cover_image_caption) {
+              <figcaption>{{ article.cover_image_caption }}</figcaption>
+            }
+          </figure>
+        }
+
+        <!-- Cuerpo enriquecido del artículo (tipografía Wix Ricos + ajustes personalizados) -->
+        <section
+          class="post-body nm-prose"
+          data-hook="post-description"
+          [innerHTML]="safeContentHtml()"
+          (click)="onBodyClick($event)"
+        ></section>
+
+        <!-- Pie de entrada: Etiquetas, Categoría, Compartir y Estadísticas -->
+        <footer class="post-footer" data-hook="post-footer">
+          @if (article.tags.length > 0) {
+            <section class="post-tags-section" aria-label="Etiquetas">
+              <p class="tags-label">Etiquetas:</p>
+              <ul class="tags-list">
+                @for (tag of article.tags; track tag) {
+                  <li>
+                    <a [routerLink]="['/contenido/tags', tag]" class="tag-btn">{{ tag }}</a>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+
+          <section class="post-categories-section" aria-label="Categorías de la entrada">
+            <a [routerLink]="['/contenido/categories', article.category.slug]" class="post-cat-link">
+              {{ article.category.name }}
+            </a>
+          </section>
+
+          <div class="post-actions-bar" data-hook="post-main-actions-desktop">
+            <div class="share-icons nm-no-print">
+              <button
+                type="button"
+                class="share-btn"
+                aria-label="Compartir a través de Facebook"
+                title="Compartir en Facebook"
+                (click)="shareTo('facebook')"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                class="share-btn"
+                aria-label="Compartir a través de X (Twitter)"
+                title="Compartir en X"
+                (click)="shareTo('x')"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                class="share-btn"
+                aria-label="Compartir a través de LinkedIn"
+                title="Compartir en LinkedIn"
+                (click)="shareTo('linkedin')"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6.94 5a2 2 0 1 1-4-.002 2 2 0 0 1 4 .002zM7 8.48H3V21h4V8.48zm6.32 0H9.34V21h3.94v-6.57c0-3.66 4.77-4 4.77 0V21H22v-7.93c0-6.17-7.06-5.94-8.72-2.91l.04-1.68z" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                class="share-btn"
+                aria-label="Copiar enlace de la entrada"
+                title="Copiar enlace"
+                (click)="copyLink()"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                </svg>
+              </button>
+
+              @if (linkCopied()) {
+                <span class="copied-toast">Enlace copiado</span>
+              }
+            </div>
+
+            <div class="post-stats-right">
+              <span class="stat-text">{{ article.views_count }} visualizaciones</span>
+              <button type="button" class="stat-link-btn" (click)="scrollToComments()">
+                {{ article.comments_count }}
+                {{ article.comments_count === 1 ? 'comentario' : 'comentarios' }}
+              </button>
+              <button
+                type="button"
+                class="post-like-btn"
+                [class.liked]="isLiked()"
+                aria-label="Me gusta esta entrada"
+                (click)="onToggleLike()"
+              >
+                <span>{{ article.likes_count }}</span>
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  [attr.fill]="isLiked() ? 'currentColor' : 'none'"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                >
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </footer>
+      </article>
+
+      <!-- ENTRADAS RELACIONADAS POR ETIQUETAS -->
+      @if (relatedPosts().length > 0) {
+        <section class="recent-posts-section nm-no-print" data-hook="related-posts">
+          <header class="recent-header">
+            <div>
+              <h2>Entradas relacionadas</h2>
+              <span class="related-note">Sugeridas según las etiquetas y temática de esta entrada</span>
+            </div>
+            <a [routerLink]="['/contenido/categories', article.category.slug]" class="see-all-link">
+              Ver {{ article.category.name }}
+            </a>
+          </header>
+
+          <div class="recent-grid">
+            @for (rel of relatedPosts(); track rel.id) {
+              <app-post-card [post]="rel" variant="recent" />
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ENTRADAS RECIENTES (idéntico al bloque debajo de cada entrada en noticieromedico.com) -->
+      @if (recentPosts().length > 0) {
+        <section class="recent-posts-section nm-no-print" data-hook="recent-posts">
+          <header class="recent-header">
+            <h2>Entradas recientes</h2>
+            <a routerLink="/contenido" class="see-all-link">Ver todo</a>
+          </header>
+
+          <div class="recent-grid">
+            @for (recent of recentPosts(); track recent.id) {
+              <app-post-card [post]="recent" variant="recent" />
+            }
+          </div>
+        </section>
+      }
+
+      <!-- SECCIÓN DE COMENTARIOS (conectada a Supabase) -->
+      <section id="comentarios" class="comments-section nm-no-print">
+        <header class="comments-header">
+          <h2>Comentarios</h2>
+          <span class="comments-count">{{ comments().length }}</span>
+        </header>
+
+        <form class="comment-form" (ngSubmit)="submitComment()">
+          <div class="form-row-two">
+            <input
+              type="text"
+              name="authorName"
+              placeholder="Tu nombre *"
+              required
+              [ngModel]="commentAuthor()"
+              (ngModelChange)="commentAuthor.set($event)"
+            />
+            <input
+              type="email"
+              name="authorEmail"
+              placeholder="Correo electrónico (opcional, no se publica)"
+              [ngModel]="commentEmail()"
+              (ngModelChange)="commentEmail.set($event)"
+            />
+          </div>
+
+          <textarea
+            name="commentBody"
+            rows="3"
+            placeholder="Escribe un comentario..."
+            required
+            [ngModel]="commentContent()"
+            (ngModelChange)="commentContent.set($event)"
+          ></textarea>
+
+          <div class="comment-form-footer">
+            @if (commentSuccess()) {
+              <span class="comment-feedback">{{ commentSuccess() }}</span>
+            } @else {
+              <span class="comment-hint">Participa con respeto y rigor científico.</span>
+            }
+
+            <button
+              type="submit"
+              class="nm-btn-primary"
+              [disabled]="submittingComment() || !commentAuthor().trim() || !commentContent().trim()"
+            >
+              {{ submittingComment() ? 'Publicando...' : 'Publicar' }}
+            </button>
+          </div>
+        </form>
+
+        @if (comments().length > 0) {
+          <ul class="comments-list">
+            @for (c of comments(); track c.id) {
+              <li class="comment-item">
+                <div class="comment-avatar">{{ getInitials(c.author_name) }}</div>
+                <div class="comment-body">
+                  <div class="comment-meta">
+                    <strong>{{ c.author_name }}</strong>
+                    <span>{{ c.created_at | esDate: 'full' }}</span>
+                  </div>
+                  <p>{{ c.content }}</p>
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="comments-empty">Sé el primero en comentar esta entrada.</p>
+        }
+      </section>
+
+      <!-- Lightbox de imagen destacada -->
+      @if (lightboxOpen()) {
+        <div class="lightbox-backdrop" (click)="lightboxOpen.set(false)" role="dialog" aria-modal="true">
+          <button
+            type="button"
+            class="lightbox-close"
+            aria-label="Cerrar imagen"
+            (click)="lightboxOpen.set(false)"
+          >
+            &times;
+          </button>
+          <img
+            [src]="lightboxSrc() || article.cover_image_url"
+            [alt]="article.title | stripHtml"
+            class="lightbox-img"
+            (click)="$event.stopPropagation()"
+          />
+        </div>
+      }
+    }
+  </div>
+</div>

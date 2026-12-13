@@ -1,0 +1,99 @@
+<div class="blog-subnav" data-hook="blog-desktop-header-container">
+  <div class="nm-blog-container subnav-inner">
+    @if (!searchOpen()) {
+      <nav class="categories-nav" aria-label="Categorías del blog">
+        <ul class="cat-list">
+          <li>
+            <a
+              routerLink="/contenido"
+              class="cat-link"
+              [class.active]="!activeCategorySlug()"
+              (click)="closeMore()"
+            >
+              Todas las entradas
+            </a>
+          </li>
+
+          @for (cat of primaryCategories(); track cat.id) {
+            <li>
+              <a
+                [routerLink]="['/contenido/categories', cat.slug]"
+                class="cat-link"
+                [class.active]="activeCategorySlug() === cat.slug"
+                (click)="closeMore()"
+              >
+                {{ cat.name }}
+              </a>
+            </li>
+          }
+
+          @if (overflowCategories().length > 0) {
+            <li class="more-item">
+              <button
+                type="button"
+                class="cat-link more-btn"
+                [attr.aria-expanded]="moreOpen()"
+                (click)="toggleMore()"
+              >
+                <span>Más</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              @if (moreOpen()) {
+                <ul class="more-dropdown">
+                  @for (extra of overflowCategories(); track extra.id) {
+                    <li>
+                      <a
+                        [routerLink]="['/contenido/categories', extra.slug]"
+                        class="dropdown-link"
+                        [class.active]="activeCategorySlug() === extra.slug"
+                        (click)="closeMore()"
+                      >
+                        {{ extra.name }}
+                      </a>
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          }
+        </ul>
+      </nav>
+
+      <button
+        type="button"
+        class="search-trigger"
+        aria-label="Buscar entradas"
+        title="Buscar entradas"
+        (click)="openSearch()"
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+      </button>
+    } @else {
+      <form class="search-form" (ngSubmit)="submitSearch()">
+        <svg class="search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="search"
+          name="q"
+          class="search-input"
+          placeholder="Buscar artículos, especialidades o autores..."
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+          autofocus
+        />
+        <button type="submit" class="search-submit">Buscar</button>
+        <button type="button" class="search-close" aria-label="Cerrar búsqueda" (click)="closeSearch()">
+          &times;
+        </button>
+      </form>
+    }
+  </div>
+</div>

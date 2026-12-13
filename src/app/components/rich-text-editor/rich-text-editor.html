@@ -1,0 +1,562 @@
+<div class="rte-wrapper" [class.rte-compact]="mode() === 'compact'">
+  <!-- Barra de herramientas principal -->
+  <div class="rte-toolbar" role="toolbar" aria-label="Herramientas de formato">
+    <!-- Deshacer y Rehacer (Ctrl+Z / Ctrl+Y) -->
+    <div class="rte-group">
+      <button
+        type="button"
+        class="rte-btn"
+        title="Deshacer (Ctrl+Z)"
+        aria-label="Deshacer"
+        [disabled]="!canUndo()"
+        (mousedown)="$event.preventDefault()"
+        (click)="undo()"
+      >
+        &#8630;
+      </button>
+      <button
+        type="button"
+        class="rte-btn"
+        title="Rehacer (Ctrl+Y)"
+        aria-label="Rehacer"
+        [disabled]="!canRedo()"
+        (mousedown)="$event.preventDefault()"
+        (click)="redo()"
+      >
+        &#8631;
+      </button>
+    </div>
+
+    <span class="rte-sep"></span>
+
+    <!-- Bloques, fuente y tamaño (reflejan en vivo la selección actual) -->
+    <div class="rte-group">
+      @if (mode() === 'full') {
+        <select
+          class="rte-select"
+          aria-label="Estilo de bloque"
+          [value]="activeBlock()"
+          [disabled]="htmlMode()"
+          (change)="applyBlockTag($event)"
+        >
+          <option value="p">Párrafo normal</option>
+          <option value="h2">Título H2</option>
+          <option value="h3">Subtítulo H3</option>
+          <option value="h4">Subtítulo H4</option>
+          <option value="blockquote">Cita editorial</option>
+        </select>
+      }
+
+      <select
+        class="rte-select"
+        aria-label="Fuente del texto seleccionado"
+        title="Fuente actual del texto seleccionado"
+        [value]="activeFont()"
+        [disabled]="htmlMode()"
+        (change)="applyInlineFontFamily($event)"
+      >
+        <option value="">{{ activeFontLabel() ? activeFontLabel() : 'Fuente...' }}</option>
+        @for (font of fontOptions; track font.value) {
+          <option [value]="font.value" [selected]="activeFont() === font.value">
+            {{ font.label }}
+          </option>
+        }
+      </select>
+
+      <select
+        class="rte-select compact"
+        aria-label="Tamaño de fuente"
+        title="Tamaño actual del texto seleccionado"
+        [value]="activeFontSize()"
+        [disabled]="htmlMode()"
+        (change)="applyInlineFontSize($event)"
+      >
+        <option value="">Tamaño</option>
+        @for (sz of availableSizes(); track sz) {
+          <option [value]="sz" [selected]="activeFontSize() === sz">{{ sz }}</option>
+        }
+      </select>
+    </div>
+
+    <span class="rte-sep"></span>
+
+    <!-- Formato básico + Superíndice y Subíndice -->
+    <div class="rte-group">
+      <button
+        type="button"
+        class="rte-btn"
+        [class.active]="activeBold()"
+        [attr.aria-pressed]="activeBold()"
+        title="Negrita (Ctrl+B)"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('bold')"
+      >
+        <strong>B</strong>
+      </button>
+      <button
+        type="button"
+        class="rte-btn"
+        [class.active]="activeItalic()"
+        [attr.aria-pressed]="activeItalic()"
+        title="Cursiva (Ctrl+I)"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('italic')"
+      >
+        <em>I</em>
+      </button>
+      <button
+        type="button"
+        class="rte-btn"
+        [class.active]="activeUnderline()"
+        [attr.aria-pressed]="activeUnderline()"
+        title="Subrayado (Ctrl+U)"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('underline')"
+      >
+        <u>U</u>
+      </button>
+      <button
+        type="button"
+        class="rte-btn"
+        [class.active]="activeStrike()"
+        [attr.aria-pressed]="activeStrike()"
+        title="Tachado"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('strikeThrough')"
+      >
+        <s>S</s>
+      </button>
+      <button
+        type="button"
+        class="rte-btn accent-btn"
+        [class.active]="activeSuperscript()"
+        [attr.aria-pressed]="activeSuperscript()"
+        title="Superíndice (ej. citas¹, mg/m²)"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('superscript')"
+      >
+        X<sup>2</sup>
+      </button>
+      <button
+        type="button"
+        class="rte-btn accent-btn"
+        [class.active]="activeSubscript()"
+        [attr.aria-pressed]="activeSubscript()"
+        title="Subíndice (ej. CO₂, HbA₁c)"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('subscript')"
+      >
+        X<sub>2</sub>
+      </button>
+    </div>
+
+    <span class="rte-sep"></span>
+
+    <!-- Color de texto y resaltado (muestran color activo) -->
+    <div class="rte-group">
+      <label class="rte-color-btn" [title]="'Color de texto: ' + activeTextColor()">
+        <span class="color-letter" [style.borderBottomColor]="activeTextColor()">A</span>
+        <input
+          type="color"
+          [value]="activeTextColor()"
+          [disabled]="htmlMode()"
+          (change)="applyTextColor($event)"
+        />
+      </label>
+      <label class="rte-color-btn" [title]="'Resaltado: ' + (activeHasBgColor() ? activeBgColor() : 'ninguno')">
+        <span
+          class="hl-badge"
+          [style.backgroundColor]="activeHasBgColor() ? activeBgColor() : '#fff3a8'"
+        >
+          ab
+        </span>
+        <input
+          type="color"
+          [value]="activeBgColor()"
+          [disabled]="htmlMode()"
+          (change)="applyHighlightColor($event)"
+        />
+      </label>
+    </div>
+
+    <span class="rte-sep"></span>
+
+    <!-- Alineación -->
+    <div class="rte-group">
+      <button
+        type="button"
+        class="rte-btn"
+        [class.active]="activeAlign() === 'left'"
+        title="Alinear a la izquierda"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('justifyLeft')"
+      >
+        &#8676;
+      </button>
+      <button
+        type="button"
+        class="rte-btn"
+        [class.active]="activeAlign() === 'center'"
+        title="Centrar"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('justifyCenter')"
+      >
+        &#8596;
+      </button>
+      <button
+        type="button"
+        class="rte-btn"
+        [class.active]="activeAlign() === 'right'"
+        title="Alinear a la derecha"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('justifyRight')"
+      >
+        &#8677;
+      </button>
+      <button
+        type="button"
+        class="rte-btn"
+        [class.active]="activeAlign() === 'justify'"
+        title="Justificar texto"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('justifyFull')"
+      >
+        &#8801;
+      </button>
+    </div>
+
+    <span class="rte-sep"></span>
+
+    <!-- Espacio entre líneas, espacio entre párrafos y sangría -->
+    <div class="rte-group">
+      <select
+        class="rte-select compact-wide"
+        aria-label="Espacio entre líneas (interlineado)"
+        title="Colocar o retirar espacio entre líneas"
+        [value]="activeLineHeight()"
+        [disabled]="htmlMode()"
+        (change)="applyLineHeight($event)"
+      >
+        <option value="">Interlineado</option>
+        @for (lh of lineHeightOptions; track lh.value) {
+          <option [value]="lh.value" [selected]="activeLineHeight() === lh.value">
+            {{ lh.label }}
+          </option>
+        }
+      </select>
+
+      @if (mode() === 'full') {
+        <select
+          class="rte-select compact-wide"
+          aria-label="Espacio entre párrafos"
+          title="Colocar o retirar espacio entre párrafos"
+          [value]="activeParagraphSpacing()"
+          [disabled]="htmlMode()"
+          (change)="applyParagraphSpacing($event)"
+        >
+          <option value="">Espacio ¶</option>
+          @for (sp of paragraphSpacingOptions; track sp.value) {
+            <option [value]="sp.value" [selected]="activeParagraphSpacing() === sp.value">
+              {{ sp.label }}
+            </option>
+          }
+        </select>
+      }
+
+      <button
+        type="button"
+        class="rte-btn text-btn"
+        [class.active]="activeIndentPx() > 0"
+        title="Aumentar sangría (Tab)"
+        aria-label="Aumentar sangría"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="adjustIndent(28)"
+      >
+        &rarr;| Sangría
+      </button>
+      <button
+        type="button"
+        class="rte-btn text-btn"
+        title="Retirar / reducir sangría (Shift+Tab)"
+        aria-label="Retirar sangría"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="adjustIndent(-28)"
+      >
+        |&larr; Quitar
+      </button>
+      <button
+        type="button"
+        class="rte-btn text-btn"
+        [class.active]="activeFirstLineIndent()"
+        title="Colocar o retirar sangría de primera línea"
+        aria-label="Sangría de primera línea"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="toggleFirstLineIndent()"
+      >
+        &para;&rarr; 1ª línea
+      </button>
+    </div>
+
+    <span class="rte-sep"></span>
+
+    <div class="rte-group">
+      @if (mode() === 'compact') {
+        <button
+          type="button"
+          class="rte-btn text-btn"
+          title="Insertar salto de línea (Enter)"
+          [disabled]="htmlMode()"
+          (mousedown)="$event.preventDefault()"
+          (click)="insertLineBreak()"
+        >
+          &crarr; Salto
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="rte-btn"
+          [class.active]="activeUnorderedList()"
+          title="Lista con viñetas"
+          [disabled]="htmlMode()"
+          (mousedown)="$event.preventDefault()"
+          (click)="exec('insertUnorderedList')"
+        >
+          &bull; Lista
+        </button>
+        <button
+          type="button"
+          class="rte-btn"
+          [class.active]="activeOrderedList()"
+          title="Lista numerada"
+          [disabled]="htmlMode()"
+          (mousedown)="$event.preventDefault()"
+          (click)="exec('insertOrderedList')"
+        >
+          1. Lista
+        </button>
+      }
+    </div>
+
+    @if (mode() === 'full') {
+      <span class="rte-sep"></span>
+
+      <!-- Tablas, Enlace, Imagen -->
+      <div class="rte-group">
+        <button
+          type="button"
+          class="rte-btn text-btn"
+          [class.active]="tablePopoverOpen()"
+          title="Insertar tabla"
+          [disabled]="htmlMode()"
+          (click)="toggleTablePopover()"
+        >
+          Tabla
+        </button>
+        <button
+          type="button"
+          class="rte-btn text-btn"
+          title="Añadir fila a la tabla donde está el cursor"
+          [disabled]="htmlMode()"
+          (mousedown)="$event.preventDefault()"
+          (click)="addTableRow()"
+        >
+          +Fila
+        </button>
+        <button
+          type="button"
+          class="rte-btn text-btn"
+          title="Añadir columna a la tabla donde está el cursor"
+          [disabled]="htmlMode()"
+          (mousedown)="$event.preventDefault()"
+          (click)="addTableColumn()"
+        >
+          +Col
+        </button>
+        <button
+          type="button"
+          class="rte-btn text-btn"
+          title="Eliminar tabla actual"
+          [disabled]="htmlMode()"
+          (mousedown)="$event.preventDefault()"
+          (click)="removeActiveTable()"
+        >
+          &times;Tabla
+        </button>
+        <button
+          type="button"
+          class="rte-btn text-btn"
+          [class.active]="linkPopoverOpen()"
+          title="Insertar enlace"
+          [disabled]="htmlMode()"
+          (click)="toggleLinkPopover()"
+        >
+          Enlace
+        </button>
+        <button
+          type="button"
+          class="rte-btn text-btn"
+          [class.active]="imagePopoverOpen()"
+          title="Insertar imagen dentro del artículo"
+          [disabled]="htmlMode()"
+          (click)="toggleImagePopover()"
+        >
+          Imagen
+        </button>
+      </div>
+    }
+
+    <div class="rte-group">
+      <button
+        type="button"
+        class="rte-btn text-btn"
+        title="Limpiar formato"
+        [disabled]="htmlMode()"
+        (mousedown)="$event.preventDefault()"
+        (click)="exec('removeFormat')"
+      >
+        Limpiar
+      </button>
+    </div>
+
+    <div class="rte-group rte-right">
+      <button
+        type="button"
+        class="rte-btn mode-btn"
+        [class.active]="htmlMode()"
+        (click)="toggleHtmlMode()"
+      >
+        {{ htmlMode() ? 'Vista Visual' : 'Código HTML' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Popover para insertar tabla -->
+  @if (tablePopoverOpen()) {
+    <div class="rte-popover">
+      <strong>Insertar tabla en el artículo</strong>
+      <div class="popover-fields">
+        <label>
+          <span>Filas</span>
+          <input type="number" min="1" max="20" [ngModel]="tableRows()" (ngModelChange)="tableRows.set($event)" />
+        </label>
+        <label>
+          <span>Columnas</span>
+          <input type="number" min="1" max="10" [ngModel]="tableCols()" (ngModelChange)="tableCols.set($event)" />
+        </label>
+        <label class="inline-check">
+          <input type="checkbox" [ngModel]="tableWithHeader()" (ngModelChange)="tableWithHeader.set($event)" />
+          <span>Con fila de encabezado</span>
+        </label>
+      </div>
+      <div class="popover-actions">
+        <button type="button" class="nm-btn-primary btn-sm" (click)="insertTable()">Insertar tabla</button>
+        <button type="button" class="btn-cancel" (click)="closePopovers()">Cancelar</button>
+      </div>
+    </div>
+  }
+
+  <!-- Popover para insertar enlace -->
+  @if (linkPopoverOpen()) {
+    <div class="rte-popover">
+      <strong>Insertar enlace</strong>
+      <div class="popover-fields">
+        <label>
+          <span>Texto visible</span>
+          <input type="text" placeholder="Ej. Ver estudio clínico" [ngModel]="linkLabel()" (ngModelChange)="linkLabel.set($event)" />
+        </label>
+        <label>
+          <span>URL destino</span>
+          <input type="url" placeholder="https://..." [ngModel]="linkUrl()" (ngModelChange)="linkUrl.set($event)" />
+        </label>
+      </div>
+      <div class="popover-actions">
+        <button type="button" class="nm-btn-primary btn-sm" (click)="insertLink()">Insertar enlace</button>
+        <button type="button" class="btn-cancel" (click)="closePopovers()">Cancelar</button>
+      </div>
+    </div>
+  }
+
+  <!-- Popover para insertar imagen -->
+  @if (imagePopoverOpen()) {
+    <div class="rte-popover">
+      <strong>Insertar imagen dentro del contenido</strong>
+      <div class="popover-fields">
+        <label>
+          <span>URL de imagen</span>
+          <input type="text" placeholder="https://... o sube un archivo" [ngModel]="imageUrl()" (ngModelChange)="imageUrl.set($event)" />
+        </label>
+        <label>
+          <span>O subir archivo</span>
+          <input type="file" accept="image/*" (change)="onInlineImageFile($event)" />
+        </label>
+        <label>
+          <span>Pie de foto (opcional)</span>
+          <input type="text" placeholder="Descripción o fuente de la figura" [ngModel]="imageCaption()" (ngModelChange)="imageCaption.set($event)" />
+        </label>
+      </div>
+      <div class="popover-actions">
+        <button type="button" class="nm-btn-primary btn-sm" [disabled]="uploadingImg() || !imageUrl().trim()" (click)="insertImage()">
+          {{ uploadingImg() ? 'Subiendo...' : 'Insertar imagen' }}
+        </button>
+        <button type="button" class="btn-cancel" (click)="closePopovers()">Cancelar</button>
+      </div>
+    </div>
+  }
+
+  <!-- Superficie editable visual o código HTML -->
+  @if (!htmlMode()) {
+    <div
+      #editorSurface
+      class="rte-surface"
+      [class.nm-prose]="mode() === 'full'"
+      [class.rte-surface-compact]="mode() === 'compact'"
+      contenteditable="true"
+      [attr.data-placeholder]="placeholder()"
+      [style]="editorStyle"
+      (input)="onSurfaceInput()"
+      (keydown)="onSurfaceKeydown($event)"
+      (keyup)="saveSelection()"
+      (mouseup)="saveSelection()"
+      (focus)="inspectActiveFormatting()"
+    ></div>
+
+    <!-- Barra de estado en vivo con las variables activas de la selección -->
+    @if (hasFocusSelection()) {
+      <div class="rte-statusbar" aria-live="polite">
+        <span><strong>Fuente:</strong> {{ activeFontLabel() || 'Predeterminada' }}</span>
+        <span><strong>Tamaño:</strong> {{ activeFontSize() || 'Base' }}</span>
+        <span><strong>Estilo:</strong> {{ activeStylesSummary() }}</span>
+        <span class="status-swatch-item">
+          <strong>Color:</strong>
+          <i class="status-swatch" [style.backgroundColor]="activeTextColor()"></i>
+          {{ activeTextColor() }}
+        </span>
+        @if (activeIndentPx() > 0) {
+          <span><strong>Sangría:</strong> {{ activeIndentPx() }}px</span>
+        }
+      </div>
+    }
+  } @else {
+    <textarea
+      class="rte-code-surface"
+      [class.compact-code]="mode() === 'compact'"
+      [rows]="mode() === 'compact' ? 4 : 14"
+      [ngModel]="rawHtml()"
+      (ngModelChange)="onRawHtmlChange($event)"
+      (keydown)="onCodeKeydown($event)"
+    ></textarea>
+  }
+</div>

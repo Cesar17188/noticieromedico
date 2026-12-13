@@ -1,0 +1,143 @@
+<div class="home-page">
+  <div class="nm-blog-container">
+    <!-- Franja editorial de introducción de entradas destacadas del mes (configurable desde /admin) -->
+    @if (settings().show_monthly_intro) {
+      <section class="monthly-intro-band" aria-label="Introducción de entradas destacadas del mes">
+        <header class="monthly-intro-header">
+          <span class="monthly-intro-kicker">Edición mensual &middot; Selección editorial</span>
+          <h1
+            [style.fontFamily]="settings().monthly_intro_title_font"
+            [style.fontSize.px]="settings().monthly_intro_title_size"
+            [style.fontWeight]="settings().monthly_intro_title_weight"
+            [style.fontStyle]="settings().monthly_intro_title_style"
+            [innerHTML]="monthlyIntroTitleHtml()"
+          ></h1>
+          @if (settings().monthly_intro_subtitle) {
+            <div
+              class="monthly-intro-subtitle"
+              [style.fontFamily]="settings().monthly_intro_subtitle_font"
+              [style.fontSize.px]="settings().monthly_intro_subtitle_size"
+              [style.fontWeight]="settings().monthly_intro_subtitle_weight"
+              [style.fontStyle]="settings().monthly_intro_subtitle_style"
+              [innerHTML]="monthlyIntroSubtitleHtml()"
+            ></div>
+          }
+        </header>
+
+        <div
+          class="monthly-intro-grid"
+          [class.cols-2]="settings().monthly_intro_columns === 2"
+          [class.cols-3]="settings().monthly_intro_columns === 3"
+        >
+          @for (colHtml of monthlyIntroColumns(); track $index) {
+            <div class="monthly-intro-col nm-prose" [innerHTML]="colHtml"></div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Franja de suscripción configurable desde el Administrador -->
+    @if (settings().show_newsletter) {
+      <section class="subscribe-strip" aria-label="Suscripción al boletín">
+        <div class="subscribe-copy">
+          <span class="subscribe-kicker">Boletín {{ settings().site_name }}</span>
+          <h2>{{ settings().newsletter_title }}</h2>
+          <p>{{ settings().newsletter_description }}</p>
+        </div>
+
+        <form class="subscribe-form" (ngSubmit)="onSubscribe()">
+          <input
+            type="email"
+            name="email"
+            placeholder="Ingresa tu correo electrónico"
+            required
+            [ngModel]="newsletterEmail()"
+            (ngModelChange)="newsletterEmail.set($event)"
+          />
+          <button type="submit" class="nm-btn-primary" [disabled]="subscribing()">
+            {{ subscribing() ? 'Enviando...' : 'Suscribirse' }}
+          </button>
+        </form>
+
+        @if (newsletterStatus(); as status) {
+          <p class="subscribe-feedback" [class.error]="!status.ok">{{ status.message }}</p>
+        }
+      </section>
+    }
+
+    @if (loading()) {
+      <div class="home-loading">Cargando publicaciones médicas...</div>
+    } @else {
+      <!-- Secciones editoriales dinámicas (orden, layout y destacados configurados en /admin) -->
+      @for (sec of sections(); track sec.category.id) {
+        <section
+          class="editorial-section"
+          [class.special-band]="sec.category.home_layout === 'special' || sec.category.is_special"
+        >
+          <header class="section-header">
+            <div class="section-title-group">
+              @if (sec.category.is_special || sec.category.home_layout === 'special') {
+                <span class="special-pill">Sección Especial</span>
+              }
+              <h2>{{ sec.category.name }}</h2>
+              @if (sec.category.section_subtitle) {
+                <span class="author-credit">{{ sec.category.section_subtitle }}</span>
+              }
+            </div>
+            <a [routerLink]="['/contenido/categories', sec.category.slug]" class="section-more">
+              Ver más &rarr;
+            </a>
+          </header>
+
+          @switch (sec.category.home_layout) {
+            @case ('featured') {
+              <div class="featured-stack">
+                <app-post-card [post]="sec.posts[0]" variant="featured" />
+                @if (sec.posts.length > 1) {
+                  <div class="grid-3 featured-subgrid">
+                    @for (extra of sec.posts.slice(1); track extra.id) {
+                      <app-post-card [post]="extra" variant="overlay" />
+                    }
+                  </div>
+                }
+              </div>
+            }
+            @case ('grid-2') {
+              <div class="grid-2">
+                @for (post of sec.posts; track post.id) {
+                  <app-post-card [post]="post" variant="overlay" />
+                }
+              </div>
+            }
+            @case ('special') {
+              <div class="grid-3">
+                @for (post of sec.posts; track post.id) {
+                  <app-post-card [post]="post" variant="recent" />
+                }
+              </div>
+            }
+            @case ('editorial') {
+              <div class="grid-2">
+                @for (post of sec.posts; track post.id) {
+                  <app-post-card [post]="post" variant="editorial" />
+                }
+              </div>
+            }
+            @default {
+              <div class="grid-3">
+                @for (post of sec.posts; track post.id) {
+                  <app-post-card [post]="post" variant="overlay" />
+                }
+              </div>
+            }
+          }
+        </section>
+      }
+
+      <!-- CTA archivo completo -->
+      <div class="archive-cta">
+        <a routerLink="/contenido" class="nm-btn-outline">Explorar todo el archivo de entradas</a>
+      </div>
+    }
+  </div>
+</div>

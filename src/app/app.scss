@@ -1,0 +1,10 @@
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--nm-bg);
+}
+
+.app-main {
+  flex: 1;
+}

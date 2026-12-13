@@ -1,0 +1,89 @@
+<app-blog-category-nav
+  [activeCategorySlug]="activeCategorySlug()"
+  [initialSearch]="searchQuery()"
+/>
+
+<div class="feed-page">
+  <div class="nm-blog-container">
+    <!-- Cabecera contextual de categoría, etiqueta o búsqueda -->
+    @if (activeCategory(); as cat) {
+      <header class="feed-context-header">
+        <h1>{{ cat.name }}</h1>
+        @if (cat.description) {
+          <p>{{ cat.description }}</p>
+        }
+      </header>
+    } @else if (activeTag(); as tag) {
+      <header class="feed-context-header">
+        <div class="context-row">
+          <div>
+            <span class="context-label">Etiqueta</span>
+            <h1>#{{ tag }}</h1>
+          </div>
+          <a routerLink="/contenido" class="clear-filter">Ver todas las entradas &times;</a>
+        </div>
+      </header>
+    } @else if (searchQuery()) {
+      <header class="feed-context-header">
+        <div class="context-row">
+          <div>
+            <span class="context-label">Resultados de búsqueda</span>
+            <h1>"{{ searchQuery() }}"</h1>
+          </div>
+          <a routerLink="/contenido" class="clear-filter">Limpiar búsqueda &times;</a>
+        </div>
+      </header>
+    }
+
+    @if (loading()) {
+      <div class="feed-loading">Cargando entradas de blog...</div>
+    } @else if (posts().length === 0) {
+      <div class="feed-empty">
+        <h2>No se encontraron entradas</h2>
+        <p>Prueba con otra categoría o un término de búsqueda diferente.</p>
+        <a routerLink="/contenido" class="nm-btn-primary">Ver todas las entradas</a>
+      </div>
+    } @else {
+      <div class="feed-grid">
+        @for (post of posts(); track post.id) {
+          <app-post-card [post]="post" variant="editorial" />
+        }
+      </div>
+
+      @if (hasMore()) {
+        <div class="load-more-wrap">
+          <button
+            type="button"
+            class="nm-btn-outline"
+            [disabled]="loadingMore()"
+            (click)="loadMore()"
+          >
+            {{
+              loadingMore()
+                ? 'Cargando...'
+                : 'Cargar más entradas (' + remainingCount() + ' restantes)'
+            }}
+          </button>
+        </div>
+      }
+    }
+
+    <!-- Nube de etiquetas (equivalente a tag-cloud-root de /contenido) -->
+    @if (popularTags().length > 0) {
+      <section class="tag-cloud-section" data-hook="tag-cloud-root" aria-label="Etiquetas populares">
+        <h3>Etiquetas</h3>
+        <div class="tag-cloud-list">
+          @for (item of popularTags(); track item.name) {
+            <a
+              [routerLink]="['/contenido/tags', item.name]"
+              class="cloud-tag"
+              [class.active]="activeTag()?.toLowerCase() === item.name"
+            >
+              {{ item.name }}
+            </a>
+          }
+        </div>
+      </section>
+    }
+  </div>
+</div>

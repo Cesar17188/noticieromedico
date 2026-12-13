@@ -1,0 +1,154 @@
+.blog-subnav {
+  background: var(--nm-bg);
+  padding: 18px 0 12px;
+}
+
+.subnav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+}
+
+.categories-nav {
+  flex: 1;
+  min-width: 0;
+}
+
+.cat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+.cat-link {
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--nm-text);
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--nm-transition);
+
+  &:hover,
+  &.active {
+    color: var(--nm-blue);
+  }
+
+  &.active {
+    font-weight: 500;
+  }
+}
+
+.more-item {
+  position: relative;
+}
+
+.more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.more-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 230px;
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  background: #ffffff;
+  border: 1px solid var(--nm-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  z-index: 30;
+}
+
+.dropdown-link {
+  display: block;
+  padding: 9px 16px;
+  font-size: 14px;
+  color: var(--nm-text);
+  transition: background-color var(--nm-transition), color var(--nm-transition);
+
+  &:hover,
+  &.active {
+    background: var(--nm-surface-soft);
+    color: var(--nm-blue);
+  }
+}
+
+.search-trigger {
+  background: transparent;
+  border: 0;
+  color: var(--nm-text);
+  cursor: pointer;
+  padding: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--nm-transition);
+
+  &:hover {
+    color: var(--nm-blue);
+  }
+}
+
+.search-form {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--nm-blue);
+  padding-bottom: 6px;
+}
+
+.search-icon {
+  color: var(--nm-text-muted);
+  flex-shrink: 0;
+}
+
+.search-input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  font-size: 15px;
+  color: var(--nm-text);
+  background: transparent;
+  padding: 4px 0;
+}
+
+.search-submit {
+  background: var(--nm-blue);
+  color: #ffffff;
+  border: 0;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--nm-blue-dark);
+  }
+}
+
+.search-close {
+  background: transparent;
+  border: 0;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--nm-text-muted);
+  cursor: pointer;
+  padding: 0 6px;
+
+  &:hover {
+    color: var(--nm-text);
+  }
+}

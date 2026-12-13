@@ -1,0 +1,18 @@
+<footer class="site-footer">
+  <div class="nm-blog-container footer-inner">
+    <div class="footer-brand">
+      <p class="copyright">
+        &copy; {{ currentYear }} {{ settings().site_name }} &middot; {{ settings().tagline }}
+      </p>
+      <p class="sub-note">Quito, Ecuador &middot; Divulgación científica y actualidad clínica</p>
+    </div>
+
+    <div class="footer-links">
+      <a routerLink="/">Inicio</a>
+      <a routerLink="/quienes-somos">Quienes somos</a>
+      <a routerLink="/contenido">Contenido</a>
+      <a routerLink="/contacto">Contacto</a>
+      <button type="button" class="back-top-btn" (click)="scrollToTop()">Volver arriba ↑</button>
+    </div>
+  </div>
+</footer>

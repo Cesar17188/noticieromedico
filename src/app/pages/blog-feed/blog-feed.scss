@@ -1,0 +1,125 @@
+.feed-page {
+  padding-top: 8px;
+}
+
+.feed-context-header {
+  padding: 18px 0 24px;
+  border-bottom: 1px solid var(--nm-border);
+  margin-bottom: 28px;
+
+  h1 {
+    margin: 2px 0 6px;
+    font-family: var(--nm-font-display);
+    font-size: 30px;
+    font-weight: 500;
+    color: var(--nm-text);
+  }
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    color: var(--nm-text-muted);
+    max-width: 700px;
+  }
+}
+
+.context-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.context-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--nm-blue);
+  font-weight: 600;
+}
+
+.clear-filter {
+  font-size: 13.5px;
+  color: var(--nm-text-muted);
+  border: 1px solid var(--nm-border);
+  padding: 6px 12px;
+
+  &:hover {
+    color: var(--nm-blue);
+    border-color: var(--nm-blue);
+  }
+}
+
+.feed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.load-more-wrap {
+  text-align: center;
+  margin-top: 34px;
+}
+
+.feed-loading,
+.feed-empty {
+  text-align: center;
+  padding: 56px 24px;
+  border: 1px solid #ececec;
+  background: #ffffff;
+  color: var(--nm-text-muted);
+
+  h2 {
+    margin: 0 0 10px;
+    color: var(--nm-text);
+    font-size: 22px;
+  }
+
+  p {
+    margin: 0 0 22px;
+  }
+}
+
+.tag-cloud-section {
+  margin-top: 48px;
+  padding-top: 26px;
+  border-top: 1px solid var(--nm-border);
+
+  h3 {
+    margin: 0 0 14px;
+    font-family: var(--nm-font-display);
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--nm-text);
+  }
+}
+
+.tag-cloud-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cloud-tag {
+  display: inline-block;
+  padding: 6px 14px;
+  font-size: 13.5px;
+  color: var(--nm-text);
+  border: 1px solid var(--nm-border-tag);
+  background: #ffffff;
+  transition: border-color var(--nm-transition), color var(--nm-transition), background-color var(--nm-transition);
+
+  &:hover,
+  &.active {
+    border-color: var(--nm-blue);
+    color: var(--nm-blue);
+    background: var(--nm-blue-tint);
+  }
+}
+
+@media (max-width: 768px) {
+  .feed-grid {
+    grid-template-columns: 1fr;
+  }
+}

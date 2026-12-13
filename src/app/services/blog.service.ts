@@ -1,0 +1,1800 @@
+import { Injectable, inject, signal } from '@angular/core';
+import {
+  AdminDashboardMetrics,
+  AppRole,
+  BlogFilter,
+  BlogPost,
+  Category,
+  ContactMessageInput,
+  DEFAULT_SITE_SETTINGS,
+  PostComment,
+  SaveCategoryInput,
+  SavePostInput,
+  SiteVisualSettings,
+  UserProfile,
+} from '../models/blog.models';
+import { stripHtml } from '../pipes/strip-html.pipe';
+import {
+  SEED_AUTHORS,
+  SEED_CATEGORIES,
+  SEED_COMMENTS,
+  SEED_POSTS,
+} from '../data/seed-posts.data';
+import { SupabaseService } from './supabase.service';
+
+const LIKED_STORAGE_KEY = 'nm_liked_posts_v1';
+const SAVED_STORAGE_KEY = 'nm_saved_posts_v1';
+const LOCAL_POSTS_KEY = 'nm_local_posts_v2';
+const LOCAL_CATEGORIES_KEY = 'nm_local_categories_v1';
+const LOCAL_COMMENTS_KEY = 'nm_local_comments_v1';
+const LOCAL_SETTINGS_KEY = 'nm_site_settings_v1';
+const VISITOR_ID_KEY = 'nm_visitor_uid_v1';
+
+// Proyección ligera para listados, portada, tarjetas y tabla de /admin (excluye content_html, content_markdown, wix_rich_content y fts)
+const POST_SUMMARY_SELECT = `
+  id, wix_id, title, slug, subtitle, excerpt, cover_image_url, cover_image_caption,
+  created_by, tags, reading_time_minutes, views_count, likes_count,
+  is_featured, is_published, seo_title, seo_description, published_at, updated_at,
+  author:authors(id, full_name, slug, avatar_url, role_title),
+  category:categories(id, name, slug, description, section_subtitle, display_order, is_primary_nav, is_special, show_on_home, home_layout, home_posts_limit, featured_post_ids),
+  comments(count)
+`;
+
+// Proyección completa para una sola entrada (incluye content_html, tipografía y SEO; excluye wix_rich_content, content_markdown y fts)
+const POST_DETAIL_SELECT = `
+  id, wix_id, title, slug, subtitle, excerpt, content_html, cover_image_url, cover_image_caption,
+  created_by, tags, reading_time_minutes, views_count, likes_count,
+  is_featured, is_published,
+  title_font_family, body_font_family, title_font_size, subtitle_font_size, body_font_size,
+  seo_title, seo_description, seo_keywords, seo_canonical_url, seo_og_image_url, seo_no_index,
+  published_at, updated_at,
+  author:authors(id, full_name, slug, avatar_url, role_title, bio),
+  category:categories(*),
+  comments(count)
+`;
+
+export interface PagedPostsResult {
+  items: BlogPost[];
+  total: number;
+}
+
+interface SupabasePostRow {
+  id: string;
+  wix_id?: string | null;
+  title: string;
+  slug: string;
+  subtitle?: string | null;
+  excerpt: string;
+  content_html: string;
+  content_markdown?: string | null;
+  cover_image_url?: string | null;
+  cover_image_caption?: string | null;
+  created_by?: string | null;
+  tags?: string[] | null;
+  reading_time_minutes?: number | null;
+  views_count?: number | null;
+  likes_count?: number | null;
+  is_featured?: boolean | null;
+  is_published: boolean;
+  title_font_family?: string | null;
+  body_font_family?: string | null;
+  title_font_size?: number | null;
+  subtitle_font_size?: number | null;
+  body_font_size?: number | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  seo_keywords?: string | null;
+  seo_canonical_url?: string | null;
+  seo_og_image_url?: string | null;
+  seo_no_index?: boolean | null;
+  published_at: string;
+  updated_at?: string | null;
+  author?: {
+    id: string;
+    full_name: string;
+    slug: string;
+    role_title?: string;
+    bio?: string;
+    avatar_url?: string;
+  } | null;
+  category?: Partial<Category> | null;
+  comments?: { count: number }[];
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class BlogService {
+  private readonly supabase = inject(SupabaseService);
+
+  private readonly _likedIds = signal<Set<string>>(this.readIdSet(LIKED_STORAGE_KEY));
+  private readonly _savedIds = signal<Set<string>>(this.readIdSet(SAVED_STORAGE_KEY));
+  private readonly _siteSettings = signal<SiteVisualSettings>(this.loadLocalSettings());
+  private readonly _catalogRevision = signal(0);
+
+  readonly siteSettings = this._siteSettings.asReadonly();
+  readonly catalogRevision = this._catalogRevision.asReadonly();
+
+  private localCategories: Category[] = this.loadLocalCategories();
+  private localPosts: BlogPost[] = this.loadLocalPosts();
+  private localComments: PostComment[] = this.loadLocalComments();
+  private cachedCategories: Category[] | null = null;
+  private cachedPopularTags: { name: string; count: number }[] | null = null;
+
+  constructor() {
+    this.applyThemeTokens(this._siteSettings());
+    void this.loadSiteSettings();
+  }
+
+  get isUsingSupabase(): boolean {
+    return this.supabase.isConfigured;
+  }
+
+  /* ========================================================================
+   * CONFIGURACIÓN VISUAL DEL SITIO
+   * ======================================================================== */
+
+  async loadSiteSettings(): Promise<SiteVisualSettings> {
+    if (this.supabase.client) {
+      try {
+        const { data, error } = await this.supabase.client
+          .from('site_settings')
+          .select('*')
+          .eq('id', 'default')
+          .maybeSingle();
+        if (!error && data) {
+          this.supabase.reportConnected();
+          const merged = this.normalizeSiteSettings(data as Partial<SiteVisualSettings>);
+          this._siteSettings.set(merged);
+          this.applyThemeTokens(merged);
+          return merged;
+        }
+        if (error) {
+          this.supabase.reportConnectionError(error.message);
+        }
+      } catch (err: any) {
+        this.supabase.reportConnectionError(err?.message || 'Error consultando site_settings');
+      }
+    }
+    const local = this.loadLocalSettings();
+    this._siteSettings.set(local);
+    this.applyThemeTokens(local);
+    return local;
+  }
+
+  async saveSiteSettings(
+    settings: SiteVisualSettings,
+  ): Promise<{ ok: boolean; error?: string }> {
+    const clean: SiteVisualSettings = { ...DEFAULT_SITE_SETTINGS, ...settings, id: 'default' };
+
+    if (this.supabase.client) {
+      const { error } = await this.supabase.client
+        .from('site_settings')
+        .upsert({ ...clean, updated_at: new Date().toISOString() });
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+    }
+
+    this._siteSettings.set(clean);
+    this.saveLocalSettings(clean);
+    this.applyThemeTokens(clean);
+    return { ok: true };
+  }
+
+  async resetSiteSettings(): Promise<SiteVisualSettings> {
+    await this.saveSiteSettings({ ...DEFAULT_SITE_SETTINGS });
+    return this._siteSettings();
+  }
+
+  applyThemeTokens(settings: SiteVisualSettings): void {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.style.setProperty('--nm-blue', settings.primary_color || DEFAULT_SITE_SETTINGS.primary_color);
+    root.style.setProperty(
+      '--nm-blue-dark',
+      settings.primary_dark_color || DEFAULT_SITE_SETTINGS.primary_dark_color,
+    );
+    root.style.setProperty('--nm-blue-navy', settings.navy_color || DEFAULT_SITE_SETTINGS.navy_color);
+    root.style.setProperty(
+      '--nm-font-display',
+      settings.default_title_font || DEFAULT_SITE_SETTINGS.default_title_font,
+    );
+    root.style.setProperty(
+      '--nm-font-sans',
+      settings.default_body_font || DEFAULT_SITE_SETTINGS.default_body_font,
+    );
+  }
+
+  /* ========================================================================
+   * INTERACCIONES (LIKES Y GUARDADOS)
+   * ======================================================================== */
+
+  isLiked(postId: string): boolean {
+    return this._likedIds().has(postId);
+  }
+
+  isSaved(postId: string): boolean {
+    return this._savedIds().has(postId);
+  }
+
+  toggleSave(postId: string): boolean {
+    const next = new Set(this._savedIds());
+    let saved: boolean;
+    if (next.has(postId)) {
+      next.delete(postId);
+      saved = false;
+    } else {
+      next.add(postId);
+      saved = true;
+    }
+    this._savedIds.set(next);
+    this.writeIdSet(SAVED_STORAGE_KEY, next);
+    return saved;
+  }
+
+  /* ========================================================================
+   * CATEGORÍAS / SECCIONES VISUALES
+   * ======================================================================== */
+
+  async getCategories(forceRefresh = false): Promise<Category[]> {
+    if (!forceRefresh && this.cachedCategories) {
+      return this.cachedCategories;
+    }
+
+    if (this.supabase.client) {
+      try {
+        const { data, error } = await this.supabase.client
+          .from('categories')
+          .select('*')
+          .order('display_order', { ascending: true });
+        if (!error && data && data.length > 0) {
+          this.supabase.reportConnected();
+          this.cachedCategories = (data as Partial<Category>[]).map((c) =>
+            this.normalizeCategory(c),
+          );
+          return this.cachedCategories;
+        }
+        if (error) {
+          this.supabase.reportConnectionError(error.message);
+        }
+      } catch (err: any) {
+        this.supabase.reportConnectionError(err?.message || 'Error consultando categories');
+      }
+    }
+    this.cachedCategories = [...this.localCategories]
+      .map((c) => this.normalizeCategory(c))
+      .sort((a, b) => a.display_order - b.display_order);
+    return this.cachedCategories;
+  }
+
+  private invalidateCaches(): void {
+    this.cachedCategories = null;
+    this.cachedPopularTags = null;
+  }
+
+  async saveCategory(
+    input: SaveCategoryInput,
+  ): Promise<{ category?: Category; error?: string }> {
+    const slug = (input.slug?.trim() || this.slugify(input.name)).toLowerCase();
+    const existingList = await this.getCategories();
+
+    if (this.supabase.client) {
+      const payload = {
+        name: input.name.trim(),
+        slug,
+        description: input.description?.trim() || null,
+        section_subtitle: input.section_subtitle?.trim() || null,
+        display_order: input.display_order ?? existingList.length + 1,
+        is_primary_nav: input.is_primary_nav,
+        is_special: input.is_special,
+        show_on_home: input.show_on_home,
+        home_layout: input.home_layout,
+        home_posts_limit: Math.max(1, Math.min(12, Number(input.home_posts_limit) || 3)),
+        featured_post_ids: input.featured_post_ids ?? [],
+        seo_title: input.seo_title?.trim() || null,
+        seo_description: input.seo_description?.trim() || null,
+      };
+
+      const query = input.id
+        ? this.supabase.client
+            .from('categories')
+            .update(payload)
+            .eq('id', input.id)
+            .select()
+            .single()
+        : this.supabase.client.from('categories').insert(payload).select().single();
+
+      const { data, error } = await query;
+      if (error) return { error: error.message };
+      this.invalidateCaches();
+      this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+      return { category: this.normalizeCategory(data as Partial<Category>) };
+    }
+
+    let saved: Category;
+    if (input.id) {
+      const idx = this.localCategories.findIndex((c) => c.id === input.id);
+      const current = idx >= 0 ? this.localCategories[idx] : null;
+      saved = {
+        id: input.id,
+        name: input.name.trim(),
+        slug,
+        description: input.description?.trim() || undefined,
+        section_subtitle: input.section_subtitle?.trim() || undefined,
+        display_order: input.display_order ?? current?.display_order ?? existingList.length + 1,
+        is_primary_nav: input.is_primary_nav,
+        is_special: input.is_special,
+        show_on_home: input.show_on_home,
+        home_layout: input.home_layout,
+        home_posts_limit: Math.max(1, Math.min(12, Number(input.home_posts_limit) || 3)),
+        featured_post_ids: input.featured_post_ids ?? current?.featured_post_ids ?? [],
+        seo_title: input.seo_title?.trim() || undefined,
+        seo_description: input.seo_description?.trim() || undefined,
+      };
+      if (idx >= 0) {
+        this.localCategories[idx] = saved;
+      } else {
+        this.localCategories.push(saved);
+      }
+      // Actualizar referencias embebidas en posts locales
+      this.localPosts = this.localPosts.map((p) =>
+        p.category.id === saved.id ? { ...p, category: saved } : p,
+      );
+      this.saveLocalPosts();
+    } else {
+      saved = {
+        id: `cat-${Date.now()}`,
+        name: input.name.trim(),
+        slug,
+        description: input.description?.trim() || undefined,
+        section_subtitle: input.section_subtitle?.trim() || undefined,
+        display_order: input.display_order ?? existingList.length + 1,
+        is_primary_nav: input.is_primary_nav,
+        is_special: input.is_special,
+        show_on_home: input.show_on_home,
+        home_layout: input.home_layout,
+        home_posts_limit: Math.max(1, Math.min(12, Number(input.home_posts_limit) || 3)),
+        featured_post_ids: input.featured_post_ids ?? [],
+        seo_title: input.seo_title?.trim() || undefined,
+        seo_description: input.seo_description?.trim() || undefined,
+      };
+      this.localCategories = [...this.localCategories, saved];
+    }
+
+    this.saveLocalCategories();
+    this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+    return { category: saved };
+  }
+
+  async deleteCategory(categoryId: string): Promise<{ error?: string }> {
+    if (this.supabase.client) {
+      const { error } = await this.supabase.client
+        .from('categories')
+        .delete()
+        .eq('id', categoryId);
+      if (error) return { error: error.message };
+      this.invalidateCaches();
+      this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+      return {};
+    }
+
+    this.localCategories = this.localCategories.filter((c) => c.id !== categoryId);
+    this.saveLocalCategories();
+    this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+    return {};
+  }
+
+  async moveCategoryOrder(categoryId: string, direction: 'up' | 'down'): Promise<void> {
+    const ordered = await this.getCategories();
+    const index = ordered.findIndex((c) => c.id === categoryId);
+    if (index < 0) return;
+
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= ordered.length) return;
+
+    const copy = [...ordered];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(targetIndex, 0, moved);
+
+    const updated = copy.map((cat, idx) => ({ ...cat, display_order: idx + 1 }));
+
+    if (this.supabase.client) {
+      await Promise.all(
+        updated.map((c) =>
+          this.supabase.client!
+            .from('categories')
+            .update({ display_order: c.display_order })
+            .eq('id', c.id),
+        ),
+      );
+    } else {
+      this.localCategories = updated;
+      this.saveLocalCategories();
+    }
+    this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+  }
+
+  async setCategoryFeaturedPosts(
+    categoryId: string,
+    featuredPostIds: string[],
+  ): Promise<{ error?: string }> {
+    if (this.supabase.client) {
+      const { error } = await this.supabase.client
+        .from('categories')
+        .update({ featured_post_ids: featuredPostIds })
+        .eq('id', categoryId);
+      if (error) return { error: error.message };
+      this.invalidateCaches();
+      this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+      return {};
+    }
+
+    this.localCategories = this.localCategories.map((c) =>
+      c.id === categoryId ? { ...c, featured_post_ids: [...featuredPostIds] } : c,
+    );
+    this.saveLocalCategories();
+    this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+    return {};
+  }
+
+  /* ========================================================================
+   * ENTRADAS DE BLOG (LECTURA, DESTACADOS, RELACIONADOS Y CRUD)
+   * ======================================================================== */
+
+  async getPosts(filter?: BlogFilter): Promise<BlogPost[]> {
+    const page = await this.getPostsPage({
+      ...filter,
+      limit: filter?.limit ?? 24,
+      offset: filter?.offset ?? 0,
+    });
+    return page.items;
+  }
+
+  async getPostsPage(filter?: BlogFilter): Promise<PagedPostsResult> {
+    const limit = filter?.limit ?? 12;
+    const offset = filter?.offset ?? 0;
+
+    if (this.supabase.client) {
+      try {
+        let query = this.supabase.client
+          .from('posts')
+          .select(POST_SUMMARY_SELECT, { count: 'exact' })
+          .eq('is_published', true)
+          .order('published_at', { ascending: false });
+
+        if (filter?.status === 'published') {
+          query = query.eq('is_published', true);
+        } else if (filter?.status === 'draft') {
+          query = query.eq('is_published', false);
+        }
+
+        if (filter?.categorySlug) {
+          const cats = await this.getCategories();
+          const matched = cats.find((c) => c.slug === filter.categorySlug);
+          if (matched) {
+            query = query.eq('category_id', matched.id);
+          } else {
+            return { items: [], total: 0 };
+          }
+        }
+
+        if (filter?.tag) {
+          query = query.contains('tags', [filter.tag.toLowerCase()]);
+        }
+
+        if (filter?.query?.trim()) {
+          const term = filter.query.trim();
+          query = query.or(
+            `fts.wfts(spanish).${term},title.ilike.%${term}%,excerpt.ilike.%${term}%`,
+          );
+        }
+
+        query = query.range(offset, offset + limit - 1);
+
+        const { data, error, count } = await query;
+        if (!error && data) {
+          this.supabase.reportConnected();
+          return {
+            items: (data as unknown as SupabasePostRow[]).map((row) => this.mapSupabasePost(row)),
+            total: count ?? data.length,
+          };
+        }
+        if (error) {
+          this.supabase.reportConnectionError(error.message);
+        }
+      } catch (err: any) {
+        this.supabase.reportConnectionError(err?.message || 'Error consultando posts');
+      }
+    }
+
+    const allFiltered = this.filterLocalPosts({
+      categorySlug: filter?.categorySlug,
+      tag: filter?.tag,
+      query: filter?.query,
+    });
+    return {
+      items: allFiltered.slice(offset, offset + limit),
+      total: allFiltered.length,
+    };
+  }
+
+  /**
+   * Listado paginado y ligero (publicadas + borradores) para /admin.
+   */
+  async getAdminPostsPage(filter?: BlogFilter): Promise<PagedPostsResult> {
+    const limit = filter?.limit ?? 25;
+    const offset = filter?.offset ?? 0;
+
+    if (this.supabase.client) {
+      try {
+        let query = this.supabase.client
+          .from('posts')
+          .select(POST_SUMMARY_SELECT, { count: 'exact' })
+          .order('published_at', { ascending: false });
+
+        if (filter?.status === 'published') {
+          query = query.eq('is_published', true);
+        } else if (filter?.status === 'draft') {
+          query = query.eq('is_published', false);
+        }
+
+        if (filter?.categorySlug) {
+          const cats = await this.getCategories();
+          const matched = cats.find((c) => c.slug === filter.categorySlug);
+          if (matched) {
+            query = query.eq('category_id', matched.id);
+          } else {
+            return { items: [], total: 0 };
+          }
+        }
+
+        if (filter?.query?.trim()) {
+          const term = filter.query.trim();
+          query = query.or(
+            `fts.wfts(spanish).${term},title.ilike.%${term}%,excerpt.ilike.%${term}%`,
+          );
+        }
+
+        query = query.range(offset, offset + limit - 1);
+
+        const { data, error, count } = await query;
+        if (!error && data) {
+          this.supabase.reportConnected();
+          return {
+            items: (data as unknown as SupabasePostRow[]).map((row) => this.mapSupabasePost(row)),
+            total: count ?? data.length,
+          };
+        }
+        if (error) {
+          this.supabase.reportConnectionError(error.message);
+        }
+      } catch (err: any) {
+        this.supabase.reportConnectionError(err?.message || 'Error consultando posts en admin');
+      }
+    }
+
+    let list = [...this.localPosts]
+      .map((p) => ({
+        ...p,
+        comments_count: this.localComments.filter((c) => c.post_id === p.id).length,
+      }))
+      .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+
+    if (filter?.status === 'published') {
+      list = list.filter((p) => p.is_published);
+    } else if (filter?.status === 'draft') {
+      list = list.filter((p) => !p.is_published);
+    }
+    if (filter?.categorySlug) {
+      list = list.filter((p) => p.category.slug === filter.categorySlug);
+    }
+    if (filter?.query?.trim()) {
+      const q = filter.query.trim().toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.title.toLowerCase().includes(q) ||
+          p.excerpt.toLowerCase().includes(q) ||
+          p.author.full_name.toLowerCase().includes(q) ||
+          p.tags.some((t) => t.toLowerCase().includes(q)),
+      );
+    }
+
+    return {
+      items: list.slice(offset, offset + limit),
+      total: list.length,
+    };
+  }
+
+  async getAdminPosts(): Promise<BlogPost[]> {
+    const page = await this.getAdminPostsPage({ limit: 50, offset: 0 });
+    return page.items;
+  }
+
+  async getPostsByCategorySlug(slug: string, limit = 4): Promise<BlogPost[]> {
+    return this.getPosts({ categorySlug: slug, limit });
+  }
+
+  /**
+   * Devuelve SOLO las entradas necesarias para una sección del inicio (ultra rápido).
+   */
+  async getPostsForHomeSection(category: Category): Promise<BlogPost[]> {
+    const limit = Math.max(1, category.home_posts_limit || 3);
+    const pinnedIds = category.featured_post_ids ?? [];
+
+    if (this.supabase.client) {
+      try {
+        const pinnedPromise =
+          pinnedIds.length > 0
+            ? this.supabase.client
+                .from('posts')
+                .select(POST_SUMMARY_SELECT)
+                .in('id', pinnedIds)
+                .eq('is_published', true)
+            : Promise.resolve({ data: [], error: null });
+
+        const recentPromise = this.supabase.client
+          .from('posts')
+          .select(POST_SUMMARY_SELECT)
+          .eq('category_id', category.id)
+          .eq('is_published', true)
+          .order('is_featured', { ascending: false })
+          .order('published_at', { ascending: false })
+          .limit(limit + pinnedIds.length);
+
+        const [pinnedRes, recentRes] = await Promise.all([pinnedPromise, recentPromise]);
+        const pinnedMap = new Map(
+          ((pinnedRes.data as unknown as SupabasePostRow[]) || []).map((r) => [
+            r.id,
+            this.mapSupabasePost(r),
+          ]),
+        );
+
+        const ordered: BlogPost[] = [];
+        const used = new Set<string>();
+
+        for (const id of pinnedIds) {
+          const found = pinnedMap.get(id);
+          if (found && !used.has(found.id)) {
+            ordered.push(found);
+            used.add(found.id);
+          }
+        }
+
+        for (const row of (recentRes.data as unknown as SupabasePostRow[]) || []) {
+          if (ordered.length >= limit) break;
+          if (!used.has(row.id)) {
+            ordered.push(this.mapSupabasePost(row));
+            used.add(row.id);
+          }
+        }
+
+        return ordered.slice(0, limit);
+      } catch {
+        // Fallback local
+      }
+    }
+
+    const allInCategory = this.filterLocalPosts({ categorySlug: category.slug });
+    const byId = new Map(allInCategory.map((p) => [p.id, p]));
+    const ordered: BlogPost[] = [];
+    const used = new Set<string>();
+
+    for (const id of pinnedIds) {
+      const found = byId.get(id);
+      if (found && !used.has(found.id)) {
+        ordered.push(found);
+        used.add(found.id);
+      }
+    }
+    for (const post of allInCategory) {
+      if (post.is_featured && !used.has(post.id)) {
+        ordered.push(post);
+        used.add(post.id);
+      }
+    }
+    for (const post of allInCategory) {
+      if (!used.has(post.id)) {
+        ordered.push(post);
+        used.add(post.id);
+      }
+    }
+    return ordered.slice(0, limit);
+  }
+
+  async getPostBySlug(slug: string): Promise<BlogPost | null> {
+    if (this.supabase.client) {
+      try {
+        const { data, error } = await this.supabase.client
+          .from('posts')
+          .select(POST_DETAIL_SELECT)
+          .eq('slug', slug)
+          .eq('is_published', true)
+          .maybeSingle();
+
+        if (!error && data) {
+          return this.mapSupabasePost(data as unknown as SupabasePostRow);
+        }
+      } catch {
+        // Fallback local
+      }
+    }
+
+    const found = this.localPosts.find((p) => p.slug === slug);
+    if (!found) return null;
+    const count = this.localComments.filter((c) => c.post_id === found.id).length;
+    return { ...found, comments_count: count };
+  }
+
+  /**
+   * Obtiene una sola entrada completa (incluye content_html y borradores) para editar en /admin.
+   */
+  async getPostById(id: string): Promise<BlogPost | null> {
+    if (this.supabase.client) {
+      try {
+        const { data, error } = await this.supabase.client
+          .from('posts')
+          .select(POST_DETAIL_SELECT)
+          .eq('id', id)
+          .maybeSingle();
+
+        if (!error && data) {
+          return this.mapSupabasePost(data as unknown as SupabasePostRow);
+        }
+      } catch {
+        // Fallback local
+      }
+    }
+
+    const found = this.localPosts.find((p) => p.id === id);
+    if (!found) return null;
+    const count = this.localComments.filter((c) => c.post_id === found.id).length;
+    return { ...found, comments_count: count };
+  }
+
+  async getRecentPosts(excludeSlug?: string, limit = 3): Promise<BlogPost[]> {
+    const all = await this.getPosts({ limit: limit + 2 });
+    return all.filter((p) => p.slug !== excludeSlug).slice(0, limit);
+  }
+
+  /**
+   * Calcula entradas relacionadas usando índice GIN de PostgreSQL sobre `tags`
+   * sin descargar toda la tabla de posts.
+   */
+  async getRelatedPostsByTags(post: BlogPost, limit = 3): Promise<BlogPost[]> {
+    const cleanTags = post.tags.map((t) => t.trim().toLowerCase()).filter(Boolean);
+
+    if (this.supabase.client) {
+      try {
+        const collected: BlogPost[] = [];
+        const used = new Set<string>([post.id]);
+
+        if (cleanTags.length > 0) {
+          const { data } = await this.supabase.client
+            .from('posts')
+            .select(POST_SUMMARY_SELECT)
+            .eq('is_published', true)
+            .neq('id', post.id)
+            .overlaps('tags', cleanTags)
+            .order('published_at', { ascending: false })
+            .limit(limit * 3);
+
+          const tagSet = new Set(cleanTags);
+          const ranked = ((data as unknown as SupabasePostRow[]) || [])
+            .map((row) => this.mapSupabasePost(row))
+            .sort((a, b) => {
+              const scoreA = a.tags.filter((t) => tagSet.has(t.toLowerCase())).length;
+              const scoreB = b.tags.filter((t) => tagSet.has(t.toLowerCase())).length;
+              return scoreB - scoreA;
+            });
+
+          for (const item of ranked) {
+            if (collected.length >= limit) break;
+            if (!used.has(item.id)) {
+              collected.push(item);
+              used.add(item.id);
+            }
+          }
+        }
+
+        if (collected.length < limit && post.category?.id) {
+          const { data } = await this.supabase.client
+            .from('posts')
+            .select(POST_SUMMARY_SELECT)
+            .eq('is_published', true)
+            .eq('category_id', post.category.id)
+            .neq('id', post.id)
+            .order('published_at', { ascending: false })
+            .limit(limit + 2);
+
+          for (const row of (data as unknown as SupabasePostRow[]) || []) {
+            if (collected.length >= limit) break;
+            if (!used.has(row.id)) {
+              collected.push(this.mapSupabasePost(row));
+              used.add(row.id);
+            }
+          }
+        }
+
+        return collected;
+      } catch {
+        // Fallback local
+      }
+    }
+
+    const all = this.filterLocalPosts();
+    const targetTags = new Set(cleanTags);
+    return all
+      .filter((c) => c.id !== post.id && c.slug !== post.slug)
+      .map((candidate) => {
+        const sharedTags = candidate.tags.filter((t) => targetTags.has(t.toLowerCase())).length;
+        const sameCat = candidate.category.slug === post.category.slug ? 1 : 0;
+        return { candidate, score: sharedTags * 10 + sameCat * 3 };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map((x) => x.candidate);
+  }
+
+  async getPopularTags(limit = 16): Promise<{ name: string; count: number }[]> {
+    if (this.cachedPopularTags) {
+      return this.cachedPopularTags.slice(0, limit);
+    }
+
+    const map = new Map<string, number>();
+
+    if (this.supabase.client) {
+      try {
+        const { data, error } = await this.supabase.client
+          .from('posts')
+          .select('tags')
+          .eq('is_published', true)
+          .order('published_at', { ascending: false })
+          .limit(180);
+
+        if (!error && data) {
+          for (const row of data as { tags?: string[] | null }[]) {
+            for (const tag of row.tags || []) {
+              const key = tag.trim().toLowerCase();
+              if (key) map.set(key, (map.get(key) ?? 0) + 1);
+            }
+          }
+          this.cachedPopularTags = [...map.entries()]
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => b.count - a.count);
+          return this.cachedPopularTags.slice(0, limit);
+        }
+      } catch {
+        // Fallback local
+      }
+    }
+
+    for (const post of this.localPosts) {
+      for (const tag of post.tags) {
+        const key = tag.trim().toLowerCase();
+        if (key) map.set(key, (map.get(key) ?? 0) + 1);
+      }
+    }
+    this.cachedPopularTags = [...map.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count);
+    return this.cachedPopularTags.slice(0, limit);
+  }
+
+  async incrementViews(post: BlogPost): Promise<number> {
+    if (this.supabase.client) {
+      try {
+        await this.supabase.client.rpc('increment_post_views', {
+          target_post_id: post.id,
+        });
+        return post.views_count + 1;
+      } catch {
+        // Fallback local
+      }
+    }
+    const target = this.localPosts.find((p) => p.id === post.id);
+    if (target) {
+      target.views_count += 1;
+      this.saveLocalPosts();
+      return target.views_count;
+    }
+    return post.views_count + 1;
+  }
+
+  async toggleLike(post: BlogPost): Promise<{ liked: boolean; likesCount: number }> {
+    const currentlyLiked = this.isLiked(post.id);
+    const delta = currentlyLiked ? -1 : 1;
+
+    const next = new Set(this._likedIds());
+    if (currentlyLiked) {
+      next.delete(post.id);
+    } else {
+      next.add(post.id);
+    }
+    this._likedIds.set(next);
+    this.writeIdSet(LIKED_STORAGE_KEY, next);
+
+    if (this.supabase.client) {
+      try {
+        const { data, error } = await this.supabase.client.rpc('increment_post_likes', {
+          target_post_id: post.id,
+          delta,
+        });
+        if (!error && typeof data === 'number') {
+          return { liked: !currentlyLiked, likesCount: data };
+        }
+      } catch {
+        // Fallback local
+      }
+    }
+
+    const target = this.localPosts.find((p) => p.id === post.id);
+    const updatedCount = Math.max(0, (target?.likes_count ?? post.likes_count) + delta);
+    if (target) {
+      target.likes_count = updatedCount;
+      this.saveLocalPosts();
+    }
+    return { liked: !currentlyLiked, likesCount: updatedCount };
+  }
+
+  async getComments(postId: string): Promise<PostComment[]> {
+    if (this.supabase.client) {
+      try {
+        const { data, error } = await this.supabase.client
+          .from('comments')
+          .select('*')
+          .eq('post_id', postId)
+          .eq('is_approved', true)
+          .order('created_at', { ascending: false });
+        if (!error && data) {
+          return data as PostComment[];
+        }
+      } catch {
+        // Fallback local
+      }
+    }
+    return this.localComments
+      .filter((c) => c.post_id === postId && c.is_approved)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  async addComment(
+    postId: string,
+    authorName: string,
+    authorEmail: string,
+    content: string,
+  ): Promise<PostComment> {
+    const cleanName = authorName.trim();
+    const cleanEmail = authorEmail.trim();
+    const cleanContent = content.trim();
+
+    if (this.supabase.client) {
+      const { data, error } = await this.supabase.client
+        .from('comments')
+        .insert({
+          post_id: postId,
+          author_name: cleanName,
+          author_email: cleanEmail || null,
+          content: cleanContent,
+          is_approved: true,
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        return data as PostComment;
+      }
+    }
+
+    const created: PostComment = {
+      id: `cmt-${Date.now()}`,
+      post_id: postId,
+      author_name: cleanName,
+      author_email: cleanEmail || undefined,
+      content: cleanContent,
+      is_approved: true,
+      created_at: new Date().toISOString(),
+    };
+    this.localComments = [created, ...this.localComments];
+    this.saveLocalComments();
+    return created;
+  }
+
+  async subscribeNewsletter(email: string): Promise<{ ok: boolean; message: string }> {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized || !normalized.includes('@')) {
+      return { ok: false, message: 'Por favor ingresa un correo electrónico válido.' };
+    }
+
+    if (this.supabase.client) {
+      const { error } = await this.supabase.client
+        .from('newsletter_subscribers')
+        .insert({ email: normalized });
+      if (error) {
+        if (error.code === '23505') {
+          return { ok: true, message: 'Este correo ya se encuentra suscrito a Noticiero Médico.' };
+        }
+        return { ok: false, message: 'No se pudo completar la suscripción. Intenta nuevamente.' };
+      }
+      return { ok: true, message: '¡Gracias por suscribirte a Noticiero Médico!' };
+    }
+
+    return { ok: true, message: '¡Suscripción registrada! Recibirás nuestras actualizaciones médicas.' };
+  }
+
+  async sendContactMessage(
+    payload: ContactMessageInput,
+  ): Promise<{ ok: boolean; message: string }> {
+    if (this.supabase.client) {
+      const { error } = await this.supabase.client.from('contact_messages').insert({
+        name: payload.name.trim(),
+        email: payload.email.trim(),
+        subject: payload.subject.trim() || null,
+        message: payload.message.trim(),
+      });
+      if (error) {
+        return { ok: false, message: 'Ocurrió un error al enviar tu mensaje. Intenta más tarde.' };
+      }
+    }
+    return {
+      ok: true,
+      message: 'Gracias por escribirnos. El equipo editorial de Noticiero Médico responderá pronto.',
+    };
+  }
+
+  async createPost(input: SavePostInput): Promise<{ post?: BlogPost; error?: string }> {
+    return this.savePost(input);
+  }
+
+  async updatePost(
+    postId: string,
+    input: SavePostInput,
+  ): Promise<{ post?: BlogPost; error?: string }> {
+    return this.savePost({ ...input, id: postId });
+  }
+
+  async savePost(input: SavePostInput): Promise<{ post?: BlogPost; error?: string }> {
+    const slug = (input.slug?.trim() || this.slugify(input.title)).toLowerCase();
+    const categories = await this.getCategories();
+    const category = categories.find((c) => c.slug === input.category_slug) ?? categories[0];
+    const cleanTags = input.tags.map((t) => t.trim().toLowerCase()).filter(Boolean);
+
+    const forceDraft = this.supabase.isHelper();
+    const effectivePublished = forceDraft ? false : (input.is_published ?? true);
+
+    if (this.supabase.client) {
+      const { data: authorRow } = await this.supabase.client
+        .from('authors')
+        .select('id')
+        .ilike('full_name', input.author_name.trim())
+        .maybeSingle();
+
+      const payload = {
+        title: input.title.trim(),
+        slug,
+        subtitle: input.subtitle?.trim() || null,
+        excerpt: input.excerpt.trim(),
+        content_html: input.content_html.trim(),
+        content_markdown: stripHtml(input.content_html),
+        cover_image_url: input.cover_image_url.trim() || '/images/posts/og-hero.jpg',
+        cover_image_caption: input.cover_image_caption?.trim() || null,
+        category_id: category.id,
+        author_id: authorRow?.id ?? null,
+        tags: cleanTags,
+        reading_time_minutes: Math.max(1, Number(input.reading_time_minutes) || 3),
+        is_featured: Boolean(input.is_featured),
+        is_published: effectivePublished,
+        title_font_family: input.title_font_family || null,
+        body_font_family: input.body_font_family || null,
+        title_font_size: input.title_font_size ? Number(input.title_font_size) : null,
+        subtitle_font_size: input.subtitle_font_size ? Number(input.subtitle_font_size) : null,
+        body_font_size: input.body_font_size ? Number(input.body_font_size) : null,
+        seo_title: input.seo_title?.trim() || null,
+        seo_description: input.seo_description?.trim() || null,
+        seo_keywords: input.seo_keywords?.trim() || null,
+        seo_canonical_url: input.seo_canonical_url?.trim() || null,
+        seo_og_image_url: input.seo_og_image_url?.trim() || null,
+        seo_no_index: Boolean(input.seo_no_index),
+      };
+
+      const query = input.id
+        ? this.supabase.client
+            .from('posts')
+            .update({ ...payload, updated_at: new Date().toISOString() })
+            .eq('id', input.id)
+            .select(POST_DETAIL_SELECT)
+            .single()
+        : this.supabase.client
+            .from('posts')
+            .insert({
+              ...payload,
+              created_by: this.supabase.user()?.id ?? null,
+              published_at: new Date().toISOString(),
+            })
+            .select(POST_DETAIL_SELECT)
+            .single();
+
+      const { data, error } = await query;
+      if (error) return { error: error.message };
+      this.invalidateCaches();
+      this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+      return { post: this.mapSupabasePost(data as unknown as SupabasePostRow) };
+    }
+
+    const nowIso = new Date().toISOString();
+    if (input.id) {
+      const idx = this.localPosts.findIndex((p) => p.id === input.id);
+      if (idx < 0) return { error: 'No se encontró la entrada a editar.' };
+      const prev = this.localPosts[idx];
+      const updated: BlogPost = {
+        ...prev,
+        title: input.title.trim(),
+        slug,
+        subtitle: input.subtitle?.trim() || undefined,
+        excerpt: input.excerpt.trim(),
+        content_html: input.content_html.trim(),
+        cover_image_url: input.cover_image_url.trim() || '/images/posts/og-hero.jpg',
+        cover_image_caption: input.cover_image_caption?.trim() || undefined,
+        author: {
+          ...prev.author,
+          full_name: input.author_name.trim() || 'Noticiero Médico',
+          slug: this.slugify(input.author_name || 'noticiero-medico'),
+        },
+        category,
+        tags: cleanTags,
+        reading_time_minutes: Math.max(1, Number(input.reading_time_minutes) || 3),
+        is_featured: Boolean(input.is_featured),
+        is_published: effectivePublished,
+        title_font_family: input.title_font_family || undefined,
+        body_font_family: input.body_font_family || undefined,
+        title_font_size: input.title_font_size ? Number(input.title_font_size) : undefined,
+        subtitle_font_size: input.subtitle_font_size ? Number(input.subtitle_font_size) : undefined,
+        body_font_size: input.body_font_size ? Number(input.body_font_size) : undefined,
+        seo_title: input.seo_title?.trim() || undefined,
+        seo_description: input.seo_description?.trim() || undefined,
+        seo_keywords: input.seo_keywords?.trim() || undefined,
+        seo_canonical_url: input.seo_canonical_url?.trim() || undefined,
+        seo_og_image_url: input.seo_og_image_url?.trim() || undefined,
+        seo_no_index: Boolean(input.seo_no_index),
+        updated_at: nowIso,
+      };
+      this.localPosts[idx] = updated;
+      this.saveLocalPosts();
+      this.invalidateCaches();
+      this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+      return { post: updated };
+    }
+
+    const newPost: BlogPost = {
+      id: `post-${Date.now()}`,
+      title: input.title.trim(),
+      slug,
+      subtitle: input.subtitle?.trim() || undefined,
+      excerpt: input.excerpt.trim(),
+      content_html: input.content_html.trim(),
+      cover_image_url: input.cover_image_url.trim() || '/images/posts/og-hero.jpg',
+      cover_image_caption: input.cover_image_caption?.trim() || undefined,
+      author: {
+        id: `auth-${Date.now()}`,
+        full_name: input.author_name.trim() || 'Noticiero Médico',
+        slug: this.slugify(input.author_name || 'noticiero-medico'),
+        avatar_url: '/images/author-noticiero-medico.jpg',
+      },
+      category,
+      tags: cleanTags,
+      reading_time_minutes: Math.max(1, Number(input.reading_time_minutes) || 3),
+      views_count: 1,
+      likes_count: 0,
+      comments_count: 0,
+      is_featured: Boolean(input.is_featured),
+      is_published: effectivePublished,
+      title_font_family: input.title_font_family || undefined,
+      body_font_family: input.body_font_family || undefined,
+      title_font_size: input.title_font_size ? Number(input.title_font_size) : undefined,
+      subtitle_font_size: input.subtitle_font_size ? Number(input.subtitle_font_size) : undefined,
+      body_font_size: input.body_font_size ? Number(input.body_font_size) : undefined,
+      seo_title: input.seo_title?.trim() || undefined,
+      seo_description: input.seo_description?.trim() || undefined,
+      seo_keywords: input.seo_keywords?.trim() || undefined,
+      seo_canonical_url: input.seo_canonical_url?.trim() || undefined,
+      seo_og_image_url: input.seo_og_image_url?.trim() || undefined,
+      seo_no_index: Boolean(input.seo_no_index),
+      published_at: nowIso,
+    };
+
+    this.localPosts = [newPost, ...this.localPosts];
+    this.saveLocalPosts();
+    this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+    return { post: newPost };
+  }
+
+  async deletePost(postId: string): Promise<{ error?: string }> {
+    if (this.supabase.client) {
+      const { error } = await this.supabase.client.from('posts').delete().eq('id', postId);
+      if (error) return { error: error.message };
+      this.invalidateCaches();
+      this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+      return {};
+    }
+    this.localPosts = this.localPosts.filter((p) => p.id !== postId);
+    this.saveLocalPosts();
+    this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+    return {};
+  }
+
+  /**
+   * Sube una imagen al bucket público 'blog-media' de Supabase Storage si está configurado;
+   * en modo local convierte la imagen a Data URL para vista previa y persistencia.
+   */
+  async uploadImage(file: File): Promise<{ url?: string; error?: string }> {
+    if (this.supabase.client) {
+      try {
+        const ext = file.name.split('.').pop() || 'jpg';
+        const path = `uploads/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error } = await this.supabase.client.storage
+          .from('blog-media')
+          .upload(path, file, { upsert: false });
+        if (!error) {
+          const { data } = this.supabase.client.storage.from('blog-media').getPublicUrl(path);
+          return { url: data.publicUrl };
+        }
+      } catch {
+        // Fallback a DataURL si el bucket aún no tiene permisos o no existe
+      }
+    }
+
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve({ url: String(reader.result || '') });
+      reader.onerror = () => resolve({ error: 'No se pudo leer el archivo de imagen.' });
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /* ========================================================================
+   * GESTIÓN DE ROLES / PERFILES (SOLO ADMIN)
+   * ======================================================================== */
+
+  async getProfiles(): Promise<UserProfile[]> {
+    if (this.supabase.client) {
+      const { data, error } = await this.supabase.client
+        .from('profiles')
+        .select('id, email, full_name, avatar_url, role, created_at')
+        .order('created_at', { ascending: false });
+      if (!error && data) {
+        return data as UserProfile[];
+      }
+    }
+    return [
+      {
+        id: 'demo-admin',
+        email: 'admin@noticieromedico.com',
+        full_name: 'Administrador (Demo)',
+        role: 'admin',
+      },
+    ];
+  }
+
+  async updateUserRole(profileId: string, role: AppRole): Promise<{ error?: string }> {
+    if (!this.supabase.client) {
+      return { error: 'Conecta Supabase para modificar roles de usuarios reales.' };
+    }
+    const { error } = await this.supabase.client
+      .from('profiles')
+      .update({ role })
+      .eq('id', profileId);
+    return error ? { error: error.message } : {};
+  }
+
+  /* ========================================================================
+   * ANALÍTICA Y DASHBOARD EDITORIAL
+   * ======================================================================== */
+
+  private getOrCreateVisitorId(): string {
+    try {
+      let id = localStorage.getItem(VISITOR_ID_KEY);
+      if (!id) {
+        id =
+          typeof crypto !== 'undefined' && 'randomUUID' in crypto
+            ? crypto.randomUUID()
+            : `v-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem(VISITOR_ID_KEY, id);
+      }
+      return id;
+    } catch {
+      return `v-${Date.now()}`;
+    }
+  }
+
+  async recordPageVisit(path: string, postId?: string): Promise<string | null> {
+    if (!this.supabase.client) return null;
+    try {
+      const visitorId = this.getOrCreateVisitorId();
+      const { data, error } = await this.supabase.client.rpc('record_page_visit', {
+        p_visitor_id: visitorId,
+        p_path: path,
+        p_post_id: postId ?? null,
+        p_read_seconds: 0,
+      });
+      if (!error && typeof data === 'string') return data;
+    } catch {
+      // Silencioso si aún no se ejecutó la sección 10 de schema.sql
+    }
+    return null;
+  }
+
+  async updateVisitReadDuration(visitId: string, readSeconds: number): Promise<void> {
+    if (!this.supabase.client || !visitId || readSeconds < 2) return;
+    try {
+      await this.supabase.client.rpc('update_visit_read_duration', {
+        p_visit_id: visitId,
+        p_read_seconds: Math.round(readSeconds),
+      });
+    } catch {
+      // Silencioso
+    }
+  }
+
+  async getAdminDashboardMetrics(): Promise<AdminDashboardMetrics> {
+    if (this.supabase.client) {
+      // 1. Camino rápido: RPC agregado en PostgreSQL (~15ms)
+      try {
+        const { data, error } = await this.supabase.client.rpc('get_admin_dashboard_metrics');
+        if (!error && data) {
+          const raw = data as Partial<AdminDashboardMetrics>;
+          const totalViews = Number(raw.total_views) || 0;
+          const trackedVisitors = Number(raw.unique_visitors) || 0;
+          const trackedReaders = Number(raw.unique_readers) || 0;
+          const isEstimated = trackedVisitors === 0 && totalViews > 0;
+          return {
+            total_posts: Number(raw.total_posts) || 0,
+            published_posts: Number(raw.published_posts) || 0,
+            draft_posts: Number(raw.draft_posts) || 0,
+            posts_last_30_days: Number(raw.posts_last_30_days) || 0,
+            total_views: totalViews,
+            total_likes: Number(raw.total_likes) || 0,
+            avg_reading_minutes: Number(raw.avg_reading_minutes) || 0,
+            avg_real_read_seconds: Number(raw.avg_real_read_seconds) || 0,
+            total_comments: Number(raw.total_comments) || 0,
+            total_categories: Number(raw.total_categories) || 0,
+            total_contacts: Number(raw.total_contacts) || 0,
+            unique_visitors: isEstimated ? Math.round(totalViews * 0.72) : trackedVisitors,
+            unique_readers: isEstimated ? Math.round(totalViews * 0.58) : trackedReaders,
+            is_estimated_traffic: isEstimated,
+            top_posts: Array.isArray(raw.top_posts) ? raw.top_posts : [],
+            recent_drafts: Array.isArray(raw.recent_drafts) ? raw.recent_drafts : [],
+            category_breakdown: Array.isArray(raw.category_breakdown) ? raw.category_breakdown : [],
+          };
+        }
+      } catch {
+        // Fallback si aún no se ejecutó la sección 10 en SQL Editor
+      }
+
+      // 2. Fallback ligero con columnas numéricas mínimas sobre las tablas existentes
+      try {
+        const [
+          cats,
+          statsRes,
+          topRes,
+          draftsRes,
+          commentsRes,
+          contactsRes,
+          subsRes,
+        ] = await Promise.all([
+          this.getCategories(),
+          this.supabase.client
+            .from('posts')
+            .select('views_count, likes_count, reading_time_minutes, is_published, published_at, category_id')
+            .limit(3000),
+          this.supabase.client
+            .from('posts')
+            .select('id, title, slug, views_count, likes_count, reading_time_minutes, category:categories(name)')
+            .eq('is_published', true)
+            .order('views_count', { ascending: false })
+            .limit(5),
+          this.supabase.client
+            .from('posts')
+            .select('id, title, slug, updated_at, published_at, category:categories(name)')
+            .eq('is_published', false)
+            .order('updated_at', { ascending: false })
+            .limit(6),
+          this.supabase.client.from('comments').select('id', { count: 'exact', head: true }),
+          this.supabase.client.from('contacts').select('id', { count: 'exact', head: true }),
+          this.supabase.client
+            .from('newsletter_subscribers')
+            .select('id', { count: 'exact', head: true }),
+        ]);
+
+        const rows = (statsRes.data ?? []) as {
+          views_count?: number;
+          likes_count?: number;
+          reading_time_minutes?: number;
+          is_published?: boolean;
+          published_at?: string;
+          category_id?: string | null;
+        }[];
+
+        const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        let published = 0;
+        let drafts = 0;
+        let posts30d = 0;
+        let totalViews = 0;
+        let totalLikes = 0;
+        let readingSum = 0;
+        const catCounts = new Map<string, number>();
+
+        for (const r of rows) {
+          if (r.is_published) {
+            published++;
+            if (r.published_at && new Date(r.published_at).getTime() >= cutoff) posts30d++;
+          } else {
+            drafts++;
+          }
+          totalViews += Number(r.views_count) || 0;
+          totalLikes += Number(r.likes_count) || 0;
+          readingSum += Number(r.reading_time_minutes) || 3;
+          if (r.category_id) {
+            catCounts.set(r.category_id, (catCounts.get(r.category_id) ?? 0) + 1);
+          }
+        }
+
+        const catMap = new Map(cats.map((c) => [c.id, c]));
+        const breakdown = [...catCounts.entries()]
+          .map(([catId, count]) => {
+            const c = catMap.get(catId);
+            return c ? { name: c.name, slug: c.slug, post_count: count } : null;
+          })
+          .filter((x): x is { name: string; slug: string; post_count: number } => Boolean(x))
+          .sort((a, b) => b.post_count - a.post_count)
+          .slice(0, 6);
+
+        return {
+          total_posts: rows.length,
+          published_posts: published,
+          draft_posts: drafts,
+          posts_last_30_days: posts30d,
+          total_views: totalViews,
+          total_likes: totalLikes,
+          avg_reading_minutes: rows.length > 0 ? Number((readingSum / rows.length).toFixed(1)) : 0,
+          avg_real_read_seconds: 0,
+          total_comments: commentsRes.count ?? 0,
+          total_categories: cats.length,
+          total_contacts: (contactsRes.count ?? 0) + (subsRes.count ?? 0),
+          unique_visitors: Math.round(totalViews * 0.72),
+          unique_readers: Math.round(totalViews * 0.58),
+          is_estimated_traffic: true,
+          top_posts: ((topRes.data ?? []) as any[]).map((p) => ({
+            id: p.id,
+            title: p.title,
+            slug: p.slug,
+            views_count: Number(p.views_count) || 0,
+            likes_count: Number(p.likes_count) || 0,
+            reading_time_minutes: Number(p.reading_time_minutes) || 3,
+            category_name: p.category?.name || 'General',
+          })),
+          recent_drafts: ((draftsRes.data ?? []) as any[]).map((d) => ({
+            id: d.id,
+            title: d.title,
+            slug: d.slug,
+            updated_at: d.updated_at,
+            published_at: d.published_at,
+            category_name: d.category?.name || 'General',
+          })),
+          category_breakdown: breakdown,
+        };
+      } catch {
+        // Fallback local
+      }
+    }
+
+    // 3. Modo demostración local
+    const all = this.localPosts;
+    const published = all.filter((p) => p.is_published);
+    const drafts = all.filter((p) => !p.is_published);
+    const totalViews = all.reduce((acc, p) => acc + (p.views_count || 0), 0);
+    const totalLikes = all.reduce((acc, p) => acc + (p.likes_count || 0), 0);
+    const avgRead =
+      all.length > 0
+        ? Number((all.reduce((acc, p) => acc + (p.reading_time_minutes || 3), 0) / all.length).toFixed(1))
+        : 0;
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+
+    const catCounts = new Map<string, { name: string; slug: string; post_count: number }>();
+    for (const p of all) {
+      const existing = catCounts.get(p.category.slug);
+      if (existing) existing.post_count += 1;
+      else catCounts.set(p.category.slug, { name: p.category.name, slug: p.category.slug, post_count: 1 });
+    }
+
+    return {
+      total_posts: all.length,
+      published_posts: published.length,
+      draft_posts: drafts.length,
+      posts_last_30_days: published.filter((p) => new Date(p.published_at).getTime() >= cutoff).length,
+      total_views: totalViews,
+      total_likes: totalLikes,
+      avg_reading_minutes: avgRead,
+      avg_real_read_seconds: 0,
+      total_comments: this.localComments.length,
+      total_categories: this.localCategories.length,
+      total_contacts: 0,
+      unique_visitors: Math.round(totalViews * 0.72),
+      unique_readers: Math.round(totalViews * 0.58),
+      is_estimated_traffic: true,
+      top_posts: [...published]
+        .sort((a, b) => b.views_count - a.views_count)
+        .slice(0, 5)
+        .map((p) => ({
+          id: p.id,
+          title: p.title,
+          slug: p.slug,
+          views_count: p.views_count,
+          likes_count: p.likes_count,
+          reading_time_minutes: p.reading_time_minutes,
+          category_name: p.category.name,
+        })),
+      recent_drafts: drafts.slice(0, 6).map((d) => ({
+        id: d.id,
+        title: d.title,
+        slug: d.slug,
+        updated_at: d.updated_at,
+        published_at: d.published_at,
+        category_name: d.category.name,
+      })),
+      category_breakdown: [...catCounts.values()]
+        .sort((a, b) => b.post_count - a.post_count)
+        .slice(0, 6),
+    };
+  }
+
+  slugify(text: string): string {
+    return text
+      .replace(/<[^>]+>/g, ' ')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s-]/g, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-');
+  }
+
+  private normalizeCategory(raw: Partial<Category>): Category {
+    return {
+      id: raw.id || `cat-${Date.now()}`,
+      name: raw.name || 'Sin categoría',
+      slug: raw.slug || 'sin-categoria',
+      description: raw.description,
+      section_subtitle: raw.section_subtitle,
+      display_order: raw.display_order ?? 99,
+      is_primary_nav: raw.is_primary_nav ?? true,
+      is_special: raw.is_special ?? false,
+      show_on_home: raw.show_on_home ?? true,
+      home_layout: raw.home_layout ?? 'grid-3',
+      home_posts_limit: raw.home_posts_limit ?? 3,
+      featured_post_ids: Array.isArray(raw.featured_post_ids) ? raw.featured_post_ids : [],
+      wix_id: raw.wix_id,
+      seo_title: raw.seo_title,
+      seo_description: raw.seo_description,
+    };
+  }
+
+  private filterLocalPosts(filter?: BlogFilter): BlogPost[] {
+    let list = [...this.localPosts]
+      .filter((p) => p.is_published)
+      .map((p) => ({
+        ...p,
+        comments_count: this.localComments.filter((c) => c.post_id === p.id).length,
+      }))
+      .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+
+    if (filter?.status === 'published') {
+      list = list.filter((p) => p.is_published);
+    } else if (filter?.status === 'draft') {
+      list = list.filter((p) => !p.is_published);
+    }
+    if (filter?.categorySlug) {
+      list = list.filter((p) => p.category.slug === filter.categorySlug);
+    }
+
+    if (filter?.tag) {
+      const targetTag = filter.tag.toLowerCase();
+      list = list.filter((p) =>
+        p.tags.some((t) => t.toLowerCase() === targetTag || this.slugify(t) === targetTag),
+      );
+    }
+
+    if (filter?.query?.trim()) {
+      const q = filter.query.trim().toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.title.toLowerCase().includes(q) ||
+          p.excerpt.toLowerCase().includes(q) ||
+          p.author.full_name.toLowerCase().includes(q) ||
+          p.category.name.toLowerCase().includes(q) ||
+          p.tags.some((t) => t.toLowerCase().includes(q)),
+      );
+    }
+
+    if (filter?.offset) {
+      list = list.slice(filter.offset);
+    }
+    if (filter?.limit) {
+      list = list.slice(0, filter.limit);
+    }
+    return list;
+  }
+
+  private mapSupabasePost(row: SupabasePostRow): BlogPost {
+    return {
+      id: row.id,
+      wix_id: row.wix_id ?? undefined,
+      title: row.title,
+      slug: row.slug,
+      subtitle: row.subtitle ?? undefined,
+      excerpt: row.excerpt,
+      content_html: row.content_html ?? '',
+      content_markdown: row.content_markdown ?? undefined,
+      cover_image_url: row.cover_image_url || '/images/posts/og-hero.jpg',
+      cover_image_caption: row.cover_image_caption ?? undefined,
+      created_by: row.created_by ?? undefined,
+      author: row.author ?? SEED_AUTHORS['redaccion'],
+      category: row.category ? this.normalizeCategory(row.category) : SEED_CATEGORIES[0],
+      tags: row.tags ?? [],
+      reading_time_minutes: row.reading_time_minutes ?? 3,
+      views_count: row.views_count ?? 0,
+      likes_count: row.likes_count ?? 0,
+      comments_count: row.comments?.[0]?.count ?? 0,
+      is_featured: Boolean(row.is_featured),
+      is_published: row.is_published,
+      title_font_family: row.title_font_family ?? undefined,
+      body_font_family: row.body_font_family ?? undefined,
+      title_font_size: row.title_font_size ?? undefined,
+      subtitle_font_size: row.subtitle_font_size ?? undefined,
+      body_font_size: row.body_font_size ?? undefined,
+      seo_title: row.seo_title ?? undefined,
+      seo_description: row.seo_description ?? undefined,
+      seo_keywords: row.seo_keywords ?? undefined,
+      seo_canonical_url: row.seo_canonical_url ?? undefined,
+      seo_og_image_url: row.seo_og_image_url ?? undefined,
+      seo_no_index: Boolean(row.seo_no_index),
+      published_at: row.published_at,
+      updated_at: row.updated_at ?? undefined,
+    };
+  }
+
+  private readIdSet(key: string): Set<string> {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return new Set();
+      return new Set(JSON.parse(raw) as string[]);
+    } catch {
+      return new Set();
+    }
+  }
+
+  private writeIdSet(key: string, set: Set<string>): void {
+    try {
+      localStorage.setItem(key, JSON.stringify([...set]));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private normalizeSiteSettings(raw?: Partial<SiteVisualSettings>): SiteVisualSettings {
+    const merged: SiteVisualSettings = { ...DEFAULT_SITE_SETTINGS, ...(raw ?? {}) };
+    const cols = raw?.monthly_intro_columns === 2 ? 2 : 3;
+    const rawBody = Array.isArray(raw?.monthly_intro_body) ? raw.monthly_intro_body : [];
+    const body =
+      rawBody.length >= 3
+        ? rawBody.slice(0, 3)
+        : [
+            rawBody[0] ?? DEFAULT_SITE_SETTINGS.monthly_intro_body[0],
+            rawBody[1] ?? DEFAULT_SITE_SETTINGS.monthly_intro_body[1],
+            rawBody[2] ?? DEFAULT_SITE_SETTINGS.monthly_intro_body[2],
+          ];
+    return {
+      ...merged,
+      monthly_intro_columns: cols,
+      monthly_intro_body: body,
+    };
+  }
+
+  private loadLocalSettings(): SiteVisualSettings {
+    try {
+      const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
+      if (raw) {
+        return this.normalizeSiteSettings(JSON.parse(raw) as Partial<SiteVisualSettings>);
+      }
+    } catch {
+      // ignore
+    }
+    return this.normalizeSiteSettings();
+  }
+
+  private saveLocalSettings(settings: SiteVisualSettings): void {
+    try {
+      localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // ignore
+    }
+  }
+
+  private loadLocalCategories(): Category[] {
+    try {
+      const raw = localStorage.getItem(LOCAL_CATEGORIES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<Category>[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((c) => this.normalizeCategory(c));
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return SEED_CATEGORIES.map((c) => ({ ...c, featured_post_ids: [...c.featured_post_ids] }));
+  }
+
+  private saveLocalCategories(): void {
+    try {
+      localStorage.setItem(LOCAL_CATEGORIES_KEY, JSON.stringify(this.localCategories));
+    } catch {
+      // ignore
+    }
+  }
+
+  private loadLocalPosts(): BlogPost[] {
+    try {
+      const raw = localStorage.getItem(LOCAL_POSTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as BlogPost[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return SEED_POSTS.map((p) => ({ ...p }));
+  }
+
+  private saveLocalPosts(): void {
+    try {
+      localStorage.setItem(LOCAL_POSTS_KEY, JSON.stringify(this.localPosts));
+    } catch {
+      // ignore
+    }
+  }
+
+  private loadLocalComments(): PostComment[] {
+    try {
+      const raw = localStorage.getItem(LOCAL_COMMENTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as PostComment[];
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return SEED_COMMENTS.map((c) => ({ ...c }));
+  }
+
+  private saveLocalComments(): void {
+    try {
+      localStorage.setItem(LOCAL_COMMENTS_KEY, JSON.stringify(this.localComments));
+    } catch {
+      // ignore
+    }
+  }
+}
