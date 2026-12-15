@@ -18,16 +18,14 @@
 
               <div class="hero-lead-body">
                 <span class="kicker kicker-innovacion">
-                  {{ lead.category.name }} / EN PROFUNDIDAD
+                  {{ lead.category.name }}
                 </span>
+                <div class="hero-lead-meta meta-line">
+                  <time [attr.datetime]="lead.published_at">{{ lead.published_at | esDate: 'full' }}</time>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>{{ lead.reading_time_minutes }} min de lectura</span>
+                </div>
                 <h1 class="hero-lead-title">{{ lead.title | stripHtml }}</h1>
-                @if (lead.excerpt) {
-                  <p class="hero-lead-excerpt">{{ lead.excerpt }}</p>
-                }
-                <span class="meta-line">
-                  Análisis &middot; {{ lead.reading_time_minutes }} min de lectura &middot;
-                  {{ lead.published_at | esDate: 'short' }}
-                </span>
               </div>
             </a>
           </article>
@@ -70,16 +68,20 @@
                     />
                   </div>
                   <span class="kicker kicker-verde">{{ secPost.category.name }}</span>
+                  <div class="hero-lead-meta meta-line">
+                    <time [attr.datetime]="secPost.published_at">{{ secPost.published_at | esDate: 'full' }}</time>
+                    <span aria-hidden="true">&middot;</span>
+                    <span>{{ secPost.reading_time_minutes }} min de lectura</span>
+                  </div>
                   <h2 class="card-headline-sm interactive-title">{{ secPost.title | stripHtml }}</h2>
-                  <span class="meta-line">{{ secPost.reading_time_minutes }} min de lectura</span>
                 </a>
               </article>
             }
           </div>
 
-          <!-- Columna derecha (3 cols): Panel ÚLTIMAS NOTICIAS en Menta suave (#DCEFE8) -->
-          <aside class="latest-aside" aria-label="Últimas noticias">
-            <h2 class="latest-aside-title">ÚLTIMAS NOTICIAS</h2>
+          <!-- Columna derecha (3 cols): Panel ÚLTIMAS NOTICIAS (3 más leídas de los últimos 30 días) -->
+          <aside class="latest-aside" aria-label="Noticias más leídas">
+            <h2 class="latest-aside-title">Noticias más leídas</h2>
             <ol class="latest-list">
               @for (item of latestBriefs(); track item.id; let idx = $index) {
                 <li>
@@ -88,7 +90,12 @@
                     <div class="latest-item-copy">
                       <span class="latest-item-title">{{ item.title | stripHtml }}</span>
                       <span class="latest-item-meta">
-                        {{ item.category.name }} &middot; {{ item.published_at | esDate: 'short' }}
+                        {{ item.category.name }}
+                        @if (item.views_count > 0) {
+                          &middot; {{ item.views_count | number }} lecturas
+                        } @else {
+                          &middot; {{ item.published_at | esDate: 'short' }}
+                        }
                       </span>
                     </div>
                   </a>

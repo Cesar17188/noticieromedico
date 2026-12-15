@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeHtml, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
@@ -14,7 +15,7 @@ interface HomeSectionView {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, EsDatePipe, StripHtmlPipe],
+  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -26,10 +27,15 @@ export class HomeComponent {
   protected readonly settings = this.blogService.siteSettings;
   protected readonly loading = signal(true);
   protected readonly latestPosts = signal<BlogPost[]>([]);
+  protected readonly pinnedHeroPost = signal<BlogPost | null>(null);
+  protected readonly pinnedSecondaryHeroPost = signal<BlogPost | null>(null);
+  protected readonly mostReadLast30Days = signal<BlogPost[]>([]);
   protected readonly sections = signal<HomeSectionView[]>([]);
 
   // Bloques principales de la portada editorial (sin duplicar artículos entre bloques)
   protected readonly heroPost = computed<BlogPost | null>(() => {
+    const pinned = this.pinnedHeroPost();
+    if (pinned) return pinned;
     const all = this.latestPosts();
     if (all.length === 0) return null;
     return all.find((p) => p.is_featured) ?? all[0];
@@ -37,10 +43,17 @@ export class HomeComponent {
 
   protected readonly secondaryHeroPost = computed<BlogPost | null>(() => {
     const heroId = this.heroPost()?.id;
+    const pinnedSec = this.pinnedSecondaryHeroPost();
+    if (pinnedSec && pinnedSec.id !== heroId) {
+      return pinnedSec;
+    }
     return this.latestPosts().find((p) => p.id !== heroId) ?? null;
   });
 
   protected readonly latestBriefs = computed<BlogPost[]>(() => {
+    const topRead = this.mostReadLast30Days();
+    if (topRead.length > 0) return topRead.slice(0, 3);
+
     const excluded = new Set<string>(
       [this.heroPost()?.id, this.secondaryHeroPost()?.id].filter(Boolean) as string[],
     );
@@ -131,12 +144,18 @@ export class HomeComponent {
   private async loadHomeSections(): Promise<void> {
     this.loading.set(true);
     try {
-      const [latest, categories] = await Promise.all([
+      const [pinnedHero, pinnedSecondary, latest, topRead30, categories] = await Promise.all([
+        this.blogService.getHeroPost(),
+        this.blogService.getHeroSecondaryPost(),
         this.blogService.getPosts({ limit: 14 }),
+        this.blogService.getMostReadPostsLast30Days(3),
         this.blogService.getCategories(),
       ]);
 
+      this.pinnedHeroPost.set(pinnedHero);
+      this.pinnedSecondaryHeroPost.set(pinnedSecondary);
       this.latestPosts.set(latest);
+      this.mostReadLast30Days.set(topRead30);
 
       const visibleCategories = categories.filter((c) => c.show_on_home);
       const loaded = await Promise.all(

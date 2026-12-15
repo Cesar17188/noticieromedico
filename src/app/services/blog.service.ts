@@ -28,6 +28,8 @@ const LOCAL_POSTS_KEY = 'nm_local_posts_v2';
 const LOCAL_CATEGORIES_KEY = 'nm_local_categories_v1';
 const LOCAL_COMMENTS_KEY = 'nm_local_comments_v1';
 const LOCAL_SETTINGS_KEY = 'nm_site_settings_v2';
+const HERO_POST_ID_KEY = 'nm_hero_post_id_v1';
+const HERO_SECONDARY_POST_ID_KEY = 'nm_hero_secondary_post_id_v1';
 const VISITOR_ID_KEY = 'nm_visitor_uid_v1';
 const SUBSCRIBER_RATE_KEY = 'nm_sub_rate_v1';
 
@@ -144,9 +146,15 @@ export class BlogService {
   private readonly _likedIds = signal<Set<string>>(this.readIdSet(LIKED_STORAGE_KEY));
   private readonly _savedIds = signal<Set<string>>(this.readIdSet(SAVED_STORAGE_KEY));
   private readonly _siteSettings = signal<SiteVisualSettings>(this.loadLocalSettings());
+  private readonly _heroPostId = signal<string | null>(this.readStoredKey(HERO_POST_ID_KEY));
+  private readonly _heroSecondaryPostId = signal<string | null>(
+    this.readStoredKey(HERO_SECONDARY_POST_ID_KEY),
+  );
   private readonly _catalogRevision = signal(0);
 
   readonly siteSettings = this._siteSettings.asReadonly();
+  readonly heroPostId = this._heroPostId.asReadonly();
+  readonly heroSecondaryPostId = this._heroSecondaryPostId.asReadonly();
   readonly catalogRevision = this._catalogRevision.asReadonly();
 
   private localCategories: Category[] = this.loadLocalCategories();
@@ -214,6 +222,94 @@ export class BlogService {
     this.saveLocalSettings(clean);
     this.applyThemeTokens(clean);
     return { ok: true };
+  }
+
+  /**
+   * Define la única entrada principal del Hero de la portada (sin modificar la base de datos).
+   * Al elegir una nueva entrada, reemplaza automáticamente la anterior.
+   */
+  setHeroPostId(postId: string | null): void {
+    const cleanId = postId?.trim() || null;
+    this._heroPostId.set(cleanId);
+    this.writeStoredKey(HERO_POST_ID_KEY, cleanId);
+    // Evitar que la misma entrada sea principal y secundaria al mismo tiempo
+    if (cleanId && this._heroSecondaryPostId() === cleanId) {
+      this._heroSecondaryPostId.set(null);
+      this.writeStoredKey(HERO_SECONDARY_POST_ID_KEY, null);
+    }
+    this._catalogRevision.update((v) => v + 1);
+  }
+
+  /**
+   * Define la única entrada secundaria del Hero (debajo de Comunidad y Redes, sin modificar BD).
+   * Al elegir una nueva entrada, reemplaza automáticamente la anterior.
+   */
+  setHeroSecondaryPostId(postId: string | null): void {
+    const cleanId = postId?.trim() || null;
+    this._heroSecondaryPostId.set(cleanId);
+    this.writeStoredKey(HERO_SECONDARY_POST_ID_KEY, cleanId);
+    if (cleanId && this._heroPostId() === cleanId) {
+      this._heroPostId.set(null);
+      this.writeStoredKey(HERO_POST_ID_KEY, null);
+    }
+    this._catalogRevision.update((v) => v + 1);
+  }
+
+  private readStoredKey(key: string): string | null {
+    try {
+      return localStorage.getItem(key) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeStoredKey(key: string, value: string | null): void {
+    try {
+      if (value) {
+        localStorage.setItem(key, value);
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  /**
+   * Obtiene la única entrada principal seleccionada para el Hero (si está publicada).
+   */
+  async getHeroPost(): Promise<BlogPost | null> {
+    return this.getPublishedSummaryById(this._heroPostId());
+  }
+
+  /**
+   * Obtiene la única entrada secundaria seleccionada para el Hero (si está publicada).
+   */
+  async getHeroSecondaryPost(): Promise<BlogPost | null> {
+    return this.getPublishedSummaryById(this._heroSecondaryPostId());
+  }
+
+  private async getPublishedSummaryById(postId: string | null): Promise<BlogPost | null> {
+    if (!postId) return null;
+
+    if (this.supabase.client) {
+      try {
+        const { data, error } = await this.supabase.client
+          .from('posts')
+          .select(POST_SUMMARY_SELECT)
+          .eq('id', postId)
+          .eq('is_published', true)
+          .maybeSingle();
+        if (!error && data) {
+          this.supabase.reportConnected();
+          return this.mapSupabasePost(data as unknown as SupabasePostRow);
+        }
+      } catch {
+        // Fallback local
+      }
+    }
+
+    return this.localPosts.find((p) => p.id === postId && p.is_published) ?? null;
   }
 
   async resetSiteSettings(): Promise<SiteVisualSettings> {
@@ -814,6 +910,96 @@ export class BlogService {
   async getRecentPosts(excludeSlug?: string, limit = 3): Promise<BlogPost[]> {
     const all = await this.getPosts({ limit: limit + 2 });
     return all.filter((p) => p.slug !== excludeSlug).slice(0, limit);
+  }
+
+  /**
+   * Obtiene las entradas más leídas de los últimos 30 días (ordenadas por `views_count DESC`).
+   * Si hay menos de `limit` publicaciones dentro de los últimos 30 días, completa los espacios
+   * restantes con las más leídas recientes (90 días / histórico) sin repetir entradas.
+   */
+  async getMostReadPostsLast30Days(limit = 3): Promise<BlogPost[]> {
+    const now = Date.now();
+    const since30 = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    if (this.supabase.client) {
+      try {
+        const collected: BlogPost[] = [];
+        const seen = new Set<string>();
+
+        const pushUnique = (rows: SupabasePostRow[] | null | undefined) => {
+          for (const row of rows ?? []) {
+            if (!seen.has(row.id) && collected.length < limit) {
+              seen.add(row.id);
+              collected.push(this.mapSupabasePost(row));
+            }
+          }
+        };
+
+        // 1. Top más leídas publicadas en los últimos 30 días
+        const { data: top30, error: err30 } = await this.supabase.client
+          .from('posts')
+          .select(POST_SUMMARY_SELECT)
+          .eq('is_published', true)
+          .gte('published_at', since30)
+          .order('views_count', { ascending: false })
+          .order('published_at', { ascending: false })
+          .limit(limit);
+
+        if (!err30 && top30) {
+          this.supabase.reportConnected();
+          pushUnique(top30 as unknown as SupabasePostRow[]);
+        }
+
+        // 2. Si hay menos de 3 en los últimos 30 días, completar con las más leídas de los últimos 90 días
+        if (collected.length < limit) {
+          const since90 = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString();
+          const { data: top90 } = await this.supabase.client
+            .from('posts')
+            .select(POST_SUMMARY_SELECT)
+            .eq('is_published', true)
+            .gte('published_at', since90)
+            .order('views_count', { ascending: false })
+            .order('published_at', { ascending: false })
+            .limit(limit + 3);
+          pushUnique(top90 as unknown as SupabasePostRow[]);
+        }
+
+        // 3. Respaldo final: más leídas del archivo si aún faltan para completar las 3
+        if (collected.length < limit) {
+          const { data: topAll } = await this.supabase.client
+            .from('posts')
+            .select(POST_SUMMARY_SELECT)
+            .eq('is_published', true)
+            .order('views_count', { ascending: false })
+            .order('published_at', { ascending: false })
+            .limit(limit + 3);
+          pushUnique(topAll as unknown as SupabasePostRow[]);
+        }
+
+        if (collected.length > 0) {
+          return collected.slice(0, limit);
+        }
+      } catch (err: any) {
+        this.supabase.reportConnectionError(err?.message || 'Error consultando más leídas (30 días)');
+      }
+    }
+
+    // Fallback local
+    const cutoff30 = now - 30 * 24 * 60 * 60 * 1000;
+    const published = this.localPosts.filter((p) => p.is_published);
+    const in30 = published
+      .filter((p) => new Date(p.published_at).getTime() >= cutoff30)
+      .sort((a, b) => b.views_count - a.views_count || new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+
+    const result: BlogPost[] = [...in30.slice(0, limit)];
+    if (result.length < limit) {
+      const used = new Set(result.map((p) => p.id));
+      const rest = published
+        .filter((p) => !used.has(p.id))
+        .sort((a, b) => b.views_count - a.views_count);
+      result.push(...rest.slice(0, limit - result.length));
+    }
+    return result.slice(0, limit);
   }
 
   /**

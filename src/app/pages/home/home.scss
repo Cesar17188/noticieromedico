@@ -166,6 +166,13 @@
   gap: 8px;
 }
 
+.hero-lead-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .hero-lead-title {
   margin: 0;
   font-family: var(--nm-font-display);
@@ -292,8 +299,7 @@
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  letter-spacing: 0.2px;
   color: var(--nm-blue);
   border-bottom: 1px solid var(--nm-outline);
   padding-bottom: 8px;

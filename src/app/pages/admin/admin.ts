@@ -256,6 +256,13 @@ export class AdminComponent implements OnInit {
   protected readonly savingVisual = signal(false);
   protected readonly visualFeedback = signal<{ ok: boolean; message: string } | null>(null);
 
+  // Única noticia principal y única secundaria seleccionadas para el Hero de portada
+  protected readonly heroPostId = this.blogService.heroPostId;
+  protected readonly heroSecondaryPostId = this.blogService.heroSecondaryPostId;
+  protected readonly heroPostSummary = signal<BlogPost | null>(null);
+  protected readonly heroSecondarySummary = signal<BlogPost | null>(null);
+  protected readonly heroFeedback = signal<{ ok: boolean; message: string } | null>(null);
+
   async ngOnInit(): Promise<void> {
     this.titleService.setTitle('Módulo de Administrador | Noticiero Médico Ecuador');
     await this.supabase.ready;
@@ -297,7 +304,7 @@ export class AdminComponent implements OnInit {
     this.loadingPosts.set(true);
     this.loadingDashboard.set(true);
     try {
-      const [metrics, cats, page, tags, settings] = await Promise.all([
+      const [metrics, cats, page, tags, settings, heroPost, heroSecondary] = await Promise.all([
         this.blogService.getAdminDashboardMetrics(),
         this.blogService.getCategories(),
         this.blogService.getAdminPostsPage({
@@ -309,6 +316,8 @@ export class AdminComponent implements OnInit {
         }),
         this.blogService.getPopularTags(24),
         this.blogService.loadSiteSettings(),
+        this.blogService.getHeroPost(),
+        this.blogService.getHeroSecondaryPost(),
       ]);
       this.dashboard.set(metrics);
       this.categories.set(cats);
@@ -316,6 +325,8 @@ export class AdminComponent implements OnInit {
       this.totalPosts.set(page.total);
       this.popularTags.set(tags);
       this.visualSettings.set({ ...settings });
+      this.heroPostSummary.set(heroPost);
+      this.heroSecondarySummary.set(heroSecondary);
       if (this.supabase.canManageUsers()) {
         this.profiles.set(await this.blogService.getProfiles());
       }
@@ -352,6 +363,60 @@ export class AdminComponent implements OnInit {
     const mins = Math.floor(seconds / 60);
     const secs = Math.round(seconds % 60);
     return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+  }
+
+  protected onToggleHeroPost(post: BlogPost): void {
+    if (!post.is_published) return;
+    const isCurrentlyHero = this.heroPostId() === post.id;
+    const nextId = isCurrentlyHero ? null : post.id;
+
+    this.blogService.setHeroPostId(nextId);
+    this.heroPostSummary.set(nextId ? post : null);
+    if (nextId && this.heroSecondarySummary()?.id === nextId) {
+      this.heroSecondarySummary.set(null);
+    }
+    this.heroFeedback.set({
+      ok: true,
+      message: nextId
+        ? `«${stripHtml(post.title)}» seleccionada como única noticia principal del Hero.`
+        : 'Se quitó la selección manual de la noticia principal del Hero.',
+    });
+  }
+
+  protected onClearHeroPost(): void {
+    this.blogService.setHeroPostId(null);
+    this.heroPostSummary.set(null);
+    this.heroFeedback.set({
+      ok: true,
+      message: 'Se quitó la selección manual de la noticia principal del Hero.',
+    });
+  }
+
+  protected onToggleHeroSecondaryPost(post: BlogPost): void {
+    if (!post.is_published) return;
+    const isCurrentlySecondary = this.heroSecondaryPostId() === post.id;
+    const nextId = isCurrentlySecondary ? null : post.id;
+
+    this.blogService.setHeroSecondaryPostId(nextId);
+    this.heroSecondarySummary.set(nextId ? post : null);
+    if (nextId && this.heroPostSummary()?.id === nextId) {
+      this.heroPostSummary.set(null);
+    }
+    this.heroFeedback.set({
+      ok: true,
+      message: nextId
+        ? `«${stripHtml(post.title)}» seleccionada como única noticia secundaria del Hero.`
+        : 'Se quitó la selección manual de la noticia secundaria del Hero.',
+    });
+  }
+
+  protected onClearHeroSecondaryPost(): void {
+    this.blogService.setHeroSecondaryPostId(null);
+    this.heroSecondarySummary.set(null);
+    this.heroFeedback.set({
+      ok: true,
+      message: 'Se quitó la selección manual de la noticia secundaria del Hero.',
+    });
   }
 
   protected onStatusFilterChange(status: PostPublishFilter): void {

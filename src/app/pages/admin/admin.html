@@ -518,6 +518,52 @@
               </div>
             </div>
 
+            @if (supabase.canEditVisualSettings()) {
+              <div class="hero-slots-grid">
+                <div class="hero-selector-banner">
+                  <div class="hero-banner-copy">
+                    <span class="hero-banner-kicker">Noticia principal del Hero (grande)</span>
+                    @if (heroPostSummary(); as hero) {
+                      <strong class="hero-banner-title">{{ hero.title | stripHtml }}</strong>
+                      <span class="row-meta">{{ hero.category.name }} &middot; {{ hero.published_at | esDate: 'full' }}</span>
+                    } @else {
+                      <span class="row-meta">
+                        Automática — usa <strong>☆ Principal Hero</strong> en la tabla para elegir una.
+                      </span>
+                    }
+                  </div>
+                  @if (heroPostId()) {
+                    <button type="button" class="row-action" (click)="onClearHeroPost()">
+                      Quitar
+                    </button>
+                  }
+                </div>
+
+                <div class="hero-selector-banner secondary">
+                  <div class="hero-banner-copy">
+                    <span class="hero-banner-kicker">Noticia secundaria del Hero (debajo de Comunidad)</span>
+                    @if (heroSecondarySummary(); as heroSec) {
+                      <strong class="hero-banner-title">{{ heroSec.title | stripHtml }}</strong>
+                      <span class="row-meta">{{ heroSec.category.name }} &middot; {{ heroSec.published_at | esDate: 'full' }}</span>
+                    } @else {
+                      <span class="row-meta">
+                        Automática — usa <strong>◇ Secundaria Hero</strong> en la tabla para elegir una.
+                      </span>
+                    }
+                  </div>
+                  @if (heroSecondaryPostId()) {
+                    <button type="button" class="row-action" (click)="onClearHeroSecondaryPost()">
+                      Quitar
+                    </button>
+                  }
+                </div>
+              </div>
+
+              @if (heroFeedback(); as hfb) {
+                <div class="feedback-banner" [class.error]="!hfb.ok">{{ hfb.message }}</div>
+              }
+            }
+
             @if (loadingPosts() || loadingPostDetail()) {
               <p class="empty-note">
                 {{ loadingPostDetail() ? 'Cargando contenido completo de la entrada...' : 'Cargando entradas...' }}
@@ -525,7 +571,11 @@
             } @else {
               <div class="posts-list">
                 @for (post of filteredPosts(); track post.id) {
-                  <div class="post-row">
+                  <div
+                    class="post-row"
+                    [class.is-hero-row]="post.id === heroPostId()"
+                    [class.is-hero-secondary-row]="post.id === heroSecondaryPostId()"
+                  >
                     <img [src]="post.cover_image_url" [alt]="post.title | stripHtml" loading="lazy" class="row-thumb" />
 
                     <div class="post-row-info">
@@ -533,6 +583,12 @@
                         <button type="button" class="row-title-btn" (click)="startEditPost(post)">
                           {{ post.title | stripHtml }}
                         </button>
+                        @if (post.id === heroPostId()) {
+                          <span class="badge-hero">★ Principal Hero</span>
+                        }
+                        @if (post.id === heroSecondaryPostId()) {
+                          <span class="badge-hero-secondary">◆ Secundaria Hero</span>
+                        }
                         @if (post.is_featured) {
                           <span class="badge-star">Destacada</span>
                         }
@@ -550,6 +606,26 @@
                     </div>
 
                     <div class="post-row-actions">
+                      @if (post.is_published && supabase.canEditVisualSettings()) {
+                        <button
+                          type="button"
+                          class="row-action hero-btn"
+                          [class.active]="post.id === heroPostId()"
+                          [title]="post.id === heroPostId() ? 'Quitar como noticia principal del Hero' : 'Mostrar como noticia principal grande en el Hero'"
+                          (click)="onToggleHeroPost(post)"
+                        >
+                          {{ post.id === heroPostId() ? '★ En Hero' : '☆ Principal Hero' }}
+                        </button>
+                        <button
+                          type="button"
+                          class="row-action hero-secondary-btn"
+                          [class.active]="post.id === heroSecondaryPostId()"
+                          [title]="post.id === heroSecondaryPostId() ? 'Quitar como noticia secundaria del Hero' : 'Mostrar como noticia secundaria debajo de Comunidad y Redes'"
+                          (click)="onToggleHeroSecondaryPost(post)"
+                        >
+                          {{ post.id === heroSecondaryPostId() ? '◆ En Secundaria' : '◇ Secundaria Hero' }}
+                        </button>
+                      }
                       @if (canEditPostItem(post)) {
                         <button type="button" class="row-action primary" (click)="startEditPost(post)">
                           Editar

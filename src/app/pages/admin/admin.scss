@@ -1597,3 +1597,109 @@
     flex-wrap: wrap;
   }
 }
+
+/* ========== SELECTOR DE NOTICIA PRINCIPAL Y SECUNDARIA DEL HERO ========== */
+.hero-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.badge-hero {
+  background: var(--nm-blue-navy);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge-hero-secondary {
+  background: var(--nm-blue);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.hero-selector-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--nm-marfil-calido);
+  border: 1px solid var(--nm-border);
+  border-left: 3.5px solid var(--nm-blue-navy);
+  border-radius: var(--nm-radius);
+
+  &.secondary {
+    border-left-color: var(--nm-blue);
+  }
+}
+
+.hero-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.hero-banner-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--nm-blue);
+}
+
+.hero-banner-title {
+  font-size: 14px;
+  color: var(--nm-blue-navy);
+}
+
+.post-row.is-hero-row {
+  border-color: var(--nm-blue-navy);
+  border-left: 3.5px solid var(--nm-blue-navy);
+  background: #f4f7f9;
+}
+
+.post-row.is-hero-secondary-row {
+  border-color: var(--nm-blue);
+  border-left: 3.5px solid var(--nm-blue);
+  background: #f3faf7;
+}
+
+.row-action.hero-btn {
+  border-color: var(--nm-blue-navy);
+  color: var(--nm-blue-navy);
+
+  &.active {
+    background: var(--nm-blue-navy);
+    border-color: var(--nm-blue-navy);
+    color: #ffffff;
+  }
+}
+
+.row-action.hero-secondary-btn {
+  border-color: var(--nm-blue);
+  color: var(--nm-blue);
+
+  &.active {
+    background: var(--nm-blue);
+    border-color: var(--nm-blue);
+    color: #ffffff;
+  }
+}
+
+@media (max-width: 820px) {
+  .hero-slots-grid {
+    grid-template-columns: 1fr;
+  }
+}
