@@ -79,7 +79,7 @@ create table if not exists public.site_settings (
   default_subtitle_size int not null default 19,
   default_body_size int not null default 19,
   show_newsletter boolean not null default true,
-  newsletter_title text not null default 'Suscríbase',
+  newsletter_title text not null default 'Suscribirme',
   newsletter_description text not null default 'Recibe las últimas noticias clínicas, avances científicos y ediciones especiales del Ecuador.',
   show_monthly_intro boolean not null default true,
   monthly_intro_title text not null default 'Destacados del mes',
@@ -229,9 +229,16 @@ create index if not exists idx_comments_post_id on public.comments (post_id, cre
 
 create table if not exists public.newsletter_subscribers (
   id uuid primary key default gen_random_uuid(),
+  subscriber_name text not null default '',
   email text not null unique,
+  consent_accepted boolean not null default true,
+  source text not null default 'header_form',
   subscribed_at timestamptz not null default now()
 );
+
+alter table public.newsletter_subscribers add column if not exists subscriber_name text not null default '';
+alter table public.newsletter_subscribers add column if not exists consent_accepted boolean not null default true;
+alter table public.newsletter_subscribers add column if not exists source text not null default 'header_form';
 
 create table if not exists public.contact_messages (
   id uuid primary key default gen_random_uuid(),
@@ -467,7 +474,82 @@ create policy "Admins y ayudantes moderan comentarios"
 -- --- NEWSLETTER & CONTACT MESSAGES ---
 drop policy if exists "Permitir suscripción al boletín" on public.newsletter_subscribers;
 create policy "Permitir suscripción al boletín"
-  on public.newsletter_subscribers for insert with check (email like '%@%');
+  on public.newsletter_subscribers for insert
+  with check (
+    consent_accepted = true
+    and char_length(trim(subscriber_name)) between 2 and 120
+    and subscriber_name !~* '(https?://|www\.|<|>)'
+    and char_length(trim(email)) <= 180
+    and lower(trim(email)) ~ '^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,24}$'
+  );
+
+-- RPC segura con validación antispam, bloqueo de correos temporales y control de ráfagas
+create or replace function public.register_newsletter_subscriber(
+  p_name text,
+  p_email text,
+  p_consent boolean default true,
+  p_source text default 'header_form'
+)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v_email text := lower(trim(coalesce(p_email, '')));
+  v_domain text;
+  v_recent_count int;
+  v_disposable_domains text[] := array[
+    'mailinator.com', 'tempmail.com', 'temp-mail.org', '10minutemail.com',
+    'guerrillamail.com', 'yopmail.com', 'trashmail.com', 'sharklasers.com',
+    'getnada.com', 'dispostable.com', 'fakeinbox.com', 'maildrop.cc',
+    'throwawaymail.com', 'mintemail.com', 'mohmal.com', 'emailondeck.com',
+    'example.com', 'test.com'
+  ];
+begin
+  if coalesce(p_consent, false) = false then
+    return jsonb_build_object('ok', false, 'message', 'Debes aceptar el consentimiento para suscribirte al boletín.');
+  end if;
+
+  if char_length(v_name) < 2 or char_length(v_name) > 120 then
+    return jsonb_build_object('ok', false, 'message', 'Ingresa un nombre o institución válido (2 a 120 caracteres).');
+  end if;
+
+  if v_name ~* '(https?://|www\.|<|>|\[url)' then
+    return jsonb_build_object('ok', false, 'message', 'El campo nombre o institución contiene caracteres no permitidos.');
+  end if;
+
+  if char_length(v_email) > 180 or v_email !~ '^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,24}$' then
+    return jsonb_build_object('ok', false, 'message', 'Por favor ingresa un correo electrónico válido.');
+  end if;
+
+  v_domain := split_part(v_email, '@', 2);
+  if v_domain = any(v_disposable_domains) then
+    return jsonb_build_object('ok', false, 'message', 'No se admiten correos temporales o desechables. Usa un correo personal o institucional.');
+  end if;
+
+  -- Si ya existe, actualizamos nombre si estaba vacío y devolvemos respuesta amigable
+  if exists (select 1 from public.newsletter_subscribers where lower(email) = v_email) then
+    update public.newsletter_subscribers
+    set subscriber_name = case when char_length(trim(subscriber_name)) < 2 then v_name else subscriber_name end
+    where lower(email) = v_email;
+    return jsonb_build_object('ok', true, 'already_subscribed', true, 'message', 'Este correo ya se encuentra suscrito a Noticiero Médico.');
+  end if;
+
+  -- Resguardo contra ráfagas automatizadas
+  select count(*) into v_recent_count
+  from public.newsletter_subscribers
+  where subscribed_at >= now() - interval '1 minute';
+
+  if v_recent_count >= 12 then
+    return jsonb_build_object('ok', false, 'message', 'Demasiadas solicitudes en este momento. Intenta nuevamente en un minuto.');
+  end if;
+
+  insert into public.newsletter_subscribers (subscriber_name, email, consent_accepted, source)
+  values (v_name, v_email, true, coalesce(nullif(trim(p_source), ''), 'header_form'));
+
+  return jsonb_build_object('ok', true, 'already_subscribed', false, 'message', '¡Suscripción confirmada! Gracias por unirte a Noticiero Médico.');
+end;
+$$;
+
+grant execute on function public.register_newsletter_subscriber(text, text, boolean, text) to anon, authenticated, service_role;
 
 drop policy if exists "Admins gestionan suscriptores" on public.newsletter_subscribers;
 create policy "Admins gestionan suscriptores"

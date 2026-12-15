@@ -1,39 +1,115 @@
 <header class="site-header">
   <div class="nm-site-container header-shell">
-    <!-- Fila superior: Identidad editorial + acciones y suscripción rápida -->
+    <!-- Fila superior: Identidad + media franja de suscripción a la izquierda | acciones a la derecha -->
     <div class="header-top-row">
-      <a routerLink="/" class="brand-lockup" (click)="closeMobileMenu()">
-        <span class="brand-wordmark">
-          noticiero <span class="brand-accent">médico</span>
-        </span>
-        <span class="brand-subtitle">Primera Revista Ecuatoriana Dedicada A La Salud y Ciencia Médica</span>
-      </a>
+      <div class="header-left-col">
+        <a routerLink="/" class="brand-lockup" (click)="closeMobileMenu()">
+          <span class="brand-wordmark">
+            noticiero <span class="brand-accent">médico</span>
+          </span>
+          <span class="brand-subtitle">Primera Revista Ecuatoriana Dedicada A La Salud y Ciencia Médica</span>
+        </a>
+
+        <!-- Media franja izquierda de suscripción al Noticiero Médico -->
+        @if (settings().show_newsletter) {
+          <section class="header-subscribe-strip" aria-label="Suscribirme a Noticiero Médico">
+            <div class="sub-strip-head">
+              <strong class="sub-strip-title">
+                {{ settings().newsletter_title === 'Suscríbase' || !settings().newsletter_title ? 'Suscribirme' : settings().newsletter_title }}
+              </strong>
+            </div>
+
+            <form class="sub-strip-form" (ngSubmit)="onHeaderSubscribe()" novalidate>
+              <!-- Campo trampa antispam (invisible para humanos) -->
+              <div class="hp-field" aria-hidden="true">
+                <label for="header-sub-website">Sitio web</label>
+                <input
+                  id="header-sub-website"
+                  name="website"
+                  type="text"
+                  tabindex="-1"
+                  autocomplete="off"
+                  [ngModel]="honeypotInput()"
+                  (ngModelChange)="honeypotInput.set($event)"
+                />
+              </div>
+
+              <div class="sub-inputs-row">
+                <label class="sr-only" for="header-sub-name">Nombre o institución</label>
+                <input
+                  id="header-sub-name"
+                  name="subscriberName"
+                  type="text"
+                  required
+                  minlength="2"
+                  maxlength="120"
+                  placeholder="Nombre o institución"
+                  [ngModel]="nameInput()"
+                  (ngModelChange)="nameInput.set($event)"
+                />
+
+                <label class="sr-only" for="header-sub-email">Correo electrónico</label>
+                <input
+                  id="header-sub-email"
+                  name="subscriberEmail"
+                  type="email"
+                  required
+                  maxlength="180"
+                  placeholder="Correo electrónico (tu@correo.ec)"
+                  [ngModel]="emailInput()"
+                  (ngModelChange)="emailInput.set($event)"
+                />
+              </div>
+
+              <div class="sub-safeguard-row">
+                <div class="human-check-group">
+                  <label for="header-sub-captcha" class="human-check-label">
+                    Verificación: <strong>{{ challengeA() }} + {{ challengeB() }} =</strong>
+                  </label>
+                  <input
+                    id="header-sub-captcha"
+                    name="challengeAnswer"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="3"
+                    autocomplete="off"
+                    placeholder="?"
+                    aria-label="Resultado de la suma de verificación humana"
+                    [ngModel]="challengeAnswer()"
+                    (ngModelChange)="challengeAnswer.set($event)"
+                  />
+                </div>
+
+                <label class="consent-check">
+                  <input
+                    type="checkbox"
+                    name="consentAccepted"
+                    [ngModel]="consentAccepted()"
+                    (ngModelChange)="consentAccepted.set($event)"
+                  />
+                  <span>Autorizo recibir el boletín</span>
+                </label>
+
+                <button type="submit" class="pill-btn pill-petroleo sub-submit-btn" [disabled]="subscribing()">
+                  {{ subscribing() ? 'Verificando...' : 'Suscribirse' }}
+                </button>
+              </div>
+
+              @if (subscribeMessage(); as msg) {
+                <p class="header-sub-feedback" [class.error]="!msg.ok">{{ msg.text }}</p>
+              }
+            </form>
+          </section>
+        }
+      </div>
 
       <div class="header-controls">
         <div class="header-action-pills">
-          <button
-            type="button"
-            class="pill-btn pill-outline"
-            [attr.aria-expanded]="searchOpen()"
-            (click)="toggleSearch()"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="7.5" />
-              <line x1="20" y1="20" x2="16.4" y2="16.4" />
-            </svg>
-            <span>Buscar</span>
-          </button>
-
-          <button type="button" class="pill-btn pill-primary" (click)="focusNewsletter()">
-            <span>Boletín</span>
-          </button>
-
           @if (!supabase.isAuthenticated()) {
-            <a
-              routerLink="/iniciar-sesion"
-              routerLinkActive="admin-active"
-              class="pill-btn pill-admin"
-              (click)="closeMobileMenu()"
+            <button
+              type="button"
+              class="pill-btn pill-primary"
+              (click)="openAuthDialog('login')"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
@@ -41,17 +117,17 @@
                 <line x1="15" y1="12" x2="3" y2="12" />
               </svg>
               <span>Iniciar sesión</span>
-            </a>
+            </button>
           } @else if (supabase.isAdmin()) {
             <a
               routerLink="/admin"
               routerLinkActive="admin-active"
-              class="pill-btn pill-admin"
+              class="pill-btn pill-primary"
               (click)="closeMobileMenu()"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" />
               </svg>
               <span>Administrador</span>
             </a>
@@ -59,62 +135,20 @@
             <a
               routerLink="/perfil"
               routerLinkActive="admin-active"
-              class="pill-btn pill-admin"
-              [title]="supabase.profile()?.full_name || supabase.user()?.email || 'Perfil de usuario'"
+              class="pill-btn pill-primary"
+              [title]="supabase.profile()?.full_name || supabase.user()?.email || 'Perfil'"
               (click)="closeMobileMenu()"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
-              <span>Perfil de usuario</span>
+              <span>Perfil</span>
             </a>
           }
         </div>
-
-        @if (settings().show_newsletter) {
-          <form
-            class="quick-sub-form"
-            aria-label="Suscripción rápida por correo"
-            (ngSubmit)="onHeaderSubscribe()"
-          >
-            <label for="header-email-sub" class="sr-only">Correo electrónico</label>
-            <input
-              id="header-email-sub"
-              name="headerEmail"
-              type="email"
-              required
-              placeholder="tu@correo.ec"
-              [ngModel]="emailInput()"
-              (ngModelChange)="emailInput.set($event)"
-            />
-            <button type="submit" class="pill-btn pill-petroleo" [disabled]="subscribing()">
-              {{ subscribing() ? 'Enviando...' : 'Suscribirme' }}
-            </button>
-          </form>
-        }
-
-        @if (subscribeMessage(); as msg) {
-          <p class="header-sub-feedback" [class.error]="!msg.ok">{{ msg.text }}</p>
-        }
       </div>
     </div>
-
-    <!-- Buscador desplegable limpio -->
-    @if (searchOpen()) {
-      <form class="header-search-bar" (ngSubmit)="onSearchSubmit()">
-        <input
-          type="search"
-          name="q"
-          placeholder="Buscar artículos clínicos, especialidades, autores o temas..."
-          [ngModel]="searchTerm()"
-          (ngModelChange)="searchTerm.set($event)"
-          autofocus
-        />
-        <button type="submit" class="pill-btn pill-primary">Buscar</button>
-        <button type="button" class="pill-btn pill-outline" (click)="toggleSearch()">Cerrar</button>
-      </form>
-    }
 
     <!-- Navegación principal (Secciones editoriales + enlaces clave) -->
     <div class="main-nav-row">
@@ -174,5 +208,209 @@
         }
       </div>
     </nav>
+
+    <!-- Botón de búsqueda y buscador desplegable debajo de ambos menús -->
+    <div class="header-search-row">
+      <button
+        type="button"
+        class="pill-btn pill-outline"
+        [attr.aria-expanded]="searchOpen()"
+        (click)="toggleSearch()"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7.5" />
+          <line x1="20" y1="20" x2="16.4" y2="16.4" />
+        </svg>
+        <span>Buscar</span>
+      </button>
+
+      @if (searchOpen()) {
+        <form class="header-search-bar" (ngSubmit)="onSearchSubmit()">
+          <input
+            type="search"
+            name="q"
+            placeholder="Buscar artículos clínicos, especialidades, autores o temas..."
+            [ngModel]="searchTerm()"
+            (ngModelChange)="searchTerm.set($event)"
+            autofocus
+          />
+          <button type="submit" class="pill-btn pill-primary">Buscar</button>
+          <button type="button" class="pill-btn pill-outline" (click)="toggleSearch()">Cerrar</button>
+        </form>
+      }
+    </div>
   </div>
 </header>
+
+<!-- DIÁLOGO MODAL: INICIAR SESIÓN / SIGN UP (CORREO Y GOOGLE) -->
+@if (authDialogOpen()) {
+  <div
+    class="auth-dialog-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="auth-dialog-title"
+    (click)="closeAuthDialog()"
+  >
+    <div class="auth-dialog-panel" (click)="$event.stopPropagation()">
+      <button
+        type="button"
+        class="dialog-close-btn"
+        aria-label="Cerrar ventana"
+        (click)="closeAuthDialog()"
+      >
+        &times;
+      </button>
+
+      <span class="dialog-kicker">Noticiero Médico Ecuador</span>
+      <h2 id="auth-dialog-title" class="dialog-title">
+        {{ authDialogMode() === 'login' ? 'Iniciar sesión' : 'Crear cuenta' }}
+      </h2>
+      <p class="dialog-subtitle">
+        @if (authDialogMode() === 'login') {
+          Accede a tu perfil de usuario o al panel de administración editorial.
+        } @else {
+          Regístrate gratis con tu correo electrónico o con tu cuenta de Google.
+        }
+      </p>
+
+      <div class="dialog-tabs" role="tablist">
+        <button
+          type="button"
+          class="dialog-tab"
+          [class.active]="authDialogMode() === 'login'"
+          (click)="switchAuthDialogMode('login')"
+        >
+          Iniciar sesión
+        </button>
+        <button
+          type="button"
+          class="dialog-tab"
+          [class.active]="authDialogMode() === 'signup'"
+          (click)="switchAuthDialogMode('signup')"
+        >
+          Registrarse
+        </button>
+      </div>
+
+      <!-- Acceso / Registro con Google -->
+      <button
+        type="button"
+        class="google-oauth-btn"
+        [disabled]="authSubmitting()"
+        (click)="onDialogGoogleAuth()"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89z" />
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.02c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.11A12 12 0 0 0 12 24z" />
+          <path fill="#FBBC05" d="M5.28 14.27A7.22 7.22 0 0 1 4.9 12c0-.79.14-1.56.38-2.27V6.62H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.11z" />
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.11c.95-2.85 3.6-4.98 6.72-4.98z" />
+        </svg>
+        <span>
+          {{ authDialogMode() === 'login' ? 'Continuar con Google' : 'Registrarse con Google' }}
+        </span>
+      </button>
+
+      <div class="dialog-divider">
+        <span>o con tu correo electrónico</span>
+      </div>
+
+      @if (authDialogMode() === 'login') {
+        <form class="dialog-form" (ngSubmit)="onDialogLogin()">
+          <label>
+            <span>Correo electrónico</span>
+            <input
+              type="email"
+              name="dialogLoginEmail"
+              required
+              placeholder="tu@correo.ec"
+              [ngModel]="authEmail()"
+              (ngModelChange)="authEmail.set($event)"
+            />
+          </label>
+          <label>
+            <span>Contraseña</span>
+            <input
+              type="password"
+              name="dialogLoginPassword"
+              required
+              placeholder="••••••••"
+              [ngModel]="authPassword()"
+              (ngModelChange)="authPassword.set($event)"
+            />
+          </label>
+
+          @if (authError()) {
+            <p class="dialog-feedback error">{{ authError() }}</p>
+          }
+          @if (authInfo()) {
+            <p class="dialog-feedback success">{{ authInfo() }}</p>
+          }
+
+          <button type="submit" class="pill-btn pill-primary dialog-submit" [disabled]="authSubmitting()">
+            {{ authSubmitting() ? 'Verificando...' : 'Iniciar sesión' }}
+          </button>
+
+          <p class="dialog-switch-hint">
+            ¿Aún no tienes cuenta?
+            <button type="button" class="link-inline-btn" (click)="switchAuthDialogMode('signup')">
+              Regístrate con correo o Google
+            </button>
+          </p>
+        </form>
+      } @else {
+        <form class="dialog-form" (ngSubmit)="onDialogSignup()">
+          <label>
+            <span>Nombre completo o institución</span>
+            <input
+              type="text"
+              name="dialogSignupName"
+              required
+              minlength="2"
+              placeholder="Dra. / Dr. Nombre Apellido"
+              [ngModel]="authFullName()"
+              (ngModelChange)="authFullName.set($event)"
+            />
+          </label>
+          <label>
+            <span>Correo electrónico</span>
+            <input
+              type="email"
+              name="dialogSignupEmail"
+              required
+              placeholder="tu@correo.ec"
+              [ngModel]="authEmail()"
+              (ngModelChange)="authEmail.set($event)"
+            />
+          </label>
+          <label>
+            <span>Contraseña (mínimo 6 caracteres)</span>
+            <input
+              type="password"
+              name="dialogSignupPassword"
+              required
+              minlength="6"
+              placeholder="••••••••"
+              [ngModel]="authPassword()"
+              (ngModelChange)="authPassword.set($event)"
+            />
+          </label>
+
+          @if (authError()) {
+            <p class="dialog-feedback error">{{ authError() }}</p>
+          }
+
+          <button type="submit" class="pill-btn pill-primary dialog-submit" [disabled]="authSubmitting()">
+            {{ authSubmitting() ? 'Creando cuenta...' : 'Crear cuenta' }}
+          </button>
+
+          <p class="dialog-switch-hint">
+            ¿Ya tienes una cuenta?
+            <button type="button" class="link-inline-btn" (click)="switchAuthDialogMode('login')">
+              Iniciar sesión
+            </button>
+          </p>
+        </form>
+      }
+    </div>
+  </div>
+}

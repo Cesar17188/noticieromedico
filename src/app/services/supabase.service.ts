@@ -212,6 +212,25 @@ export class SupabaseService {
     return { error: null, needsEmailConfirm: true };
   }
 
+  async signInWithGoogle(): Promise<{ error: string | null }> {
+    if (!this.client) {
+      return { error: 'Supabase no está configurado en environment.ts' };
+    }
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/perfil` : undefined;
+    const { error } = await this.client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: {
+          prompt: 'select_account',
+        },
+      },
+    });
+    if (error) return { error: error.message };
+    return { error: null };
+  }
+
   async updateMyProfile(input: {
     full_name: string;
     avatar_url?: string;

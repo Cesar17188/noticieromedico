@@ -137,6 +137,20 @@ export class ProfileComponent implements OnInit {
     }
   }
 
+  protected async onGoogleSignIn(): Promise<void> {
+    this.submittingAuth.set(true);
+    this.authError.set('');
+    this.authInfo.set('');
+    try {
+      const { error } = await this.supabase.signInWithGoogle();
+      if (error) {
+        this.authError.set(error);
+      }
+    } finally {
+      this.submittingAuth.set(false);
+    }
+  }
+
   protected async onSaveProfile(): Promise<void> {
     this.savingProfile.set(true);
     this.profileFeedback.set(null);

@@ -29,6 +29,40 @@ const LOCAL_CATEGORIES_KEY = 'nm_local_categories_v1';
 const LOCAL_COMMENTS_KEY = 'nm_local_comments_v1';
 const LOCAL_SETTINGS_KEY = 'nm_site_settings_v2';
 const VISITOR_ID_KEY = 'nm_visitor_uid_v1';
+const SUBSCRIBER_RATE_KEY = 'nm_sub_rate_v1';
+
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  'mailinator.com',
+  'tempmail.com',
+  'temp-mail.org',
+  '10minutemail.com',
+  'guerrillamail.com',
+  'guerrillamail.info',
+  'yopmail.com',
+  'trashmail.com',
+  'sharklasers.com',
+  'getnada.com',
+  'dispostable.com',
+  'fakeinbox.com',
+  'maildrop.cc',
+  'throwawaymail.com',
+  'mintemail.com',
+  'mohmal.com',
+  'emailondeck.com',
+  'burnermail.io',
+  'example.com',
+  'test.com',
+]);
+
+export interface NewsletterSubscribeInput {
+  name: string;
+  email: string;
+  consentAccepted: boolean;
+  honeypot?: string;
+  elapsedMs?: number;
+  challengeAnswer?: string;
+  expectedAnswer?: number;
+}
 
 // Proyección ligera para listados, portada, tarjetas y tabla de /admin (excluye content_html, content_markdown, wix_rich_content y fts)
 const POST_SUMMARY_SELECT = `
@@ -1026,26 +1060,199 @@ export class BlogService {
     return created;
   }
 
-  async subscribeNewsletter(email: string): Promise<{ ok: boolean; message: string }> {
-    const normalized = email.trim().toLowerCase();
-    if (!normalized || !normalized.includes('@')) {
+  async subscribeNewsletter(
+    input: string | NewsletterSubscribeInput,
+  ): Promise<{ ok: boolean; message: string }> {
+    const payload: NewsletterSubscribeInput =
+      typeof input === 'string'
+        ? { name: 'Suscriptor', email: input, consentAccepted: true, elapsedMs: 5000 }
+        : input;
+
+    // 1. Trampa honeypot (bots que rellenan campos ocultos)
+    if (payload.honeypot && payload.honeypot.trim().length > 0) {
+      return { ok: false, message: 'No se pudo verificar la solicitud. Intenta nuevamente.' };
+    }
+
+    // 2. Resguardo de tiempo mínimo de interacción humana
+    if (typeof payload.elapsedMs === 'number' && payload.elapsedMs < 1500) {
+      return {
+        ok: false,
+        message: 'Por favor tómate un momento para completar el formulario antes de enviarlo.',
+      };
+    }
+
+    // 3. Validación de nombre o institución
+    const cleanName = payload.name.replace(/\s+/g, ' ').trim();
+    if (cleanName.length < 2 || cleanName.length > 120) {
+      return {
+        ok: false,
+        message: 'Ingresa tu nombre o institución (entre 2 y 120 caracteres).',
+      };
+    }
+    if (/(https?:\/\/|www\.|<|>|\[url)/i.test(cleanName)) {
+      return {
+        ok: false,
+        message: 'El campo nombre o institución no puede contener enlaces ni etiquetas HTML.',
+      };
+    }
+    if (!/[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ]{2,}/.test(cleanName)) {
+      return {
+        ok: false,
+        message: 'Ingresa un nombre o institución real.',
+      };
+    }
+
+    // 4. Validación estricta de correo electrónico y bloqueo de dominios temporales
+    const normalizedEmail = payload.email.trim().toLowerCase();
+    const emailRegex = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,24}$/;
+    if (!normalizedEmail || normalizedEmail.length > 180 || !emailRegex.test(normalizedEmail)) {
       return { ok: false, message: 'Por favor ingresa un correo electrónico válido.' };
+    }
+    const domain = normalizedEmail.split('@')[1] ?? '';
+    if (DISPOSABLE_EMAIL_DOMAINS.has(domain) || domain.includes('..')) {
+      return {
+        ok: false,
+        message:
+          'No se permiten correos temporales o desechables. Utiliza tu correo personal o institucional.',
+      };
+    }
+
+    // 5. Verificación humana (desafío aritmético sencillo)
+    if (typeof payload.expectedAnswer === 'number') {
+      const parsedAnswer = Number(String(payload.challengeAnswer ?? '').trim());
+      if (!Number.isFinite(parsedAnswer) || parsedAnswer !== payload.expectedAnswer) {
+        return {
+          ok: false,
+          message: 'La verificación humana es incorrecta. Resuelve la suma para continuar.',
+        };
+      }
+    }
+
+    // 6. Consentimiento explícito
+    if (!payload.consentAccepted) {
+      return {
+        ok: false,
+        message: 'Marca la casilla de autorización para recibir el boletín de Noticiero Médico.',
+      };
+    }
+
+    // 7. Límite local de intentos (máximo 3 registros cada 5 minutos)
+    if (!this.checkSubscriberRateLimit()) {
+      return {
+        ok: false,
+        message: 'Has realizado varios intentos recientes. Espera unos minutos antes de reintentar.',
+      };
     }
 
     if (this.supabase.client) {
-      const { error } = await this.supabase.client
-        .from('newsletter_subscribers')
-        .insert({ email: normalized });
-      if (error) {
-        if (error.code === '23505') {
-          return { ok: true, message: 'Este correo ya se encuentra suscrito a Noticiero Médico.' };
+      // Camino principal: RPC con validación y antispam en servidor PostgreSQL
+      try {
+        const { data, error } = await this.supabase.client.rpc('register_newsletter_subscriber', {
+          p_name: cleanName,
+          p_email: normalizedEmail,
+          p_consent: true,
+          p_source: 'header_half_strip',
+        });
+
+        if (!error && data && typeof data === 'object') {
+          const result = data as { ok?: boolean; message?: string };
+          if (result.ok) {
+            this.recordSubscriberAttempt();
+          }
+          return {
+            ok: Boolean(result.ok),
+            message:
+              result.message ||
+              (result.ok
+                ? '¡Gracias por suscribirte a Noticiero Médico!'
+                : 'No se pudo completar la suscripción.'),
+          };
         }
-        return { ok: false, message: 'No se pudo completar la suscripción. Intenta nuevamente.' };
+      } catch {
+        // Si la RPC aún no ha sido creada en SQL Editor, continuamos al respaldo directo
       }
-      return { ok: true, message: '¡Gracias por suscribirte a Noticiero Médico!' };
+
+      // Respaldo compatible si todavía no se ejecutó la migración SQL de columnas nuevas
+      const { error: insertWithNameErr } = await this.supabase.client
+        .from('newsletter_subscribers')
+        .insert({
+          subscriber_name: cleanName,
+          email: normalizedEmail,
+          consent_accepted: true,
+          source: 'header_half_strip',
+        });
+
+      if (!insertWithNameErr) {
+        this.recordSubscriberAttempt();
+        return {
+          ok: true,
+          message: '¡Suscripción confirmada! Gracias por unirte a Noticiero Médico.',
+        };
+      }
+
+      if (insertWithNameErr.code === '23505') {
+        return {
+          ok: true,
+          message: 'Este correo ya se encuentra suscrito a Noticiero Médico.',
+        };
+      }
+
+      // Si las columnas nuevas aún no existen en la tabla (código 42703 / PGRST204), guardar al menos el email
+      if (insertWithNameErr.code === '42703' || insertWithNameErr.code === 'PGRST204') {
+        const { error: fallbackErr } = await this.supabase.client
+          .from('newsletter_subscribers')
+          .insert({ email: normalizedEmail });
+        if (!fallbackErr) {
+          this.recordSubscriberAttempt();
+          return {
+            ok: true,
+            message: '¡Suscripción confirmada! Gracias por unirte a Noticiero Médico.',
+          };
+        }
+        if (fallbackErr.code === '23505') {
+          return {
+            ok: true,
+            message: 'Este correo ya se encuentra suscrito a Noticiero Médico.',
+          };
+        }
+      }
+
+      return {
+        ok: false,
+        message: 'No se pudo completar la suscripción. Verifica tus datos e intenta nuevamente.',
+      };
     }
 
-    return { ok: true, message: '¡Suscripción registrada! Recibirás nuestras actualizaciones médicas.' };
+    this.recordSubscriberAttempt();
+    return {
+      ok: true,
+      message: '¡Suscripción registrada! Recibirás nuestras actualizaciones médicas.',
+    };
+  }
+
+  private checkSubscriberRateLimit(): boolean {
+    try {
+      const raw = localStorage.getItem(SUBSCRIBER_RATE_KEY);
+      const timestamps: number[] = raw ? JSON.parse(raw) : [];
+      const windowStart = Date.now() - 5 * 60 * 1000;
+      const recent = timestamps.filter((t) => typeof t === 'number' && t > windowStart);
+      return recent.length < 3;
+    } catch {
+      return true;
+    }
+  }
+
+  private recordSubscriberAttempt(): void {
+    try {
+      const raw = localStorage.getItem(SUBSCRIBER_RATE_KEY);
+      const timestamps: number[] = raw ? JSON.parse(raw) : [];
+      const windowStart = Date.now() - 5 * 60 * 1000;
+      const recent = timestamps.filter((t) => typeof t === 'number' && t > windowStart);
+      recent.push(Date.now());
+      localStorage.setItem(SUBSCRIBER_RATE_KEY, JSON.stringify(recent));
+    } catch {
+      // Ignorar si localStorage está bloqueado
+    }
   }
 
   async sendContactMessage(

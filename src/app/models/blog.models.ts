@@ -74,7 +74,7 @@ export const DEFAULT_SITE_SETTINGS: SiteVisualSettings = {
   default_subtitle_size: 19,
   default_body_size: 19,
   show_newsletter: true,
-  newsletter_title: 'Suscríbase',
+  newsletter_title: 'Suscribirme',
   newsletter_description:
     'Recibe las últimas noticias clínicas, avances científicos y ediciones especiales del Ecuador.',
   show_monthly_intro: true,

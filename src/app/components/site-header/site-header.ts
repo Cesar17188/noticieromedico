@@ -1,4 +1,4 @@
-import { Component, OnInit, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Category } from '../../models/blog.models';
@@ -32,15 +32,39 @@ export class SiteHeaderComponent implements OnInit {
   protected readonly searchOpen = signal(false);
   protected readonly searchTerm = signal('');
 
+  protected readonly nameInput = signal('');
   protected readonly emailInput = signal('');
+  protected readonly honeypotInput = signal('');
+  protected readonly consentAccepted = signal(false);
+  protected readonly challengeA = signal(0);
+  protected readonly challengeB = signal(0);
+  protected readonly challengeAnswer = signal('');
   protected readonly subscribing = signal(false);
   protected readonly subscribeMessage = signal<{ ok: boolean; text: string } | null>(null);
+  private formLoadedAt = Date.now();
+
+  // Diálogo modal de Inicio de sesión / Registro (Correo y Google)
+  protected readonly authDialogOpen = signal(false);
+  protected readonly authDialogMode = signal<'login' | 'signup'>('login');
+  protected readonly authEmail = signal('');
+  protected readonly authPassword = signal('');
+  protected readonly authFullName = signal('');
+  protected readonly authSubmitting = signal(false);
+  protected readonly authError = signal('');
+  protected readonly authInfo = signal('');
 
   constructor() {
+    this.regenerateChallenge();
     effect(() => {
       this.blogService.catalogRevision();
       void this.loadNavCategories();
     });
+  }
+
+  private regenerateChallenge(): void {
+    this.challengeA.set(Math.floor(Math.random() * 7) + 2);
+    this.challengeB.set(Math.floor(Math.random() * 6) + 1);
+    this.challengeAnswer.set('');
   }
 
   ngOnInit(): void {
@@ -154,25 +178,118 @@ export class SiteHeaderComponent implements OnInit {
     });
   }
 
-  protected focusNewsletter(): void {
-    const input = document.getElementById('header-email-sub') as HTMLInputElement | null;
-    if (input) {
-      input.focus();
-      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  protected openAuthDialog(mode: 'login' | 'signup' = 'login'): void {
+    this.closeMobileMenu();
+    this.authDialogMode.set(mode);
+    this.authError.set('');
+    this.authInfo.set('');
+    this.authPassword.set('');
+    this.authDialogOpen.set(true);
+  }
+
+  protected closeAuthDialog(): void {
+    this.authDialogOpen.set(false);
+    this.authError.set('');
+    this.authInfo.set('');
+  }
+
+  protected switchAuthDialogMode(mode: 'login' | 'signup'): void {
+    this.authDialogMode.set(mode);
+    this.authError.set('');
+    this.authInfo.set('');
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscapeKey(): void {
+    if (this.authDialogOpen()) {
+      this.closeAuthDialog();
+    }
+  }
+
+  protected async onDialogLogin(): Promise<void> {
+    this.authSubmitting.set(true);
+    this.authError.set('');
+    this.authInfo.set('');
+    try {
+      const { error } = await this.supabase.signIn(this.authEmail().trim(), this.authPassword());
+      if (error) {
+        this.authError.set(error);
+        return;
+      }
+      this.authPassword.set('');
+      this.closeAuthDialog();
+      if (this.supabase.isAdmin()) {
+        await this.router.navigate(['/admin']);
+      }
+    } finally {
+      this.authSubmitting.set(false);
+    }
+  }
+
+  protected async onDialogSignup(): Promise<void> {
+    this.authSubmitting.set(true);
+    this.authError.set('');
+    this.authInfo.set('');
+    try {
+      const { error, needsEmailConfirm } = await this.supabase.signUp(
+        this.authEmail().trim(),
+        this.authPassword(),
+        this.authFullName().trim(),
+      );
+      if (error) {
+        this.authError.set(error);
+        return;
+      }
+      this.authPassword.set('');
+      if (needsEmailConfirm) {
+        this.authInfo.set(
+          '¡Cuenta creada! Revisa tu correo electrónico para confirmar el registro y luego inicia sesión.',
+        );
+        this.authDialogMode.set('login');
+      } else {
+        this.closeAuthDialog();
+        await this.router.navigate(['/perfil']);
+      }
+    } finally {
+      this.authSubmitting.set(false);
+    }
+  }
+
+  protected async onDialogGoogleAuth(): Promise<void> {
+    this.authSubmitting.set(true);
+    this.authError.set('');
+    this.authInfo.set('');
+    try {
+      const { error } = await this.supabase.signInWithGoogle();
+      if (error) {
+        this.authError.set(error);
+      }
+    } finally {
+      this.authSubmitting.set(false);
     }
   }
 
   protected async onHeaderSubscribe(): Promise<void> {
-    const email = this.emailInput().trim();
-    if (!email) return;
     this.subscribing.set(true);
     this.subscribeMessage.set(null);
     try {
-      const res = await this.blogService.subscribeNewsletter(email);
+      const res = await this.blogService.subscribeNewsletter({
+        name: this.nameInput(),
+        email: this.emailInput(),
+        consentAccepted: this.consentAccepted(),
+        honeypot: this.honeypotInput(),
+        elapsedMs: Date.now() - this.formLoadedAt,
+        challengeAnswer: this.challengeAnswer(),
+        expectedAnswer: this.challengeA() + this.challengeB(),
+      });
       this.subscribeMessage.set({ ok: res.ok, text: res.message });
       if (res.ok) {
+        this.nameInput.set('');
         this.emailInput.set('');
+        this.consentAccepted.set(false);
+        this.formLoadedAt = Date.now();
       }
+      this.regenerateChallenge();
     } finally {
       this.subscribing.set(false);
     }

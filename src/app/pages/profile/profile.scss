@@ -72,6 +72,50 @@
   }
 }
 
+.google-oauth-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: var(--nm-radius-pill);
+  border: 1px solid var(--nm-outline);
+  background: #ffffff;
+  color: var(--nm-blue-navy);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--nm-transition), border-color var(--nm-transition);
+
+  &:hover:not(:disabled) {
+    background: var(--nm-marfil-calido);
+    border-color: var(--nm-blue);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  font-size: 12.5px;
+  color: var(--nm-text-muted);
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--nm-border);
+  }
+}
+
 .editorial-form {
   display: flex;
   flex-direction: column;
