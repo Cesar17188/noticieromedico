@@ -10,6 +10,7 @@ import { BlogPost, PostComment } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
 import { StripHtmlPipe, stripHtml } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
+import { SupabaseService } from '../../services/supabase.service';
 
 @Component({
   selector: 'app-post-detail',
@@ -28,6 +29,7 @@ import { BlogService } from '../../services/blog.service';
 export class PostDetailComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly blogService = inject(BlogService);
+  protected readonly supabase = inject(SupabaseService);
   private readonly titleService = inject(Title);
   private readonly metaService = inject(Meta);
   private readonly sanitizer = inject(DomSanitizer);

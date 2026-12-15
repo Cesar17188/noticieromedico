@@ -31,6 +31,14 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/contact/contact').then((m) => m.ContactComponent),
   },
   {
+    path: 'iniciar-sesion',
+    loadComponent: () => import('./pages/profile/profile').then((m) => m.ProfileComponent),
+  },
+  {
+    path: 'perfil',
+    loadComponent: () => import('./pages/profile/profile').then((m) => m.ProfileComponent),
+  },
+  {
     path: 'admin',
     loadComponent: () => import('./pages/admin/admin').then((m) => m.AdminComponent),
   },

@@ -1,20 +1,123 @@
 <header class="site-header">
-  <!-- Banner Masthead oficial de Noticiero Médico -->
-  <div class="masthead-wrap">
-    <div class="nm-site-container masthead-inner">
-      <a routerLink="/" class="masthead-link" [attr.aria-label]="settings().site_name + ' - Inicio'">
-        <img
-          [src]="settings().masthead_image_url || '/images/logo-noticiero-medico.png'"
-          [alt]="settings().site_name + ' — ' + settings().tagline"
-          class="masthead-banner"
-        />
+  <div class="nm-site-container header-shell">
+    <!-- Fila superior: Identidad editorial + acciones y suscripción rápida -->
+    <div class="header-top-row">
+      <a routerLink="/" class="brand-lockup" (click)="closeMobileMenu()">
+        <span class="brand-wordmark">
+          noticiero <span class="brand-accent">médico</span>
+        </span>
+        <span class="brand-subtitle">Primera Revista Ecuatoriana Dedicada A La Salud y Ciencia Médica</span>
       </a>
-    </div>
-  </div>
 
-  <!-- Barra de navegación principal -->
-  <div class="main-nav-bar">
-    <div class="nm-site-container nav-inner">
+      <div class="header-controls">
+        <div class="header-action-pills">
+          <button
+            type="button"
+            class="pill-btn pill-outline"
+            [attr.aria-expanded]="searchOpen()"
+            (click)="toggleSearch()"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7.5" />
+              <line x1="20" y1="20" x2="16.4" y2="16.4" />
+            </svg>
+            <span>Buscar</span>
+          </button>
+
+          <button type="button" class="pill-btn pill-primary" (click)="focusNewsletter()">
+            <span>Boletín</span>
+          </button>
+
+          @if (!supabase.isAuthenticated()) {
+            <a
+              routerLink="/iniciar-sesion"
+              routerLinkActive="admin-active"
+              class="pill-btn pill-admin"
+              (click)="closeMobileMenu()"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                <polyline points="10 17 15 12 10 7" />
+                <line x1="15" y1="12" x2="3" y2="12" />
+              </svg>
+              <span>Iniciar sesión</span>
+            </a>
+          } @else if (supabase.isAdmin()) {
+            <a
+              routerLink="/admin"
+              routerLinkActive="admin-active"
+              class="pill-btn pill-admin"
+              (click)="closeMobileMenu()"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" />
+              </svg>
+              <span>Administrador</span>
+            </a>
+          } @else {
+            <a
+              routerLink="/perfil"
+              routerLinkActive="admin-active"
+              class="pill-btn pill-admin"
+              [title]="supabase.profile()?.full_name || supabase.user()?.email || 'Perfil de usuario'"
+              (click)="closeMobileMenu()"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <span>Perfil de usuario</span>
+            </a>
+          }
+        </div>
+
+        @if (settings().show_newsletter) {
+          <form
+            class="quick-sub-form"
+            aria-label="Suscripción rápida por correo"
+            (ngSubmit)="onHeaderSubscribe()"
+          >
+            <label for="header-email-sub" class="sr-only">Correo electrónico</label>
+            <input
+              id="header-email-sub"
+              name="headerEmail"
+              type="email"
+              required
+              placeholder="tu@correo.ec"
+              [ngModel]="emailInput()"
+              (ngModelChange)="emailInput.set($event)"
+            />
+            <button type="submit" class="pill-btn pill-petroleo" [disabled]="subscribing()">
+              {{ subscribing() ? 'Enviando...' : 'Suscribirme' }}
+            </button>
+          </form>
+        }
+
+        @if (subscribeMessage(); as msg) {
+          <p class="header-sub-feedback" [class.error]="!msg.ok">{{ msg.text }}</p>
+        }
+      </div>
+    </div>
+
+    <!-- Buscador desplegable limpio -->
+    @if (searchOpen()) {
+      <form class="header-search-bar" (ngSubmit)="onSearchSubmit()">
+        <input
+          type="search"
+          name="q"
+          placeholder="Buscar artículos clínicos, especialidades, autores o temas..."
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+          autofocus
+        />
+        <button type="submit" class="pill-btn pill-primary">Buscar</button>
+        <button type="button" class="pill-btn pill-outline" (click)="toggleSearch()">Cerrar</button>
+      </form>
+    }
+
+    <!-- Navegación principal (Secciones editoriales + enlaces clave) -->
+    <div class="main-nav-row">
       <button
         type="button"
         class="mobile-toggle"
@@ -22,7 +125,7 @@
         aria-label="Abrir menú de navegación"
         (click)="toggleMobileMenu()"
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           @if (!mobileMenuOpen()) {
             <line x1="3" y1="6" x2="21" y2="6" />
             <line x1="3" y1="12" x2="21" y2="12" />
@@ -32,85 +135,44 @@
             <line x1="6" y1="6" x2="18" y2="18" />
           }
         </svg>
-        <span>Menú</span>
+        <span>Secciones</span>
       </button>
 
-      <nav class="primary-nav" [class.open]="mobileMenuOpen()" aria-label="Navegación principal">
+      <nav class="primary-nav" [class.open]="mobileMenuOpen()" aria-label="Secciones principales">
         <ul class="nav-list">
-          <li>
-            <a
-              routerLink="/"
-              routerLinkActive="active"
-              [routerLinkActiveOptions]="{ exact: true }"
-              (click)="closeMobileMenu()"
-            >
-              Inicio
-            </a>
-          </li>
-          <li>
-            <a routerLink="/quienes-somos" routerLinkActive="active" (click)="closeMobileMenu()">
-              Quienes somos
-            </a>
-          </li>
-          <li>
-            <a routerLink="/contenido" routerLinkActive="active" (click)="closeMobileMenu()">
-              Contenido
-            </a>
-          </li>
-          <li>
-            <a routerLink="/contacto" routerLinkActive="active" (click)="closeMobileMenu()">
-              Contacto
-            </a>
-          </li>
-          <li class="mobile-admin-item">
-            <a routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">
-              Administrador
-            </a>
-          </li>
+          @for (item of menuItems(); track item.label) {
+            <li>
+              <a
+                [routerLink]="item.commands"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                (click)="closeMobileMenu()"
+              >
+                {{ item.label }}
+              </a>
+            </li>
+          }
         </ul>
       </nav>
-
-      <div class="nav-actions">
-        <div class="social-links" aria-label="Redes sociales">
-          <a
-            href="https://www.facebook.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="social-icon"
-            title="Facebook"
-            aria-label="Facebook de Noticiero Médico"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z" />
-            </svg>
-          </a>
-          <a
-            href="https://x.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="social-icon"
-            title="X (Twitter)"
-            aria-label="X de Noticiero Médico"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-            </svg>
-          </a>
-        </div>
-
-        <a
-          routerLink="/admin"
-          routerLinkActive="admin-active"
-          class="admin-btn"
-          (click)="closeMobileMenu()"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" />
-          </svg>
-          <span>Administrador</span>
-        </a>
-      </div>
     </div>
+
+    <!-- Menú secundario (Menta suave #DCEFE8) -->
+    <nav class="al-dia-bar" aria-label="Menú secundario">
+      <div class="al-dia-links">
+        @for (item of secondaryMenuItems(); track item.label; let last = $last) {
+          <a
+            [routerLink]="item.commands"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+            (click)="closeMobileMenu()"
+          >
+            {{ item.label }}
+          </a>
+          @if (!last) {
+            <span class="al-dia-sep" aria-hidden="true">&middot;</span>
+          }
+        }
+      </div>
+    </nav>
   </div>
 </header>

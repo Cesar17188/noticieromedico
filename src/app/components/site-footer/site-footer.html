@@ -1,17 +1,24 @@
 <footer class="site-footer">
-  <div class="nm-blog-container footer-inner">
+  <div class="nm-site-container footer-inner">
     <div class="footer-brand">
-      <p class="copyright">
-        &copy; {{ currentYear }} {{ settings().site_name }} &middot; {{ settings().tagline }}
+      <span class="footer-wordmark">noticiero médico</span>
+      <p class="footer-tagline">
+        Primera Revista Ecuatoriana Dedicada A La Salud y Ciencia Médica
       </p>
-      <p class="sub-note">Quito, Ecuador &middot; Divulgación científica y actualidad clínica</p>
+      <p class="sub-note">&copy; {{ currentYear }} {{ settings().site_name }} &middot; Quito, Ecuador</p>
     </div>
 
     <div class="footer-links">
-      <a routerLink="/">Inicio</a>
-      <a routerLink="/quienes-somos">Quienes somos</a>
-      <a routerLink="/contenido">Contenido</a>
+      <a routerLink="/quienes-somos">Comité editorial</a>
+      <a routerLink="/contenido">Criterios de evidencia</a>
       <a routerLink="/contacto">Contacto</a>
+      @if (!supabase.isAuthenticated()) {
+        <a routerLink="/iniciar-sesion">Iniciar sesión</a>
+      } @else if (supabase.isAdmin()) {
+        <a routerLink="/admin">Administrador</a>
+      } @else {
+        <a routerLink="/perfil">Perfil de usuario</a>
+      }
       <button type="button" class="back-top-btn" (click)="scrollToTop()">Volver arriba ↑</button>
     </div>
   </div>

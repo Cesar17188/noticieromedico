@@ -186,6 +186,57 @@ export class SupabaseService {
     return { error: null };
   }
 
+  async signUp(
+    email: string,
+    password: string,
+    fullName: string,
+  ): Promise<{ error: string | null; needsEmailConfirm?: boolean }> {
+    if (!this.client) {
+      return { error: 'Supabase no está configurado en environment.ts' };
+    }
+    const { data, error } = await this.client.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName.trim() || email.split('@')[0],
+        },
+      },
+    });
+    if (error) return { error: error.message };
+    if (data.session?.user) {
+      this._session.set(data.session);
+      await this.loadMyProfile(data.session.user.id);
+      return { error: null, needsEmailConfirm: false };
+    }
+    return { error: null, needsEmailConfirm: true };
+  }
+
+  async updateMyProfile(input: {
+    full_name: string;
+    avatar_url?: string;
+  }): Promise<{ error: string | null }> {
+    const uid = this.user()?.id;
+    if (!this.client || !uid) {
+      return { error: 'Debes iniciar sesión para actualizar tu perfil.' };
+    }
+    const { data, error } = await this.client
+      .from('profiles')
+      .update({
+        full_name: input.full_name.trim(),
+        avatar_url: input.avatar_url?.trim() || null,
+      })
+      .eq('id', uid)
+      .select('id, email, full_name, avatar_url, role, created_at')
+      .maybeSingle();
+
+    if (error) return { error: error.message };
+    if (data) {
+      this._profile.set(data as UserProfile);
+    }
+    return { error: null };
+  }
+
   async signOut(): Promise<void> {
     if (!this.client) return;
     await this.client.auth.signOut();

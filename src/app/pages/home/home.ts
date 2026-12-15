@@ -1,9 +1,9 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
-import { PostCardComponent } from '../../components/post-card/post-card';
 import { BlogPost, Category } from '../../models/blog.models';
+import { EsDatePipe } from '../../pipes/es-date.pipe';
+import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 
 interface HomeSectionView {
@@ -14,7 +14,7 @@ interface HomeSectionView {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, FormsModule, PostCardComponent],
+  imports: [RouterLink, EsDatePipe, StripHtmlPipe],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -25,7 +25,78 @@ export class HomeComponent {
 
   protected readonly settings = this.blogService.siteSettings;
   protected readonly loading = signal(true);
+  protected readonly latestPosts = signal<BlogPost[]>([]);
   protected readonly sections = signal<HomeSectionView[]>([]);
+
+  // Bloques principales de la portada editorial (sin duplicar artículos entre bloques)
+  protected readonly heroPost = computed<BlogPost | null>(() => {
+    const all = this.latestPosts();
+    if (all.length === 0) return null;
+    return all.find((p) => p.is_featured) ?? all[0];
+  });
+
+  protected readonly secondaryHeroPost = computed<BlogPost | null>(() => {
+    const heroId = this.heroPost()?.id;
+    return this.latestPosts().find((p) => p.id !== heroId) ?? null;
+  });
+
+  protected readonly latestBriefs = computed<BlogPost[]>(() => {
+    const excluded = new Set<string>(
+      [this.heroPost()?.id, this.secondaryHeroPost()?.id].filter(Boolean) as string[],
+    );
+    return this.latestPosts()
+      .filter((p) => !excluded.has(p.id))
+      .slice(0, 3);
+  });
+
+  protected readonly editorialSpotlight = computed<BlogPost | null>(() => {
+    const used = new Set<string>(
+      [
+        this.heroPost()?.id,
+        this.secondaryHeroPost()?.id,
+        ...this.latestBriefs().map((p) => p.id),
+      ].filter(Boolean) as string[],
+    );
+
+    const editorialSection = this.sections().find((s) =>
+      /editorial|opini/i.test(`${s.category.slug} ${s.category.name}`),
+    );
+    const fromSection = editorialSection?.posts.find((p) => !used.has(p.id));
+    if (fromSection) return fromSection;
+
+    const fromLatest = this.latestPosts().find(
+      (p) => !used.has(p.id) && /editorial|opini/i.test(`${p.category.slug} ${p.category.name}`),
+    );
+    if (fromLatest) return fromLatest;
+
+    const remaining = this.latestPosts().filter((p) => !used.has(p.id));
+    return remaining[2] ?? remaining[0] ?? this.heroPost();
+  });
+
+  protected readonly evidenceCards = computed<BlogPost[]>(() => {
+    const used = new Set<string>(
+      [
+        this.heroPost()?.id,
+        this.secondaryHeroPost()?.id,
+        ...this.latestBriefs().map((p) => p.id),
+        this.editorialSpotlight()?.id,
+      ].filter(Boolean) as string[],
+    );
+    const candidates = this.latestPosts().filter((p) => !used.has(p.id));
+    if (candidates.length >= 2) return candidates.slice(0, 2);
+
+    // Completar desde secciones cargadas si hubiera pocos posts recientes distintos
+    const extra: BlogPost[] = [...candidates];
+    for (const sec of this.sections()) {
+      for (const p of sec.posts) {
+        if (!used.has(p.id) && !extra.some((e) => e.id === p.id)) {
+          extra.push(p);
+          if (extra.length >= 2) return extra;
+        }
+      }
+    }
+    return extra.slice(0, 2);
+  });
 
   protected readonly monthlyIntroTitleHtml = computed<SafeHtml>(() =>
     this.sanitizer.bypassSecurityTrustHtml(this.settings().monthly_intro_title || ''),
@@ -41,11 +112,6 @@ export class HomeComponent {
     const raw = Array.isArray(s.monthly_intro_body) ? s.monthly_intro_body : [];
     return raw.slice(0, count).map((html) => this.sanitizer.bypassSecurityTrustHtml(html || ''));
   });
-
-  // Suscripción
-  protected readonly newsletterEmail = signal('');
-  protected readonly newsletterStatus = signal<{ ok: boolean; message: string } | null>(null);
-  protected readonly subscribing = signal(false);
 
   constructor() {
     void this.blogService.recordPageVisit('/');
@@ -64,31 +130,25 @@ export class HomeComponent {
 
   private async loadHomeSections(): Promise<void> {
     this.loading.set(true);
-    const categories = await this.blogService.getCategories();
-    const visibleCategories = categories.filter((c) => c.show_on_home);
-
-    const loaded = await Promise.all(
-      visibleCategories.map(async (category) => ({
-        category,
-        posts: await this.blogService.getPostsForHomeSection(category),
-      })),
-    );
-
-    this.sections.set(loaded.filter((sec) => sec.posts.length > 0));
-    this.loading.set(false);
-  }
-
-  protected async onSubscribe(): Promise<void> {
-    if (!this.newsletterEmail().trim()) return;
-    this.subscribing.set(true);
     try {
-      const res = await this.blogService.subscribeNewsletter(this.newsletterEmail());
-      this.newsletterStatus.set(res);
-      if (res.ok) {
-        this.newsletterEmail.set('');
-      }
+      const [latest, categories] = await Promise.all([
+        this.blogService.getPosts({ limit: 14 }),
+        this.blogService.getCategories(),
+      ]);
+
+      this.latestPosts.set(latest);
+
+      const visibleCategories = categories.filter((c) => c.show_on_home);
+      const loaded = await Promise.all(
+        visibleCategories.map(async (category) => ({
+          category,
+          posts: await this.blogService.getPostsForHomeSection(category),
+        })),
+      );
+
+      this.sections.set(loaded.filter((sec) => sec.posts.length > 0));
     } finally {
-      this.subscribing.set(false);
+      this.loading.set(false);
     }
   }
 }

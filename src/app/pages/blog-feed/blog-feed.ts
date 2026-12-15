@@ -36,7 +36,26 @@ export class BlogFeedComponent implements OnInit {
 
   protected readonly activeCategory = computed(() => {
     const slug = this.activeCategorySlug();
-    return slug ? (this.categories().find((c) => c.slug === slug) ?? null) : null;
+    if (!slug) return null;
+    const found = this.categories().find((c) => c.slug === slug);
+    if (found) return found;
+    if (slug === 'especiales') {
+      return {
+        id: 'virtual-especiales',
+        name: 'Especiales',
+        slug: 'especiales',
+        description:
+          'Ediciones especiales, monográficos científicos y coberturas temáticas de Noticiero Médico.',
+        display_order: 0,
+        is_primary_nav: true,
+        is_special: true,
+        show_on_home: false,
+        home_layout: 'special' as const,
+        home_posts_limit: 6,
+        featured_post_ids: [],
+      };
+    }
+    return null;
   });
 
   protected readonly remainingCount = computed(() =>
@@ -79,8 +98,9 @@ export class BlogFeedComponent implements OnInit {
       const cats =
         this.categories().length > 0 ? this.categories() : await this.blogService.getCategories();
       const matched = cats.find((c) => c.slug === categorySlug);
+      const label = matched?.name ?? (categorySlug === 'especiales' ? 'Especiales' : categorySlug);
       this.titleService.setTitle(
-        `${matched?.name ?? categorySlug} | Contenido · Noticiero Médico Ecuador`,
+        `${label} | Contenido · Noticiero Médico Ecuador`,
       );
     } else if (tag) {
       this.titleService.setTitle(`Etiqueta: ${tag} | Noticiero Médico Ecuador`);

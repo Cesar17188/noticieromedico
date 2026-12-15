@@ -83,13 +83,15 @@
                     <button type="button" (click)="copyLink()">Copiar enlace</button>
                     <button type="button" (click)="shareTo('whatsapp')">Compartir en WhatsApp</button>
                     <button type="button" (click)="printPost()">Imprimir entrada</button>
-                    <a
-                      [routerLink]="['/admin']"
-                      [queryParams]="{ edit: article.slug }"
-                      class="popover-link"
-                    >
-                      Editar en Administrador
-                    </a>
+                    @if (supabase.isAuthenticated() && supabase.canAccessAdmin()) {
+                      <a
+                        [routerLink]="['/admin']"
+                        [queryParams]="{ edit: article.slug }"
+                        class="popover-link"
+                      >
+                        Editar en Administrador
+                      </a>
+                    }
                   </div>
                 }
               </div>

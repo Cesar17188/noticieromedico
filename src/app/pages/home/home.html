@@ -1,136 +1,257 @@
 <div class="home-page">
-  <div class="nm-blog-container">
-    <!-- Franja editorial de introducción de entradas destacadas del mes (configurable desde /admin) -->
-    @if (settings().show_monthly_intro) {
-      <section class="monthly-intro-band" aria-label="Introducción de entradas destacadas del mes">
-        <header class="monthly-intro-header">
-          <span class="monthly-intro-kicker">Edición mensual &middot; Selección editorial</span>
-          <h1
-            [style.fontFamily]="settings().monthly_intro_title_font"
-            [style.fontSize.px]="settings().monthly_intro_title_size"
-            [style.fontWeight]="settings().monthly_intro_title_weight"
-            [style.fontStyle]="settings().monthly_intro_title_style"
-            [innerHTML]="monthlyIntroTitleHtml()"
-          ></h1>
-          @if (settings().monthly_intro_subtitle) {
-            <div
-              class="monthly-intro-subtitle"
-              [style.fontFamily]="settings().monthly_intro_subtitle_font"
-              [style.fontSize.px]="settings().monthly_intro_subtitle_size"
-              [style.fontWeight]="settings().monthly_intro_subtitle_weight"
-              [style.fontStyle]="settings().monthly_intro_subtitle_style"
-              [innerHTML]="monthlyIntroSubtitleHtml()"
-            ></div>
-          }
-        </header>
-
-        <div
-          class="monthly-intro-grid"
-          [class.cols-2]="settings().monthly_intro_columns === 2"
-          [class.cols-3]="settings().monthly_intro_columns === 3"
-        >
-          @for (colHtml of monthlyIntroColumns(); track $index) {
-            <div class="monthly-intro-col nm-prose" [innerHTML]="colHtml"></div>
-          }
-        </div>
-      </section>
-    }
-
-    <!-- Franja de suscripción configurable desde el Administrador -->
-    @if (settings().show_newsletter) {
-      <section class="subscribe-strip" aria-label="Suscripción al boletín">
-        <div class="subscribe-copy">
-          <span class="subscribe-kicker">Boletín {{ settings().site_name }}</span>
-          <h2>{{ settings().newsletter_title }}</h2>
-          <p>{{ settings().newsletter_description }}</p>
-        </div>
-
-        <form class="subscribe-form" (ngSubmit)="onSubscribe()">
-          <input
-            type="email"
-            name="email"
-            placeholder="Ingresa tu correo electrónico"
-            required
-            [ngModel]="newsletterEmail()"
-            (ngModelChange)="newsletterEmail.set($event)"
-          />
-          <button type="submit" class="nm-btn-primary" [disabled]="subscribing()">
-            {{ subscribing() ? 'Enviando...' : 'Suscribirse' }}
-          </button>
-        </form>
-
-        @if (newsletterStatus(); as status) {
-          <p class="subscribe-feedback" [class.error]="!status.ok">{{ status.message }}</p>
-        }
-      </section>
-    }
-
+  <div class="nm-site-container home-main">
     @if (loading()) {
       <div class="home-loading">Cargando publicaciones médicas...</div>
     } @else {
-      <!-- Secciones editoriales dinámicas (orden, layout y destacados configurados en /admin) -->
-      @for (sec of sections(); track sec.category.id) {
-        <section
-          class="editorial-section"
-          [class.special-band]="sec.category.home_layout === 'special' || sec.category.is_special"
-        >
-          <header class="section-header">
-            <div class="section-title-group">
-              @if (sec.category.is_special || sec.category.home_layout === 'special') {
-                <span class="special-pill">Sección Especial</span>
-              }
-              <h2>{{ sec.category.name }}</h2>
-              @if (sec.category.section_subtitle) {
-                <span class="author-credit">{{ sec.category.section_subtitle }}</span>
-              }
-            </div>
-            <a [routerLink]="['/contenido/categories', sec.category.slug]" class="section-more">
-              Ver más &rarr;
+      <!-- 1. GRILLA HERO DE PORTADA (12 columnas: Reportaje principal + 2 apiladas + Últimas noticias) -->
+      @if (heroPost(); as lead) {
+        <section class="hero-grid" aria-label="Noticias destacadas">
+          <!-- Columna izquierda (6 cols): Reportaje principal -->
+          <article class="hero-lead">
+            <a [routerLink]="['/post', lead.slug]" class="hero-lead-link">
+              <div class="hero-lead-media">
+                <img
+                  [src]="lead.cover_image_url || '/images/posts/og-hero.jpg'"
+                  [alt]="lead.title | stripHtml"
+                />
+              </div>
+
+              <div class="hero-lead-body">
+                <span class="kicker kicker-innovacion">
+                  {{ lead.category.name }} / EN PROFUNDIDAD
+                </span>
+                <h1 class="hero-lead-title">{{ lead.title | stripHtml }}</h1>
+                @if (lead.excerpt) {
+                  <p class="hero-lead-excerpt">{{ lead.excerpt }}</p>
+                }
+                <span class="meta-line">
+                  Análisis &middot; {{ lead.reading_time_minutes }} min de lectura &middot;
+                  {{ lead.published_at | esDate: 'short' }}
+                </span>
+              </div>
             </a>
+          </article>
+
+          <!-- Columna central (3 cols): Tarjeta de Comunidad en Marfil cálido + Tarjeta secundaria -->
+          <div class="hero-center-col">
+            <article class="community-card" aria-label="Redes sociales de Noticiero Médico">
+              <span class="kicker kicker-innovacion">COMUNIDAD Y REDES</span>
+              <h2 class="card-headline-sm">Noticiero Médico en LinkedIn</h2>
+              <p class="card-body-md">
+                Debate clínico, resúmenes visuales y novedades del sector salud en Ecuador.
+              </p>
+              <a
+                href="https://www.linkedin.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="linkedin-pill-btn"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+                </svg>
+                <span>Seguir en LinkedIn</span>
+              </a>
+              <div class="community-socials">
+                <a href="https://x.com" target="_blank" rel="noopener noreferrer">X / Twitter</a>
+                <span aria-hidden="true">&middot;</span>
+                <a href="https://www.instagram.com" target="_blank" rel="noopener noreferrer">Instagram</a>
+                <span aria-hidden="true">&middot;</span>
+                <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">YouTube</a>
+              </div>
+            </article>
+
+            @if (secondaryHeroPost(); as secPost) {
+              <article class="secondary-hero-card">
+                <a [routerLink]="['/post', secPost.slug]" class="secondary-hero-link">
+                  <div class="secondary-hero-media">
+                    <img
+                      [src]="secPost.cover_image_url || '/images/posts/og-hero.jpg'"
+                      [alt]="secPost.title | stripHtml"
+                    />
+                  </div>
+                  <span class="kicker kicker-verde">{{ secPost.category.name }}</span>
+                  <h2 class="card-headline-sm interactive-title">{{ secPost.title | stripHtml }}</h2>
+                  <span class="meta-line">{{ secPost.reading_time_minutes }} min de lectura</span>
+                </a>
+              </article>
+            }
+          </div>
+
+          <!-- Columna derecha (3 cols): Panel ÚLTIMAS NOTICIAS en Menta suave (#DCEFE8) -->
+          <aside class="latest-aside" aria-label="Últimas noticias">
+            <h2 class="latest-aside-title">ÚLTIMAS NOTICIAS</h2>
+            <ol class="latest-list">
+              @for (item of latestBriefs(); track item.id; let idx = $index) {
+                <li>
+                  <a [routerLink]="['/post', item.slug]" class="latest-item-link">
+                    <span class="latest-index">0{{ idx + 1 }}</span>
+                    <div class="latest-item-copy">
+                      <span class="latest-item-title">{{ item.title | stripHtml }}</span>
+                      <span class="latest-item-meta">
+                        {{ item.category.name }} &middot; {{ item.published_at | esDate: 'short' }}
+                      </span>
+                    </div>
+                  </a>
+                </li>
+              }
+            </ol>
+          </aside>
+        </section>
+      }
+
+      <!-- 2. SECCIÓN: EVIDENCIA EN 3 MINUTOS + TARJETA EDITORIAL PETRÓLEO -->
+      <section class="evidence-section" aria-label="Evidencia en 3 minutos">
+        <div class="section-head-row">
+          <h2 class="section-headline-md">Evidencia en 3 minutos</h2>
+          <a routerLink="/contenido" class="section-see-all">Ver toda la sección &rarr;</a>
+        </div>
+
+        <div class="evidence-grid">
+          @if (evidenceCards()[0]; as ev1) {
+            <article class="stitch-card surface-white">
+              <a [routerLink]="['/post', ev1.slug]" class="stitch-card-link">
+                <div class="stitch-card-media">
+                  <img
+                    [src]="ev1.cover_image_url || '/images/posts/og-hero.jpg'"
+                    [alt]="ev1.title | stripHtml"
+                  />
+                </div>
+                <span class="kicker kicker-verde">{{ ev1.category.name }}</span>
+                <h3 class="card-headline-sm interactive-title">{{ ev1.title | stripHtml }}</h3>
+                <p class="card-body-md clamp-3">{{ ev1.excerpt }}</p>
+                <span class="meta-line card-meta-bottom">
+                  Resumen &middot; {{ ev1.reading_time_minutes }} min
+                </span>
+              </a>
+            </article>
+          }
+
+          @if (evidenceCards()[1]; as ev2) {
+            <article class="stitch-card surface-marfil">
+              <a [routerLink]="['/post', ev2.slug]" class="stitch-card-link">
+                <div class="stitch-card-media">
+                  <img
+                    [src]="ev2.cover_image_url || '/images/posts/og-hero.jpg'"
+                    [alt]="ev2.title | stripHtml"
+                  />
+                </div>
+                <span class="kicker kicker-terracota">{{ ev2.category.name }}</span>
+                <h3 class="card-headline-sm interactive-title">{{ ev2.title | stripHtml }}</h3>
+                <p class="card-body-md clamp-3">{{ ev2.excerpt }}</p>
+                <span class="meta-line card-meta-bottom">
+                  Reportaje &middot; {{ ev2.reading_time_minutes }} min
+                </span>
+              </a>
+            </article>
+          }
+
+          @if (editorialSpotlight(); as ed) {
+            <article id="editorial" class="editorial-petroleo-card">
+              <header class="editorial-petroleo-head">
+                <span class="editorial-terracota-badge">EDITORIAL</span>
+                <h3 class="editorial-petroleo-title">{{ ed.title | stripHtml }}</h3>
+                <p class="editorial-petroleo-excerpt">{{ ed.excerpt }}</p>
+              </header>
+              <footer class="editorial-petroleo-foot">
+                <span class="editorial-petroleo-meta">
+                  {{ ed.author.full_name || 'Comité Editorial' }} &middot;
+                  {{ ed.reading_time_minutes }} min de lectura
+                </span>
+                <a [routerLink]="['/post', ed.slug]" class="editorial-white-pill">
+                  Leer editorial
+                </a>
+              </footer>
+            </article>
+          }
+        </div>
+      </section>
+
+      <!-- 3. FRANJA EDITORIAL MENSUAL (configurable manualmente desde /admin en 2 o 3 columnas) -->
+      @if (settings().show_monthly_intro) {
+        <section class="monthly-intro-band" aria-label="Introducción de entradas destacadas del mes">
+          <header class="monthly-intro-header">
+            <span class="kicker kicker-verde">EDICIÓN MENSUAL &middot; SELECCIÓN EDITORIAL</span>
+            <h2
+              class="monthly-intro-title"
+              [style.fontFamily]="settings().monthly_intro_title_font"
+              [style.fontSize.px]="settings().monthly_intro_title_size"
+              [style.fontWeight]="settings().monthly_intro_title_weight"
+              [style.fontStyle]="settings().monthly_intro_title_style"
+              [innerHTML]="monthlyIntroTitleHtml()"
+            ></h2>
+            @if (settings().monthly_intro_subtitle) {
+              <div
+                class="monthly-intro-subtitle"
+                [style.fontFamily]="settings().monthly_intro_subtitle_font"
+                [style.fontSize.px]="settings().monthly_intro_subtitle_size"
+                [style.fontWeight]="settings().monthly_intro_subtitle_weight"
+                [style.fontStyle]="settings().monthly_intro_subtitle_style"
+                [innerHTML]="monthlyIntroSubtitleHtml()"
+              ></div>
+            }
           </header>
 
-          @switch (sec.category.home_layout) {
-            @case ('featured') {
-              <div class="featured-stack">
-                <app-post-card [post]="sec.posts[0]" variant="featured" />
-                @if (sec.posts.length > 1) {
-                  <div class="grid-3 featured-subgrid">
-                    @for (extra of sec.posts.slice(1); track extra.id) {
-                      <app-post-card [post]="extra" variant="overlay" />
-                    }
+          <div
+            class="monthly-intro-grid"
+            [class.cols-2]="settings().monthly_intro_columns === 2"
+            [class.cols-3]="settings().monthly_intro_columns === 3"
+          >
+            @for (colHtml of monthlyIntroColumns(); track $index) {
+              <div class="monthly-intro-col nm-prose" [innerHTML]="colHtml"></div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- 4. SECCIONES EDITORIALES DINÁMICAS (orden y destacados configurados desde /admin) -->
+      @for (sec of sections(); track sec.category.id) {
+        <section
+          class="category-showcase-section"
+          [class.is-special]="sec.category.home_layout === 'special' || sec.category.is_special"
+        >
+          <div class="section-head-row">
+            <div class="section-title-cluster">
+              @if (sec.category.is_special || sec.category.home_layout === 'special') {
+                <span class="special-kicker-badge">SECCIÓN ESPECIAL</span>
+              }
+              <h2 class="section-headline-md">{{ sec.category.name }}</h2>
+              @if (sec.category.section_subtitle) {
+                <span class="section-sub-credit">{{ sec.category.section_subtitle }}</span>
+              }
+            </div>
+            <a [routerLink]="['/contenido/categories', sec.category.slug]" class="section-see-all">
+              Ver toda la sección &rarr;
+            </a>
+          </div>
+
+          <div
+            class="category-cards-grid"
+            [class.cols-2]="sec.category.home_layout === 'grid-2' || sec.category.home_layout === 'editorial'"
+          >
+            @for (post of sec.posts; track post.id; let isOdd = $odd) {
+              <article
+                class="stitch-card"
+                [class.surface-white]="!isOdd"
+                [class.surface-marfil]="isOdd"
+              >
+                <a [routerLink]="['/post', post.slug]" class="stitch-card-link">
+                  <div class="stitch-card-media">
+                    <img
+                      [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
+                      [alt]="post.title | stripHtml"
+                      loading="lazy"
+                    />
                   </div>
-                }
-              </div>
+                  <span class="kicker kicker-verde">{{ post.category.name }}</span>
+                  <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml }}</h3>
+                  <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
+                  <span class="meta-line card-meta-bottom">
+                    {{ post.published_at | esDate: 'short' }} &middot; {{ post.reading_time_minutes }} min de lectura
+                  </span>
+                </a>
+              </article>
             }
-            @case ('grid-2') {
-              <div class="grid-2">
-                @for (post of sec.posts; track post.id) {
-                  <app-post-card [post]="post" variant="overlay" />
-                }
-              </div>
-            }
-            @case ('special') {
-              <div class="grid-3">
-                @for (post of sec.posts; track post.id) {
-                  <app-post-card [post]="post" variant="recent" />
-                }
-              </div>
-            }
-            @case ('editorial') {
-              <div class="grid-2">
-                @for (post of sec.posts; track post.id) {
-                  <app-post-card [post]="post" variant="editorial" />
-                }
-              </div>
-            }
-            @default {
-              <div class="grid-3">
-                @for (post of sec.posts; track post.id) {
-                  <app-post-card [post]="post" variant="overlay" />
-                }
-              </div>
-            }
-          }
+          </div>
         </section>
       }
 

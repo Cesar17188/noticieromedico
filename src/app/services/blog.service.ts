@@ -27,7 +27,7 @@ const SAVED_STORAGE_KEY = 'nm_saved_posts_v1';
 const LOCAL_POSTS_KEY = 'nm_local_posts_v2';
 const LOCAL_CATEGORIES_KEY = 'nm_local_categories_v1';
 const LOCAL_COMMENTS_KEY = 'nm_local_comments_v1';
-const LOCAL_SETTINGS_KEY = 'nm_site_settings_v1';
+const LOCAL_SETTINGS_KEY = 'nm_site_settings_v2';
 const VISITOR_ID_KEY = 'nm_visitor_uid_v1';
 
 // Proyección ligera para listados, portada, tarjetas y tabla de /admin (excluye content_html, content_markdown, wix_rich_content y fts)
@@ -481,6 +481,15 @@ export class BlogService {
           const matched = cats.find((c) => c.slug === filter.categorySlug);
           if (matched) {
             query = query.eq('category_id', matched.id);
+          } else if (filter.categorySlug === 'especiales') {
+            const specialIds = cats
+              .filter((c) => c.is_special || c.home_layout === 'special')
+              .map((c) => c.id);
+            if (specialIds.length > 0) {
+              query = query.in('category_id', specialIds);
+            } else {
+              return { items: [], total: 0 };
+            }
           } else {
             return { items: [], total: 0 };
           }
@@ -551,6 +560,15 @@ export class BlogService {
           const matched = cats.find((c) => c.slug === filter.categorySlug);
           if (matched) {
             query = query.eq('category_id', matched.id);
+          } else if (filter.categorySlug === 'especiales') {
+            const specialIds = cats
+              .filter((c) => c.is_special || c.home_layout === 'special')
+              .map((c) => c.id);
+            if (specialIds.length > 0) {
+              query = query.in('category_id', specialIds);
+            } else {
+              return { items: [], total: 0 };
+            }
           } else {
             return { items: [], total: 0 };
           }

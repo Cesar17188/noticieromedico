@@ -1,0 +1,214 @@
+<div class="profile-page">
+  <div class="nm-site-container profile-shell">
+    @if (!supabase.isConfigured) {
+      <section class="auth-card">
+        <span class="kicker">Modo demostración local</span>
+        <h1>Acceso al portal</h1>
+        <p class="lead-copy">
+          Supabase no está configurado en este entorno. Puedes explorar el panel de administración directamente.
+        </p>
+        <div class="card-actions">
+          <a routerLink="/admin" class="nm-btn-primary">Abrir Administrador</a>
+          <a routerLink="/" class="nm-btn-outline">Volver a la portada</a>
+        </div>
+      </section>
+    } @else if (!supabase.isAuthenticated()) {
+      <!-- TARJETA DE INICIO DE SESIÓN / REGISTRO -->
+      <section class="auth-card" aria-label="Acceso de usuarios">
+        <span class="kicker">Noticiero Médico Ecuador</span>
+        <h1>{{ authMode() === 'login' ? 'Iniciar sesión' : 'Crear cuenta de lector' }}</h1>
+        <p class="lead-copy">
+          @if (authMode() === 'login') {
+            Accede con tu cuenta para gestionar tu perfil de usuario o, si eres administrador, ingresar al panel editorial.
+          } @else {
+            Regístrate para personalizar tu perfil y acceder a las novedades médicas del portal.
+          }
+        </p>
+
+        <div class="auth-tabs" role="tablist">
+          <button
+            type="button"
+            class="auth-tab"
+            [class.active]="authMode() === 'login'"
+            (click)="setAuthMode('login')"
+          >
+            Iniciar sesión
+          </button>
+          <button
+            type="button"
+            class="auth-tab"
+            [class.active]="authMode() === 'register'"
+            (click)="setAuthMode('register')"
+          >
+            Crear cuenta
+          </button>
+        </div>
+
+        @if (authMode() === 'login') {
+          <form class="editorial-form" (ngSubmit)="onLogin()">
+            <label>
+              <span>Correo electrónico</span>
+              <input
+                type="email"
+                name="loginEmail"
+                required
+                placeholder="tu@correo.ec"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event)"
+              />
+            </label>
+
+            <label>
+              <span>Contraseña</span>
+              <input
+                type="password"
+                name="loginPassword"
+                required
+                placeholder="••••••••"
+                [ngModel]="password()"
+                (ngModelChange)="password.set($event)"
+              />
+            </label>
+
+            @if (authError()) {
+              <p class="form-msg error">{{ authError() }}</p>
+            }
+            @if (authInfo()) {
+              <p class="form-msg success">{{ authInfo() }}</p>
+            }
+
+            <button type="submit" class="nm-btn-primary submit-full" [disabled]="submittingAuth()">
+              {{ submittingAuth() ? 'Verificando acceso...' : 'Iniciar sesión' }}
+            </button>
+          </form>
+        } @else {
+          <form class="editorial-form" (ngSubmit)="onRegister()">
+            <label>
+              <span>Nombre completo</span>
+              <input
+                type="text"
+                name="registerName"
+                required
+                placeholder="Dra. / Dr. Nombre Apellido"
+                [ngModel]="registerName()"
+                (ngModelChange)="registerName.set($event)"
+              />
+            </label>
+
+            <label>
+              <span>Correo electrónico</span>
+              <input
+                type="email"
+                name="registerEmail"
+                required
+                placeholder="tu@correo.ec"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event)"
+              />
+            </label>
+
+            <label>
+              <span>Contraseña (mínimo 6 caracteres)</span>
+              <input
+                type="password"
+                name="registerPassword"
+                required
+                minlength="6"
+                placeholder="••••••••"
+                [ngModel]="password()"
+                (ngModelChange)="password.set($event)"
+              />
+            </label>
+
+            @if (authError()) {
+              <p class="form-msg error">{{ authError() }}</p>
+            }
+
+            <button type="submit" class="nm-btn-primary submit-full" [disabled]="submittingAuth()">
+              {{ submittingAuth() ? 'Creando cuenta...' : 'Crear cuenta' }}
+            </button>
+          </form>
+        }
+      </section>
+    } @else {
+      <!-- PERFIL DEL USUARIO AUTENTICADO -->
+      <section class="profile-grid">
+        <aside class="profile-summary-card">
+          <div class="avatar-circle">
+            @if (supabase.profile()?.avatar_url) {
+              <img [src]="supabase.profile()?.avatar_url" [alt]="editFullName() || 'Avatar de usuario'" />
+            } @else {
+              <span>{{ initials() }}</span>
+            }
+          </div>
+
+          <span class="role-pill" [class.is-admin]="supabase.isAdmin()">{{ roleLabel() }}</span>
+          <h1 class="profile-name">
+            {{ supabase.profile()?.full_name || supabase.user()?.email }}
+          </h1>
+          <p class="profile-email">{{ supabase.user()?.email }}</p>
+
+          <div class="summary-actions">
+            @if (supabase.canAccessAdmin()) {
+              <a routerLink="/admin" class="nm-btn-primary">
+                {{ supabase.isAdmin() ? 'Ir al Administrador' : 'Ir al Panel Editorial' }}
+              </a>
+            }
+            <a routerLink="/contenido" class="nm-btn-outline">Explorar publicaciones</a>
+            <button type="button" class="signout-btn" (click)="onSignOut()">
+              Cerrar sesión
+            </button>
+          </div>
+        </aside>
+
+        <article class="profile-edit-card">
+          <span class="kicker">Cuenta personal</span>
+          <h2>Datos de tu perfil</h2>
+          <p class="lead-copy">
+            Actualiza tu nombre visible o foto de perfil. Tu rol de acceso es gestionado por el equipo editorial.
+          </p>
+
+          <form class="editorial-form" (ngSubmit)="onSaveProfile()">
+            <label>
+              <span>Nombre completo</span>
+              <input
+                type="text"
+                name="fullName"
+                required
+                placeholder="Tu nombre completo"
+                [ngModel]="editFullName()"
+                (ngModelChange)="editFullName.set($event)"
+              />
+            </label>
+
+            <label>
+              <span>Correo electrónico</span>
+              <input type="email" [value]="supabase.user()?.email || ''" disabled />
+            </label>
+
+            <label>
+              <span>URL de foto de perfil (opcional)</span>
+              <input
+                type="url"
+                name="avatarUrl"
+                placeholder="https://..."
+                [ngModel]="editAvatarUrl()"
+                (ngModelChange)="editAvatarUrl.set($event)"
+              />
+            </label>
+
+            @if (profileFeedback(); as fb) {
+              <p class="form-msg" [class.success]="fb.ok" [class.error]="!fb.ok">{{ fb.message }}</p>
+            }
+
+            <div class="card-actions">
+              <button type="submit" class="nm-btn-primary" [disabled]="savingProfile()">
+                {{ savingProfile() ? 'Guardando...' : 'Guardar cambios' }}
+              </button>
+            </div>
+          </form>
+        </article>
+      </section>
+    }
+  </div>
+</div>
