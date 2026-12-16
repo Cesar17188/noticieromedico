@@ -2,12 +2,14 @@
   padding-bottom: 32px;
 }
 
-/* Contenedor principal de la entrada (940px con borde sutil igual a Wix Blog) */
+/* Contenedor principal de la entrada (ancho editorial amplio y cómodo para lectura) */
 .post-article {
+  max-width: 1120px;
+  margin-inline: auto;
   background: var(--nm-bg);
   border: 1px solid var(--nm-border);
   border-radius: var(--nm-radius-md);
-  padding: 52px 92px 46px;
+  padding: 52px 76px 46px;
 }
 
 .post-header {
@@ -368,11 +370,12 @@
 
 /* ========== COMENTARIOS ========== */
 .comments-section {
-  margin-top: 42px;
+  max-width: 1120px;
+  margin: 42px auto 0;
   background: var(--nm-bg);
   border: 1px solid var(--nm-border);
   border-radius: var(--nm-radius-md);
-  padding: 36px 92px 42px;
+  padding: 36px 76px 42px;
 }
 
 .comments-header {

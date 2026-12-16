@@ -442,7 +442,7 @@
 
 .stitch-card-media {
   width: 100%;
-  height: 176px;
+  aspect-ratio: 16 / 10;
   border-radius: var(--nm-radius-sm);
   overflow: hidden;
   background: var(--nm-surface);

@@ -27,7 +27,7 @@
       <header class="feed-context-header">
         <div class="context-row">
           <div>
-            <span class="context-label">Resultados de búsqueda</span>
+            <span class="context-label">Resultados de Búsqueda</span>
             <h1>"{{ searchQuery() }}"</h1>
           </div>
           <a routerLink="/contenido" class="clear-filter">Limpiar búsqueda &times;</a>
@@ -37,18 +37,118 @@
 
     @if (loading()) {
       <div class="feed-loading">Cargando entradas de blog...</div>
-    } @else if (posts().length === 0) {
+    } @else if (orderedPosts().length === 0) {
       <div class="feed-empty">
         <h2>No se encontraron entradas</h2>
         <p>Prueba con otra categoría o un término de búsqueda diferente.</p>
         <a routerLink="/contenido" class="nm-btn-primary">Ver todas las entradas</a>
       </div>
     } @else {
-      <div class="feed-grid">
-        @for (post of posts(); track post.id) {
-          <app-post-card [post]="post" variant="editorial" />
+      <!-- BLOQUE 1: LAS 3 NOTICIAS PRINCIPALES DEL MES (FORMATO GRANDE) -->
+      <section class="section-featured-band" aria-label="Principales del mes">
+        <div class="band-heading-row">
+          <h2 class="band-heading">Principales del Mes</h2>
+          <span class="band-count">{{ totalPosts() }} publicaciones</span>
+        </div>
+
+        @if (featuredLead(); as lead) {
+          <article class="featured-lead-card">
+            <a [routerLink]="['/post', lead.slug]" class="featured-lead-link">
+              <div class="featured-lead-media">
+                <img
+                  [src]="lead.cover_image_url || '/images/posts/og-hero.jpg'"
+                  [alt]="lead.title | stripHtml"
+                />
+              </div>
+
+              <div class="featured-lead-body">
+                <span class="card-kicker">{{ lead.category.name | sentenceCase }}</span>
+                <div class="card-meta-row">
+                  <time [attr.datetime]="lead.published_at">{{ lead.published_at | esDate: 'full' }}</time>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>{{ lead.reading_time_minutes }} min de lectura</span>
+                </div>
+                <h2 class="featured-lead-title">{{ lead.title | stripHtml | sentenceCase }}</h2>
+                @if (lead.excerpt) {
+                  <p class="featured-lead-excerpt">{{ lead.excerpt }}</p>
+                }
+                <div class="featured-lead-footer">
+                  <span class="lead-author">{{ lead.author.full_name }}</span>
+                  <span class="lead-read-cta">Leer artículo &rarr;</span>
+                </div>
+              </div>
+            </a>
+          </article>
         }
-      </div>
+
+        @if (featuredPair().length > 0) {
+          <div class="featured-pair-grid">
+            @for (post of featuredPair(); track post.id) {
+              <article class="featured-large-card">
+                <a [routerLink]="['/post', post.slug]" class="featured-large-link">
+                  <div class="featured-large-media">
+                    <img
+                      [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
+                      [alt]="post.title | stripHtml"
+                      loading="lazy"
+                    />
+                  </div>
+                  <div class="featured-large-body">
+                    <span class="card-kicker">{{ post.category.name | sentenceCase }}</span>
+                    <div class="card-meta-row">
+                      <time [attr.datetime]="post.published_at">{{ post.published_at | esDate: 'full' }}</time>
+                      <span aria-hidden="true">&middot;</span>
+                      <span>{{ post.reading_time_minutes }} min de lectura</span>
+                    </div>
+                    <h3 class="featured-large-title">{{ post.title | stripHtml | sentenceCase }}</h3>
+                    @if (post.excerpt) {
+                      <p class="featured-large-excerpt">{{ post.excerpt }}</p>
+                    }
+                  </div>
+                </a>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- BLOQUE 2: PUBLICACIONES ANTERIORES (MÁS PEQUEÑAS, EN 3 COLUMNAS DEBAJO) -->
+      @if (archivePosts().length > 0) {
+        <section class="section-archive-band" aria-label="Publicaciones anteriores">
+          <div class="band-heading-row">
+            <h2 class="band-heading">Publicaciones Anteriores</h2>
+          </div>
+
+          <div class="archive-grid-3">
+            @for (post of archivePosts(); track post.id) {
+              <article class="compact-archive-card">
+                <a [routerLink]="['/post', post.slug]" class="compact-archive-link">
+                  <div class="compact-archive-media">
+                    <img
+                      [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
+                      [alt]="post.title | stripHtml"
+                      loading="lazy"
+                    />
+                  </div>
+                  <div class="compact-archive-body">
+                    <span class="card-kicker compact-kicker">
+                      {{ post.category.name | sentenceCase }}
+                    </span>
+                    <div class="card-meta-row compact-meta">
+                      <time [attr.datetime]="post.published_at">{{ post.published_at | esDate: 'short' }}</time>
+                      <span aria-hidden="true">&middot;</span>
+                      <span>{{ post.reading_time_minutes }} min de lectura</span>
+                    </div>
+                    <h3 class="compact-archive-title">
+                      {{ post.title | stripHtml | sentenceCase }}
+                    </h3>
+                  </div>
+                </a>
+              </article>
+            }
+          </div>
+        </section>
+      }
 
       @if (hasMore()) {
         <div class="load-more-wrap">
@@ -61,7 +161,7 @@
             {{
               loadingMore()
                 ? 'Cargando...'
-                : 'Cargar más entradas (' + remainingCount() + ' restantes)'
+                : 'Cargar más publicaciones (' + remainingCount() + ' restantes)'
             }}
           </button>
         </div>

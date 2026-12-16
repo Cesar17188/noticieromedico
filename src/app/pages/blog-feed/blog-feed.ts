@@ -4,17 +4,26 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
-import { PostCardComponent } from '../../components/post-card/post-card';
 import { BlogPost, Category } from '../../models/blog.models';
+import { EsDatePipe } from '../../pipes/es-date.pipe';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
+import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 
-const PAGE_SIZE = 12;
+// 3 noticias principales grandes + 12 publicaciones anteriores compactas (4 filas completas de 3)
+const INITIAL_PAGE_SIZE = 15;
+const LOAD_MORE_SIZE = 12;
 
 @Component({
   selector: 'app-blog-feed',
   standalone: true,
-  imports: [RouterLink, BlogCategoryNavComponent, PostCardComponent, SentenceCasePipe],
+  imports: [
+    RouterLink,
+    BlogCategoryNavComponent,
+    EsDatePipe,
+    StripHtmlPipe,
+    SentenceCasePipe,
+  ],
   templateUrl: './blog-feed.html',
   styleUrl: './blog-feed.scss',
 })
@@ -59,6 +68,34 @@ export class BlogFeedComponent implements OnInit {
     return null;
   });
 
+  // Ordena priorizando entradas fijadas como destacadas en /admin (si existen en esta sección)
+  protected readonly orderedPosts = computed<BlogPost[]>(() => {
+    const all = this.posts();
+    const pinnedIds = this.activeCategory()?.featured_post_ids ?? [];
+    if (pinnedIds.length === 0 || this.searchQuery()) {
+      return all;
+    }
+    const byId = new Map(all.map((p) => [p.id, p]));
+    const pinned = pinnedIds
+      .map((id) => byId.get(id))
+      .filter((p): p is BlogPost => Boolean(p));
+    const pinnedSet = new Set(pinned.map((p) => p.id));
+    return [...pinned, ...all.filter((p) => !pinnedSet.has(p.id))];
+  });
+
+  // 3 noticias principales del mes en formato grande
+  protected readonly featuredLead = computed<BlogPost | null>(
+    () => this.orderedPosts()[0] ?? null,
+  );
+  protected readonly featuredPair = computed<BlogPost[]>(() =>
+    this.orderedPosts().slice(1, 3),
+  );
+
+  // Publicaciones anteriores más pequeñas en 3 columnas debajo
+  protected readonly archivePosts = computed<BlogPost[]>(() =>
+    this.orderedPosts().slice(3),
+  );
+
   protected readonly remainingCount = computed(() =>
     Math.max(0, this.totalPosts() - this.posts().length),
   );
@@ -88,7 +125,7 @@ export class BlogFeedComponent implements OnInit {
       categorySlug,
       tag,
       query,
-      limit: PAGE_SIZE,
+      limit: INITIAL_PAGE_SIZE,
       offset: 0,
     });
     this.posts.set(page.items);
@@ -120,10 +157,14 @@ export class BlogFeedComponent implements OnInit {
         categorySlug: this.activeCategorySlug() ?? undefined,
         tag: this.activeTag() ?? undefined,
         query: this.searchQuery() || undefined,
-        limit: PAGE_SIZE,
+        limit: LOAD_MORE_SIZE,
         offset: this.posts().length,
       });
-      this.posts.update((curr) => [...curr, ...page.items]);
+      this.posts.update((curr) => {
+        const existingIds = new Set(curr.map((p) => p.id));
+        const fresh = page.items.filter((p) => !existingIds.has(p.id));
+        return [...curr, ...fresh];
+      });
       this.totalPosts.set(page.total);
     } finally {
       this.loadingMore.set(false);
