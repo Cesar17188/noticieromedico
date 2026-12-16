@@ -8,6 +8,11 @@ import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blo
 import { PostCardComponent } from '../../components/post-card/post-card';
 import { BlogPost, PostComment } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
+import {
+  normalizeArticleHeadingsSentenceCase,
+  normalizeHtmlSentenceCase,
+  toSpanishSentenceCase,
+} from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe, stripHtml } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 import { SupabaseService } from '../../services/supabase.service';
@@ -60,15 +65,15 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   protected readonly commentSuccess = signal('');
 
   protected readonly safeTitleHtml = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(this.post()?.title ?? ''),
+    this.sanitizer.bypassSecurityTrustHtml(normalizeHtmlSentenceCase(this.post()?.title ?? '')),
   );
 
   protected readonly safeSubtitleHtml = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(this.post()?.subtitle ?? ''),
+    this.sanitizer.bypassSecurityTrustHtml(normalizeHtmlSentenceCase(this.post()?.subtitle ?? '')),
   );
 
   protected readonly safeContentHtml = computed<SafeHtml>(() => {
-    const html = this.post()?.content_html ?? '';
+    const html = normalizeArticleHeadingsSentenceCase(this.post()?.content_html ?? '');
     return this.sanitizer.bypassSecurityTrustHtml(html);
   });
 
@@ -159,7 +164,7 @@ export class PostDetailComponent implements OnInit, OnDestroy {
 
   private applySeoMetadata(post: BlogPost): void {
     const siteName = this.settings().site_name;
-    const plainTitle = stripHtml(post.title);
+    const plainTitle = toSpanishSentenceCase(stripHtml(post.title));
     const seoTitle = post.seo_title?.trim() || `${plainTitle} | ${siteName}`;
     const seoDesc = post.seo_description?.trim() || post.excerpt;
     const seoKeywords = post.seo_keywords?.trim() || post.tags.join(', ');

@@ -28,7 +28,6 @@
 
 .kicker {
   font-size: 12px;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--nm-blue);
   font-weight: 600;
@@ -128,7 +127,6 @@
   display: inline-block;
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 2px 8px;
   background: var(--nm-blue-tint);
@@ -230,8 +228,7 @@
   .action-kicker {
     font-size: 11px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+      letter-spacing: 0.06em;
     color: var(--nm-blue);
   }
 
@@ -399,7 +396,6 @@
   font-size: 12.5px;
   font-weight: 600;
   color: var(--nm-text-muted);
-  text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
@@ -1060,7 +1056,6 @@
 .serp-kicker {
   display: block;
   font-size: 11px;
-  text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--nm-text-muted);
   margin-bottom: 8px;
@@ -1193,8 +1188,7 @@
   .sample-kicker {
     display: block;
     font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+      letter-spacing: 0.06em;
     color: var(--nm-text-muted);
     margin-bottom: 8px;
   }
@@ -1411,7 +1405,6 @@
 .col-editor-label {
   font-size: 12.5px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--nm-blue);
 }
@@ -1426,8 +1419,7 @@
     display: block;
     font-size: 11px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+      letter-spacing: 0.08em;
     color: var(--nm-blue);
     margin-bottom: 4px;
   }
@@ -1598,10 +1590,10 @@
   }
 }
 
-/* ========== SELECTOR DE NOTICIA PRINCIPAL Y SECUNDARIA DEL HERO ========== */
+/* ========== SELECTOR DE HERO Y EVIDENCIA EN 3 MINUTOS ========== */
 .hero-slots-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 14px;
 }
@@ -1626,6 +1618,16 @@
   white-space: nowrap;
 }
 
+.badge-evidence {
+  background: var(--nm-terracota);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 .hero-selector-banner {
   display: flex;
   align-items: center;
@@ -1641,6 +1643,50 @@
   &.secondary {
     border-left-color: var(--nm-blue);
   }
+
+  &.evidence {
+    border-left-color: var(--nm-terracota);
+  }
+}
+
+.evidence-slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.evidence-slot-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid var(--nm-border);
+  border-radius: var(--nm-radius-sm);
+  padding: 4px 8px;
+  font-size: 12.5px;
+  color: var(--nm-blue-navy);
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.slot-remove-btn {
+  border: 0;
+  background: transparent;
+  color: var(--nm-text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+
+  &:hover {
+    color: var(--nm-terracota);
+  }
 }
 
 .hero-banner-copy {
@@ -1654,7 +1700,6 @@
 .hero-banner-kicker {
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--nm-blue);
 }
@@ -1674,6 +1719,12 @@
   border-color: var(--nm-blue);
   border-left: 3.5px solid var(--nm-blue);
   background: #f3faf7;
+}
+
+.post-row.is-evidence-row {
+  border-color: var(--nm-terracota);
+  border-left: 3.5px solid var(--nm-terracota);
+  background: #fdf7f5;
 }
 
 .row-action.hero-btn {
@@ -1698,7 +1749,18 @@
   }
 }
 
-@media (max-width: 820px) {
+.row-action.evidence-btn {
+  border-color: var(--nm-terracota);
+  color: var(--nm-terracota);
+
+  &.active {
+    background: var(--nm-terracota);
+    border-color: var(--nm-terracota);
+    color: #ffffff;
+  }
+}
+
+@media (max-width: 960px) {
   .hero-slots-grid {
     grid-template-columns: 1fr;
   }

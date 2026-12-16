@@ -524,7 +524,7 @@
                   <div class="hero-banner-copy">
                     <span class="hero-banner-kicker">Noticia principal del Hero (grande)</span>
                     @if (heroPostSummary(); as hero) {
-                      <strong class="hero-banner-title">{{ hero.title | stripHtml }}</strong>
+                      <strong class="hero-banner-title">{{ hero.title | stripHtml | sentenceCase }}</strong>
                       <span class="row-meta">{{ hero.category.name }} &middot; {{ hero.published_at | esDate: 'full' }}</span>
                     } @else {
                       <span class="row-meta">
@@ -543,7 +543,7 @@
                   <div class="hero-banner-copy">
                     <span class="hero-banner-kicker">Noticia secundaria del Hero (debajo de Comunidad)</span>
                     @if (heroSecondarySummary(); as heroSec) {
-                      <strong class="hero-banner-title">{{ heroSec.title | stripHtml }}</strong>
+                      <strong class="hero-banner-title">{{ heroSec.title | stripHtml | sentenceCase }}</strong>
                       <span class="row-meta">{{ heroSec.category.name }} &middot; {{ heroSec.published_at | esDate: 'full' }}</span>
                     } @else {
                       <span class="row-meta">
@@ -556,6 +556,35 @@
                       Quitar
                     </button>
                   }
+                </div>
+
+                <div class="hero-selector-banner evidence">
+                  <div class="hero-banner-copy">
+                    <span class="hero-banner-kicker">
+                      Evidencia en 3 minutos ({{ evidencePostIds().length }}/2 seleccionadas)
+                    </span>
+                    @if (evidenceSummaries().length > 0) {
+                      <div class="evidence-slots-list">
+                        @for (ev of evidenceSummaries(); track ev.id; let idx = $index) {
+                          <div class="evidence-slot-chip">
+                            <span><strong>#{{ idx + 1 }}</strong> {{ ev.title | stripHtml | sentenceCase }}</span>
+                            <button
+                              type="button"
+                              class="slot-remove-btn"
+                              title="Quitar de Evidencia en 3 minutos"
+                              (click)="onRemoveEvidencePost(ev.id)"
+                            >
+                              &times;
+                            </button>
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <span class="row-meta">
+                        Automáticas — usa <strong>✧ Evidencia</strong> en la tabla (máximo 2 entradas).
+                      </span>
+                    }
+                  </div>
                 </div>
               </div>
 
@@ -575,19 +604,23 @@
                     class="post-row"
                     [class.is-hero-row]="post.id === heroPostId()"
                     [class.is-hero-secondary-row]="post.id === heroSecondaryPostId()"
+                    [class.is-evidence-row]="evidenceSlotNumber(post.id) > 0"
                   >
                     <img [src]="post.cover_image_url" [alt]="post.title | stripHtml" loading="lazy" class="row-thumb" />
 
                     <div class="post-row-info">
                       <div class="row-title-line">
                         <button type="button" class="row-title-btn" (click)="startEditPost(post)">
-                          {{ post.title | stripHtml }}
+                          {{ post.title | stripHtml | sentenceCase }}
                         </button>
                         @if (post.id === heroPostId()) {
                           <span class="badge-hero">★ Principal Hero</span>
                         }
                         @if (post.id === heroSecondaryPostId()) {
                           <span class="badge-hero-secondary">◆ Secundaria Hero</span>
+                        }
+                        @if (evidenceSlotNumber(post.id); as evNum) {
+                          <span class="badge-evidence">✦ Evidencia #{{ evNum }}</span>
                         }
                         @if (post.is_featured) {
                           <span class="badge-star">Destacada</span>
@@ -624,6 +657,19 @@
                           (click)="onToggleHeroSecondaryPost(post)"
                         >
                           {{ post.id === heroSecondaryPostId() ? '◆ En Secundaria' : '◇ Secundaria Hero' }}
+                        </button>
+                        <button
+                          type="button"
+                          class="row-action evidence-btn"
+                          [class.active]="evidenceSlotNumber(post.id) > 0"
+                          [title]="evidenceSlotNumber(post.id) > 0 ? 'Quitar de Evidencia en 3 minutos' : 'Seleccionar para la franja Evidencia en 3 minutos (máx. 2)'"
+                          (click)="onToggleEvidencePost(post)"
+                        >
+                          {{
+                            evidenceSlotNumber(post.id) > 0
+                              ? '✦ Evidencia #' + evidenceSlotNumber(post.id)
+                              : '✧ Evidencia'
+                          }}
                         </button>
                       }
                       @if (canEditPostItem(post)) {

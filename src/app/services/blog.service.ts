@@ -30,6 +30,7 @@ const LOCAL_COMMENTS_KEY = 'nm_local_comments_v1';
 const LOCAL_SETTINGS_KEY = 'nm_site_settings_v2';
 const HERO_POST_ID_KEY = 'nm_hero_post_id_v1';
 const HERO_SECONDARY_POST_ID_KEY = 'nm_hero_secondary_post_id_v1';
+const EVIDENCE_POST_IDS_KEY = 'nm_evidence_post_ids_v1';
 const VISITOR_ID_KEY = 'nm_visitor_uid_v1';
 const SUBSCRIBER_RATE_KEY = 'nm_sub_rate_v1';
 
@@ -150,11 +151,15 @@ export class BlogService {
   private readonly _heroSecondaryPostId = signal<string | null>(
     this.readStoredKey(HERO_SECONDARY_POST_ID_KEY),
   );
+  private readonly _evidencePostIds = signal<string[]>(
+    this.readStoredIdList(EVIDENCE_POST_IDS_KEY, 2),
+  );
   private readonly _catalogRevision = signal(0);
 
   readonly siteSettings = this._siteSettings.asReadonly();
   readonly heroPostId = this._heroPostId.asReadonly();
   readonly heroSecondaryPostId = this._heroSecondaryPostId.asReadonly();
+  readonly evidencePostIds = this._evidencePostIds.asReadonly();
   readonly catalogRevision = this._catalogRevision.asReadonly();
 
   private localCategories: Category[] = this.loadLocalCategories();
@@ -253,6 +258,97 @@ export class BlogService {
       this.writeStoredKey(HERO_POST_ID_KEY, null);
     }
     this._catalogRevision.update((v) => v + 1);
+  }
+
+  /**
+   * Alterna una entrada dentro de las 2 entradas secundarias de "Evidencia en 3 minutos"
+   * (máximo 2 seleccionadas; si ya hay 2, reemplaza la primera para mantener estrictamente 2).
+   */
+  toggleEvidencePostId(postId: string): { selected: boolean; ids: string[] } {
+    const cleanId = postId.trim();
+    const curr = this._evidencePostIds();
+    let next: string[];
+    let selected: boolean;
+
+    if (curr.includes(cleanId)) {
+      next = curr.filter((id) => id !== cleanId);
+      selected = false;
+    } else if (curr.length < 2) {
+      next = [...curr, cleanId];
+      selected = true;
+    } else {
+      next = [curr[1], cleanId];
+      selected = true;
+    }
+
+    this._evidencePostIds.set(next);
+    this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, next);
+    this._catalogRevision.update((v) => v + 1);
+    return { selected, ids: next };
+  }
+
+  removeEvidencePostId(postId: string): void {
+    const next = this._evidencePostIds().filter((id) => id !== postId);
+    this._evidencePostIds.set(next);
+    this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, next);
+    this._catalogRevision.update((v) => v + 1);
+  }
+
+  /**
+   * Obtiene hasta 2 entradas seleccionadas manualmente para la franja "Evidencia en 3 minutos".
+   */
+  async getEvidencePosts(): Promise<BlogPost[]> {
+    const ids = this._evidencePostIds().slice(0, 2);
+    if (ids.length === 0) return [];
+
+    if (this.supabase.client) {
+      try {
+        const { data, error } = await this.supabase.client
+          .from('posts')
+          .select(POST_SUMMARY_SELECT)
+          .in('id', ids)
+          .eq('is_published', true);
+        if (!error && data) {
+          this.supabase.reportConnected();
+          const byId = new Map(
+            (data as unknown as SupabasePostRow[]).map((row) => [row.id, this.mapSupabasePost(row)]),
+          );
+          return ids.map((id) => byId.get(id)).filter((p): p is BlogPost => Boolean(p));
+        }
+      } catch {
+        // Fallback local
+      }
+    }
+
+    return ids
+      .map((id) => this.localPosts.find((p) => p.id === id && p.is_published))
+      .filter((p): p is BlogPost => Boolean(p));
+  }
+
+  private readStoredIdList(key: string, maxItems: number): string[] {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+        .slice(0, maxItems);
+    } catch {
+      return [];
+    }
+  }
+
+  private writeStoredIdList(key: string, ids: string[]): void {
+    try {
+      if (ids.length > 0) {
+        localStorage.setItem(key, JSON.stringify(ids));
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      // ignore
+    }
   }
 
   private readStoredKey(key: string): string | null {

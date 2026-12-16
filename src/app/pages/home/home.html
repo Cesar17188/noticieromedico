@@ -18,14 +18,14 @@
 
               <div class="hero-lead-body">
                 <span class="kicker kicker-innovacion">
-                  {{ lead.category.name }}
+                  {{ lead.category.name | sentenceCase }}
                 </span>
                 <div class="hero-lead-meta meta-line">
                   <time [attr.datetime]="lead.published_at">{{ lead.published_at | esDate: 'full' }}</time>
                   <span aria-hidden="true">&middot;</span>
                   <span>{{ lead.reading_time_minutes }} min de lectura</span>
                 </div>
-                <h1 class="hero-lead-title">{{ lead.title | stripHtml }}</h1>
+                <h1 class="hero-lead-title">{{ lead.title | stripHtml | sentenceCase }}</h1>
               </div>
             </a>
           </article>
@@ -33,28 +33,48 @@
           <!-- Columna central (3 cols): Tarjeta de Comunidad en Marfil cálido + Tarjeta secundaria -->
           <div class="hero-center-col">
             <article class="community-card" aria-label="Redes sociales de Noticiero Médico">
-              <span class="kicker kicker-innovacion">COMUNIDAD Y REDES</span>
-              <h2 class="card-headline-sm">Noticiero Médico en LinkedIn</h2>
-              <p class="card-body-md">
-                Debate clínico, resúmenes visuales y novedades del sector salud en Ecuador.
-              </p>
+              <h2 class="card-headline-sm">Noticiero Médico en Redes</h2>
+
               <a
-                href="https://www.linkedin.com"
+                [href]="officialSocialLinks.linkedin"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="linkedin-pill-btn"
+                class="social-pill-btn social-linkedin"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
                 </svg>
                 <span>Seguir en LinkedIn</span>
               </a>
-              <div class="community-socials">
-                <a href="https://x.com" target="_blank" rel="noopener noreferrer">X / Twitter</a>
-                <span aria-hidden="true">&middot;</span>
-                <a href="https://www.instagram.com" target="_blank" rel="noopener noreferrer">Instagram</a>
-                <span aria-hidden="true">&middot;</span>
-                <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">YouTube</a>
+
+              <div class="social-icon-row" aria-label="Otras redes oficiales">
+                <a
+                  [href]="officialSocialLinks.facebook"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="social-icon-btn social-facebook"
+                  aria-label="Facebook de Noticiero Médico"
+                  title="Facebook"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.84c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.78-1.63 1.57v1.89h2.78l-.44 2.91h-2.34V22c4.78-.76 8.43-4.92 8.43-9.94z" />
+                  </svg>
+                </a>
+
+                <a
+                  [href]="officialSocialLinks.instagram"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="social-icon-btn social-instagram"
+                  aria-label="Instagram de Noticiero Médico"
+                  title="Instagram"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                  </svg>
+                </a>
               </div>
             </article>
 
@@ -67,30 +87,30 @@
                       [alt]="secPost.title | stripHtml"
                     />
                   </div>
-                  <span class="kicker kicker-verde">{{ secPost.category.name }}</span>
+                  <span class="kicker kicker-verde">{{ secPost.category.name | sentenceCase }}</span>
                   <div class="hero-lead-meta meta-line">
                     <time [attr.datetime]="secPost.published_at">{{ secPost.published_at | esDate: 'full' }}</time>
                     <span aria-hidden="true">&middot;</span>
                     <span>{{ secPost.reading_time_minutes }} min de lectura</span>
                   </div>
-                  <h2 class="card-headline-sm interactive-title">{{ secPost.title | stripHtml }}</h2>
+                  <h2 class="card-headline-sm interactive-title">{{ secPost.title | stripHtml | sentenceCase }}</h2>
                 </a>
               </article>
             }
           </div>
 
           <!-- Columna derecha (3 cols): Panel ÚLTIMAS NOTICIAS (3 más leídas de los últimos 30 días) -->
-          <aside class="latest-aside" aria-label="Noticias más leídas">
-            <h2 class="latest-aside-title">Noticias más leídas</h2>
+          <aside class="latest-aside" aria-label="Noticias Más Leídas">
+            <h2 class="latest-aside-title">Noticias Más Leídas</h2>
             <ol class="latest-list">
               @for (item of latestBriefs(); track item.id; let idx = $index) {
                 <li>
                   <a [routerLink]="['/post', item.slug]" class="latest-item-link">
                     <span class="latest-index">0{{ idx + 1 }}</span>
                     <div class="latest-item-copy">
-                      <span class="latest-item-title">{{ item.title | stripHtml }}</span>
+                      <span class="latest-item-title">{{ item.title | stripHtml | sentenceCase }}</span>
                       <span class="latest-item-meta">
-                        {{ item.category.name }}
+                        {{ item.category.name | sentenceCase }}
                         @if (item.views_count > 0) {
                           &middot; {{ item.views_count | number }} lecturas
                         } @else {
@@ -107,9 +127,9 @@
       }
 
       <!-- 2. SECCIÓN: EVIDENCIA EN 3 MINUTOS + TARJETA EDITORIAL PETRÓLEO -->
-      <section class="evidence-section" aria-label="Evidencia en 3 minutos">
+      <section class="evidence-section" aria-label="Evidencia en 3 Minutos">
         <div class="section-head-row">
-          <h2 class="section-headline-md">Evidencia en 3 minutos</h2>
+          <h2 class="section-headline-md">Evidencia en 3 Minutos</h2>
           <a routerLink="/contenido" class="section-see-all">Ver toda la sección &rarr;</a>
         </div>
 
@@ -123,12 +143,13 @@
                     [alt]="ev1.title | stripHtml"
                   />
                 </div>
-                <span class="kicker kicker-verde">{{ ev1.category.name }}</span>
-                <h3 class="card-headline-sm interactive-title">{{ ev1.title | stripHtml }}</h3>
-                <p class="card-body-md clamp-3">{{ ev1.excerpt }}</p>
-                <span class="meta-line card-meta-bottom">
-                  Resumen &middot; {{ ev1.reading_time_minutes }} min
-                </span>
+                <span class="kicker kicker-verde">{{ ev1.category.name | sentenceCase }}</span>
+                <div class="hero-lead-meta meta-line">
+                  <time [attr.datetime]="ev1.published_at">{{ ev1.published_at | esDate: 'full' }}</time>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>{{ ev1.reading_time_minutes }} min de lectura</span>
+                </div>
+                <h3 class="card-headline-sm interactive-title">{{ ev1.title | stripHtml | sentenceCase }}</h3>
               </a>
             </article>
           }
@@ -142,75 +163,40 @@
                     [alt]="ev2.title | stripHtml"
                   />
                 </div>
-                <span class="kicker kicker-terracota">{{ ev2.category.name }}</span>
-                <h3 class="card-headline-sm interactive-title">{{ ev2.title | stripHtml }}</h3>
-                <p class="card-body-md clamp-3">{{ ev2.excerpt }}</p>
-                <span class="meta-line card-meta-bottom">
-                  Reportaje &middot; {{ ev2.reading_time_minutes }} min
-                </span>
+                <span class="kicker kicker-terracota">{{ ev2.category.name | sentenceCase }}</span>
+                <div class="hero-lead-meta meta-line">
+                  <time [attr.datetime]="ev2.published_at">{{ ev2.published_at | esDate: 'full' }}</time>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>{{ ev2.reading_time_minutes }} min de lectura</span>
+                </div>
+                <h3 class="card-headline-sm interactive-title">{{ ev2.title | stripHtml | sentenceCase }}</h3>
               </a>
             </article>
           }
 
           @if (editorialSpotlight(); as ed) {
             <article id="editorial" class="editorial-petroleo-card">
-              <header class="editorial-petroleo-head">
-                <span class="editorial-terracota-badge">EDITORIAL</span>
-                <h3 class="editorial-petroleo-title">{{ ed.title | stripHtml }}</h3>
-                <p class="editorial-petroleo-excerpt">{{ ed.excerpt }}</p>
-              </header>
-              <footer class="editorial-petroleo-foot">
-                <span class="editorial-petroleo-meta">
-                  {{ ed.author.full_name || 'Comité Editorial' }} &middot;
-                  {{ ed.reading_time_minutes }} min de lectura
-                </span>
-                <a [routerLink]="['/post', ed.slug]" class="editorial-white-pill">
-                  Leer editorial
-                </a>
-              </footer>
+              <a [routerLink]="['/post', ed.slug]" class="editorial-petroleo-link">
+                <div class="stitch-card-media editorial-petroleo-media">
+                  <img
+                    [src]="ed.cover_image_url || '/images/posts/og-hero.jpg'"
+                    [alt]="ed.title | stripHtml"
+                  />
+                </div>
+                <span class="editorial-terracota-badge">{{ ed.category.name | sentenceCase }}</span>
+                <div class="hero-lead-meta editorial-petroleo-meta">
+                  <time [attr.datetime]="ed.published_at">{{ ed.published_at | esDate: 'full' }}</time>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>{{ ed.reading_time_minutes }} min de lectura</span>
+                </div>
+                <h3 class="editorial-petroleo-title">{{ ed.title | stripHtml | sentenceCase }}</h3>
+              </a>
             </article>
           }
         </div>
       </section>
 
-      <!-- 3. FRANJA EDITORIAL MENSUAL (configurable manualmente desde /admin en 2 o 3 columnas) -->
-      @if (settings().show_monthly_intro) {
-        <section class="monthly-intro-band" aria-label="Introducción de entradas destacadas del mes">
-          <header class="monthly-intro-header">
-            <span class="kicker kicker-verde">EDICIÓN MENSUAL &middot; SELECCIÓN EDITORIAL</span>
-            <h2
-              class="monthly-intro-title"
-              [style.fontFamily]="settings().monthly_intro_title_font"
-              [style.fontSize.px]="settings().monthly_intro_title_size"
-              [style.fontWeight]="settings().monthly_intro_title_weight"
-              [style.fontStyle]="settings().monthly_intro_title_style"
-              [innerHTML]="monthlyIntroTitleHtml()"
-            ></h2>
-            @if (settings().monthly_intro_subtitle) {
-              <div
-                class="monthly-intro-subtitle"
-                [style.fontFamily]="settings().monthly_intro_subtitle_font"
-                [style.fontSize.px]="settings().monthly_intro_subtitle_size"
-                [style.fontWeight]="settings().monthly_intro_subtitle_weight"
-                [style.fontStyle]="settings().monthly_intro_subtitle_style"
-                [innerHTML]="monthlyIntroSubtitleHtml()"
-              ></div>
-            }
-          </header>
-
-          <div
-            class="monthly-intro-grid"
-            [class.cols-2]="settings().monthly_intro_columns === 2"
-            [class.cols-3]="settings().monthly_intro_columns === 3"
-          >
-            @for (colHtml of monthlyIntroColumns(); track $index) {
-              <div class="monthly-intro-col nm-prose" [innerHTML]="colHtml"></div>
-            }
-          </div>
-        </section>
-      }
-
-      <!-- 4. SECCIONES EDITORIALES DINÁMICAS (orden y destacados configurados desde /admin) -->
+      <!-- 3. SECCIONES EDITORIALES DINÁMICAS (orden y destacados configurados desde /admin) -->
       @for (sec of sections(); track sec.category.id) {
         <section
           class="category-showcase-section"
@@ -219,11 +205,11 @@
           <div class="section-head-row">
             <div class="section-title-cluster">
               @if (sec.category.is_special || sec.category.home_layout === 'special') {
-                <span class="special-kicker-badge">SECCIÓN ESPECIAL</span>
+                <span class="special-kicker-badge">Sección Especial</span>
               }
-              <h2 class="section-headline-md">{{ sec.category.name }}</h2>
+              <h2 class="section-headline-md">{{ sec.category.name | sentenceCase }}</h2>
               @if (sec.category.section_subtitle) {
-                <span class="section-sub-credit">{{ sec.category.section_subtitle }}</span>
+                <span class="section-sub-credit">{{ sec.category.section_subtitle | sentenceCase }}</span>
               }
             </div>
             <a [routerLink]="['/contenido/categories', sec.category.slug]" class="section-see-all">
@@ -249,8 +235,8 @@
                       loading="lazy"
                     />
                   </div>
-                  <span class="kicker kicker-verde">{{ post.category.name }}</span>
-                  <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml }}</h3>
+                  <span class="kicker kicker-verde">{{ post.category.name | sentenceCase }}</span>
+                  <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                   <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
                   <span class="meta-line card-meta-bottom">
                     {{ post.published_at | esDate: 'short' }} &middot; {{ post.reading_time_minutes }} min de lectura

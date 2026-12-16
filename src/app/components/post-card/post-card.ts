@@ -2,6 +2,7 @@ import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BlogPost } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
+import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 
@@ -10,7 +11,7 @@ export type PostCardVariant = 'overlay' | 'editorial' | 'recent' | 'featured';
 @Component({
   selector: 'app-post-card',
   standalone: true,
-  imports: [RouterLink, EsDatePipe, StripHtmlPipe],
+  imports: [RouterLink, EsDatePipe, StripHtmlPipe, SentenceCasePipe],
   templateUrl: './post-card.html',
   styleUrl: './post-card.scss',
 })

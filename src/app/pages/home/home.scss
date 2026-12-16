@@ -21,11 +21,10 @@
 .kicker {
   display: inline-block;
   font-family: var(--nm-font-sans);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 16px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+  letter-spacing: 0.15px;
 }
 
 .kicker-innovacion {
@@ -212,43 +211,68 @@
   gap: 8px;
 }
 
-.linkedin-pill-btn {
+.social-pill-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  width: 100%;
   margin-top: 4px;
   border-radius: var(--nm-radius-pill);
-  background: var(--nm-azul-innovacion);
-  color: #ffffff;
-  padding: 8px 16px;
-  font-size: 14px;
+  padding: 9px 16px;
+  font-size: 13.5px;
   font-weight: 600;
-  transition: background-color var(--nm-transition);
+  border: 0;
+  color: #ffffff;
+  transition: filter var(--nm-transition), transform var(--nm-transition);
 
   &:hover {
-    background: var(--nm-blue-navy);
+    filter: brightness(0.92);
+  }
+
+  &.social-linkedin {
+    background: #0a66c2;
   }
 }
 
-.community-socials {
+.social-icon-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  justify-content: center;
+  gap: 12px;
   border-top: 1px solid var(--nm-border);
   padding-top: 10px;
   margin-top: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--nm-blue);
+}
 
-  a:hover {
-    color: var(--nm-blue-navy);
+.social-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  transition: filter var(--nm-transition), transform var(--nm-transition);
+
+  &:hover {
+    filter: brightness(0.92);
+    transform: translateY(-1px);
   }
 
-  span {
-    color: var(--nm-text-muted);
+  &.social-facebook {
+    background: #1877f2;
+  }
+
+  &.social-instagram {
+    background: linear-gradient(
+      45deg,
+      #f09433 0%,
+      #e6683c 25%,
+      #dc2743 50%,
+      #cc2366 75%,
+      #bc1888 100%
+    );
   }
 }
 
@@ -439,19 +463,32 @@
 .editorial-petroleo-card {
   background: var(--nm-blue-navy);
   color: #ffffff;
+  border: 1px solid var(--nm-blue-navy);
   border-radius: var(--nm-radius);
-  padding: 24px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
+  height: 100%;
+  transition: border-color var(--nm-transition);
+
+  &:hover {
+    border-color: var(--nm-blue);
+
+    .editorial-petroleo-title {
+      color: var(--nm-blue-tint);
+    }
+  }
+}
+
+.editorial-petroleo-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   height: 100%;
 }
 
-.editorial-petroleo-head {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.editorial-petroleo-media {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .editorial-terracota-badge {
@@ -460,136 +497,36 @@
   border-radius: var(--nm-radius-sm);
   background: var(--nm-terracota);
   color: #ffffff;
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: 3px 9px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+  line-height: 16px;
+  letter-spacing: 0.15px;
 }
 
 .editorial-petroleo-title {
   margin: 0;
   font-family: var(--nm-font-display);
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 32px;
-  letter-spacing: -0.2px;
+  line-height: 26px;
+  letter-spacing: -0.1px;
   color: #ffffff;
   text-wrap: balance;
-}
-
-.editorial-petroleo-excerpt {
-  margin: 0;
-  font-size: 15.5px;
-  line-height: 25px;
-  color: var(--nm-blue-tint);
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.editorial-petroleo-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  transition: color var(--nm-transition);
 }
 
 .editorial-petroleo-meta {
+  font-family: var(--nm-font-sans);
   font-size: 12px;
   font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.4px;
   color: var(--nm-blue-tint);
+  font-variant-numeric: tabular-nums;
 }
 
-.editorial-white-pill {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--nm-radius-pill);
-  background: #ffffff;
-  color: var(--nm-blue-navy);
-  padding: 9px 22px;
-  font-size: 14px;
-  font-weight: 600;
-  transition: background-color var(--nm-transition);
-
-  &:hover {
-    background: var(--nm-blue-tint);
-  }
-}
-
-/* ========== 3. FRANJA DE INTRODUCCIÓN DEL MES (/admin) ========== */
-.monthly-intro-band {
-  background: var(--nm-marfil-calido);
-  border: 1px solid var(--nm-border);
-  border-top: 3px solid var(--nm-blue);
-  border-radius: var(--nm-radius-md);
-  padding: 28px 32px;
-}
-
-.monthly-intro-header {
-  margin-bottom: 22px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--nm-border);
-}
-
-.monthly-intro-title {
-  margin: 6px 0 8px;
-  font-family: var(--nm-font-display);
-  font-size: 32px;
-  line-height: 1.2;
-  font-weight: 700;
-  color: var(--nm-blue-navy);
-}
-
-.monthly-intro-subtitle {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.55;
-  color: var(--nm-text-muted);
-  max-width: 780px;
-}
-
-.monthly-intro-grid {
-  display: grid;
-  gap: 24px;
-
-  &.cols-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  &.cols-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.monthly-intro-col {
-  font-size: 15px;
-  line-height: 1.62;
-  padding-right: 16px;
-  border-right: 1px solid var(--nm-border);
-
-  &:last-child {
-    border-right: 0;
-    padding-right: 0;
-  }
-
-  h2,
-  h3,
-  h4 {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--nm-blue-navy);
-    margin: 0 0 8px;
-  }
-
-  p:last-child {
-    margin-bottom: 0;
-  }
-}
-
-/* ========== 4. SECCIONES DINÁMICAS DE CATEGORÍAS ========== */
+/* ========== 3. SECCIONES DINÁMICAS DE CATEGORÍAS ========== */
 .category-showcase-section.is-special {
   background: var(--nm-blue-tint);
   border: 1px solid #c3dfd6;
@@ -657,25 +594,7 @@
   .hero-center-col,
   .evidence-grid,
   .category-cards-grid,
-  .category-cards-grid.cols-2,
-  .monthly-intro-grid.cols-2,
-  .monthly-intro-grid.cols-3 {
+  .category-cards-grid.cols-2 {
     grid-template-columns: 1fr;
-  }
-
-  .monthly-intro-band {
-    padding: 20px 18px;
-  }
-
-  .monthly-intro-col {
-    border-right: 0;
-    padding-right: 0;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--nm-border);
-
-    &:last-child {
-      border-bottom: 0;
-      padding-bottom: 0;
-    }
   }
 }

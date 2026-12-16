@@ -31,6 +31,7 @@ export class SiteHeaderComponent implements OnInit {
   protected readonly mobileMenuOpen = signal(false);
   protected readonly searchOpen = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly subscribeOpen = signal(false);
 
   protected readonly nameInput = signal('');
   protected readonly emailInput = signal('');
@@ -167,6 +168,16 @@ export class SiteHeaderComponent implements OnInit {
 
   protected toggleSearch(): void {
     this.searchOpen.update((v) => !v);
+  }
+
+  protected toggleSubscribeStrip(): void {
+    const next = !this.subscribeOpen();
+    this.subscribeOpen.set(next);
+    if (next) {
+      this.formLoadedAt = Date.now();
+      this.subscribeMessage.set(null);
+      this.regenerateChallenge();
+    }
   }
 
   protected onSearchSubmit(): void {

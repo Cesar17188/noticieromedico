@@ -20,7 +20,7 @@
           </div>
         </div>
 
-        <h3 class="overlay-title">{{ post().title | stripHtml }}</h3>
+        <h3 class="overlay-title">{{ post().title | stripHtml | sentenceCase }}</h3>
 
         <div class="overlay-divider"></div>
 
@@ -71,7 +71,7 @@
 
     <div class="recent-body">
       <a [routerLink]="['/post', post().slug]" class="recent-title">
-        {{ post().title | stripHtml }}
+        {{ post().title | stripHtml | sentenceCase }}
       </a>
 
       <div class="recent-footer">
@@ -135,12 +135,12 @@
           [routerLink]="['/contenido/categories', post().category.slug]"
           class="meta-cat-chip"
         >
-          {{ post().category.name }}
+          {{ post().category.name | sentenceCase }}
         </a>
       </div>
 
       <a [routerLink]="['/post', post().slug]" class="editorial-text-link">
-        <h2 class="editorial-title">{{ post().title | stripHtml }}</h2>
+        <h2 class="editorial-title">{{ post().title | stripHtml | sentenceCase }}</h2>
         <p class="editorial-excerpt">{{ post().excerpt }}</p>
       </a>
 

@@ -8,7 +8,7 @@
     <!-- Cabecera contextual de categoría, etiqueta o búsqueda -->
     @if (activeCategory(); as cat) {
       <header class="feed-context-header">
-        <h1>{{ cat.name }}</h1>
+        <h1>{{ cat.name | sentenceCase }}</h1>
         @if (cat.description) {
           <p>{{ cat.description }}</p>
         }

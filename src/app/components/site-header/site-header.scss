@@ -27,7 +27,26 @@
   gap: 12px;
 }
 
-/* Media franja izquierda de suscripción */
+/* Botón y media franja izquierda desplegable de suscripción */
+.sub-trigger-row {
+  display: flex;
+  align-items: center;
+}
+
+.pill-subscribe-toggle {
+  background: var(--nm-marfil-calido);
+  border: 1px solid var(--nm-blue);
+  color: var(--nm-blue);
+  padding: 5px 16px;
+  font-size: 13.5px;
+
+  &:hover,
+  &.open {
+    background: var(--nm-blue);
+    color: #ffffff;
+  }
+}
+
 .header-subscribe-strip {
   background: var(--nm-marfil-calido);
   border: 1px solid var(--nm-border);
@@ -41,9 +60,30 @@
 
 .sub-strip-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sub-strip-close {
+  border: 0;
+  background: transparent;
+  color: var(--nm-text-muted);
+  font-size: 20px;
+  line-height: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--nm-transition), color var(--nm-transition);
+
+  &:hover {
+    background: #ffffff;
+    color: var(--nm-blue-navy);
+  }
 }
 
 .sub-strip-title {
@@ -191,11 +231,10 @@
 
 .brand-subtitle {
   font-family: var(--nm-font-sans);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 16px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+  line-height: 18px;
+  letter-spacing: 0.1px;
   color: var(--nm-text-muted);
 }
 
@@ -559,10 +598,9 @@
 
 .dialog-kicker {
   display: inline-block;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+  letter-spacing: 0.1px;
   color: var(--nm-blue);
   margin-bottom: 4px;
 }

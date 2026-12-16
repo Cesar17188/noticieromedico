@@ -6,6 +6,7 @@ import { combineLatest } from 'rxjs';
 import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
 import { PostCardComponent } from '../../components/post-card/post-card';
 import { BlogPost, Category } from '../../models/blog.models';
+import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { BlogService } from '../../services/blog.service';
 
 const PAGE_SIZE = 12;
@@ -13,7 +14,7 @@ const PAGE_SIZE = 12;
 @Component({
   selector: 'app-blog-feed',
   standalone: true,
-  imports: [RouterLink, BlogCategoryNavComponent, PostCardComponent],
+  imports: [RouterLink, BlogCategoryNavComponent, PostCardComponent, SentenceCasePipe],
   templateUrl: './blog-feed.html',
   styleUrl: './blog-feed.scss',
 })

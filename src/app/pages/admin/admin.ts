@@ -17,6 +17,7 @@ import {
   UserProfile,
 } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
+import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe, stripHtml } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 import {
@@ -40,6 +41,7 @@ type AdminTab = 'dashboard' | 'posts' | 'categories' | 'intro' | 'visual' | 'tea
     RouterLink,
     EsDatePipe,
     StripHtmlPipe,
+    SentenceCasePipe,
     RichTextEditorComponent,
   ],
   templateUrl: './admin.html',
@@ -256,11 +258,13 @@ export class AdminComponent implements OnInit {
   protected readonly savingVisual = signal(false);
   protected readonly visualFeedback = signal<{ ok: boolean; message: string } | null>(null);
 
-  // Única noticia principal y única secundaria seleccionadas para el Hero de portada
+  // Única noticia principal, única secundaria del Hero y 2 entradas de "Evidencia en 3 minutos"
   protected readonly heroPostId = this.blogService.heroPostId;
   protected readonly heroSecondaryPostId = this.blogService.heroSecondaryPostId;
+  protected readonly evidencePostIds = this.blogService.evidencePostIds;
   protected readonly heroPostSummary = signal<BlogPost | null>(null);
   protected readonly heroSecondarySummary = signal<BlogPost | null>(null);
+  protected readonly evidenceSummaries = signal<BlogPost[]>([]);
   protected readonly heroFeedback = signal<{ ok: boolean; message: string } | null>(null);
 
   async ngOnInit(): Promise<void> {
@@ -304,21 +308,23 @@ export class AdminComponent implements OnInit {
     this.loadingPosts.set(true);
     this.loadingDashboard.set(true);
     try {
-      const [metrics, cats, page, tags, settings, heroPost, heroSecondary] = await Promise.all([
-        this.blogService.getAdminDashboardMetrics(),
-        this.blogService.getCategories(),
-        this.blogService.getAdminPostsPage({
-          query: this.postSearch() || undefined,
-          categorySlug: this.postCategoryFilter() || undefined,
-          status: this.postStatusFilter(),
-          limit: 25,
-          offset: 0,
-        }),
-        this.blogService.getPopularTags(24),
-        this.blogService.loadSiteSettings(),
-        this.blogService.getHeroPost(),
-        this.blogService.getHeroSecondaryPost(),
-      ]);
+      const [metrics, cats, page, tags, settings, heroPost, heroSecondary, evidencePosts] =
+        await Promise.all([
+          this.blogService.getAdminDashboardMetrics(),
+          this.blogService.getCategories(),
+          this.blogService.getAdminPostsPage({
+            query: this.postSearch() || undefined,
+            categorySlug: this.postCategoryFilter() || undefined,
+            status: this.postStatusFilter(),
+            limit: 25,
+            offset: 0,
+          }),
+          this.blogService.getPopularTags(24),
+          this.blogService.loadSiteSettings(),
+          this.blogService.getHeroPost(),
+          this.blogService.getHeroSecondaryPost(),
+          this.blogService.getEvidencePosts(),
+        ]);
       this.dashboard.set(metrics);
       this.categories.set(cats);
       this.posts.set(page.items);
@@ -327,6 +333,7 @@ export class AdminComponent implements OnInit {
       this.visualSettings.set({ ...settings });
       this.heroPostSummary.set(heroPost);
       this.heroSecondarySummary.set(heroSecondary);
+      this.evidenceSummaries.set(evidencePosts);
       if (this.supabase.canManageUsers()) {
         this.profiles.set(await this.blogService.getProfiles());
       }
@@ -416,6 +423,37 @@ export class AdminComponent implements OnInit {
     this.heroFeedback.set({
       ok: true,
       message: 'Se quitó la selección manual de la noticia secundaria del Hero.',
+    });
+  }
+
+  protected evidenceSlotNumber(postId: string): number {
+    const idx = this.evidencePostIds().indexOf(postId);
+    return idx >= 0 ? idx + 1 : 0;
+  }
+
+  protected onToggleEvidencePost(post: BlogPost): void {
+    if (!post.is_published) return;
+    const { selected, ids } = this.blogService.toggleEvidencePostId(post.id);
+    const currentById = new Map<string, BlogPost>(
+      [...this.evidenceSummaries(), post].map((p) => [p.id, p]),
+    );
+    this.evidenceSummaries.set(
+      ids.map((id) => currentById.get(id)).filter((p): p is BlogPost => Boolean(p)),
+    );
+    this.heroFeedback.set({
+      ok: true,
+      message: selected
+        ? `«${stripHtml(post.title)}» agregada a Evidencia en 3 minutos (${ids.length}/2).`
+        : `«${stripHtml(post.title)}» retirada de Evidencia en 3 minutos.`,
+    });
+  }
+
+  protected onRemoveEvidencePost(postId: string): void {
+    this.blogService.removeEvidencePostId(postId);
+    this.evidenceSummaries.update((list) => list.filter((p) => p.id !== postId));
+    this.heroFeedback.set({
+      ok: true,
+      message: 'Entrada retirada de Evidencia en 3 minutos.',
     });
   }
 

@@ -1,9 +1,10 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { DomSanitizer, SafeHtml, Title } from '@angular/platform-browser';
+import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { BlogPost, Category } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
+import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 
@@ -15,20 +16,28 @@ interface HomeSectionView {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe],
+  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe, SentenceCasePipe],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
 export class HomeComponent {
   private readonly blogService = inject(BlogService);
   private readonly titleService = inject(Title);
-  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly settings = this.blogService.siteSettings;
   protected readonly loading = signal(true);
+
+  // Enlaces oficiales de redes sociales de Noticiero Médico (actualizar con URLs definitivas)
+  protected readonly officialSocialLinks = {
+    linkedin: 'https://www.linkedin.com',
+    facebook: 'https://www.facebook.com',
+    instagram: 'https://www.instagram.com',
+  };
   protected readonly latestPosts = signal<BlogPost[]>([]);
   protected readonly pinnedHeroPost = signal<BlogPost | null>(null);
   protected readonly pinnedSecondaryHeroPost = signal<BlogPost | null>(null);
+  protected readonly pinnedEvidencePosts = signal<BlogPost[]>([]);
+  protected readonly latestEditorialPost = signal<BlogPost | null>(null);
   protected readonly mostReadLast30Days = signal<BlogPost[]>([]);
   protected readonly sections = signal<HomeSectionView[]>([]);
 
@@ -63,67 +72,53 @@ export class HomeComponent {
   });
 
   protected readonly editorialSpotlight = computed<BlogPost | null>(() => {
-    const used = new Set<string>(
-      [
-        this.heroPost()?.id,
-        this.secondaryHeroPost()?.id,
-        ...this.latestBriefs().map((p) => p.id),
-      ].filter(Boolean) as string[],
-    );
+    const latestEd = this.latestEditorialPost();
+    if (latestEd) return latestEd;
 
     const editorialSection = this.sections().find((s) =>
-      /editorial|opini/i.test(`${s.category.slug} ${s.category.name}`),
+      /editorial/i.test(`${s.category.slug} ${s.category.name}`),
     );
-    const fromSection = editorialSection?.posts.find((p) => !used.has(p.id));
-    if (fromSection) return fromSection;
+    if (editorialSection?.posts[0]) return editorialSection.posts[0];
 
-    const fromLatest = this.latestPosts().find(
-      (p) => !used.has(p.id) && /editorial|opini/i.test(`${p.category.slug} ${p.category.name}`),
+    const fromLatest = this.latestPosts().find((p) =>
+      /editorial/i.test(`${p.category.slug} ${p.category.name}`),
     );
-    if (fromLatest) return fromLatest;
-
-    const remaining = this.latestPosts().filter((p) => !used.has(p.id));
-    return remaining[2] ?? remaining[0] ?? this.heroPost();
+    return fromLatest ?? this.latestPosts()[0] ?? null;
   });
 
   protected readonly evidenceCards = computed<BlogPost[]>(() => {
+    const pinned = this.pinnedEvidencePosts().slice(0, 2);
+    if (pinned.length >= 2) return pinned;
+
     const used = new Set<string>(
       [
         this.heroPost()?.id,
         this.secondaryHeroPost()?.id,
         ...this.latestBriefs().map((p) => p.id),
         this.editorialSpotlight()?.id,
+        ...pinned.map((p) => p.id),
       ].filter(Boolean) as string[],
     );
-    const candidates = this.latestPosts().filter((p) => !used.has(p.id));
-    if (candidates.length >= 2) return candidates.slice(0, 2);
 
-    // Completar desde secciones cargadas si hubiera pocos posts recientes distintos
-    const extra: BlogPost[] = [...candidates];
+    const extra: BlogPost[] = [...pinned];
+    for (const p of this.latestPosts()) {
+      if (!used.has(p.id)) {
+        used.add(p.id);
+        extra.push(p);
+        if (extra.length >= 2) return extra;
+      }
+    }
+
     for (const sec of this.sections()) {
       for (const p of sec.posts) {
-        if (!used.has(p.id) && !extra.some((e) => e.id === p.id)) {
+        if (!used.has(p.id)) {
+          used.add(p.id);
           extra.push(p);
           if (extra.length >= 2) return extra;
         }
       }
     }
     return extra.slice(0, 2);
-  });
-
-  protected readonly monthlyIntroTitleHtml = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(this.settings().monthly_intro_title || ''),
-  );
-
-  protected readonly monthlyIntroSubtitleHtml = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(this.settings().monthly_intro_subtitle || ''),
-  );
-
-  protected readonly monthlyIntroColumns = computed<SafeHtml[]>(() => {
-    const s = this.settings();
-    const count = s.monthly_intro_columns === 2 ? 2 : 3;
-    const raw = Array.isArray(s.monthly_intro_body) ? s.monthly_intro_body : [];
-    return raw.slice(0, count).map((html) => this.sanitizer.bypassSecurityTrustHtml(html || ''));
   });
 
   constructor() {
@@ -144,9 +139,19 @@ export class HomeComponent {
   private async loadHomeSections(): Promise<void> {
     this.loading.set(true);
     try {
-      const [pinnedHero, pinnedSecondary, latest, topRead30, categories] = await Promise.all([
+      const [
+        pinnedHero,
+        pinnedSecondary,
+        pinnedEvidence,
+        editorialRecent,
+        latest,
+        topRead30,
+        categories,
+      ] = await Promise.all([
         this.blogService.getHeroPost(),
         this.blogService.getHeroSecondaryPost(),
+        this.blogService.getEvidencePosts(),
+        this.blogService.getPosts({ categorySlug: 'editorial', limit: 1 }),
         this.blogService.getPosts({ limit: 14 }),
         this.blogService.getMostReadPostsLast30Days(3),
         this.blogService.getCategories(),
@@ -154,6 +159,8 @@ export class HomeComponent {
 
       this.pinnedHeroPost.set(pinnedHero);
       this.pinnedSecondaryHeroPost.set(pinnedSecondary);
+      this.pinnedEvidencePosts.set(pinnedEvidence);
+      this.latestEditorialPost.set(editorialRecent[0] ?? null);
       this.latestPosts.set(latest);
       this.mostReadLast30Days.set(topRead30);
 
