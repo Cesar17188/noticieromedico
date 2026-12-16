@@ -7,6 +7,7 @@ import {
   Category,
   ContactMessageInput,
   DEFAULT_SITE_SETTINGS,
+  HomeSectionLayout,
   PostComment,
   SaveCategoryInput,
   SavePostInput,
