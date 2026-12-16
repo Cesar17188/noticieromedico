@@ -9,6 +9,19 @@ import { EsDatePipe } from '../../pipes/es-date.pipe';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
+import {
+  SectionTheme,
+  SplitSectionTitle,
+  buildSectionThemeVars,
+  resolveSectionDisplayTitle,
+  resolveSectionTheme,
+  splitSectionTitle,
+} from '../../utils/section-theme';
+
+interface SpecialThemeOption {
+  slug: string;
+  label: string;
+}
 
 // 3 noticias principales grandes + 12 publicaciones anteriores compactas (4 filas completas de 3)
 const INITIAL_PAGE_SIZE = 15;
@@ -67,6 +80,78 @@ export class BlogFeedComponent implements OnInit {
     }
     return null;
   });
+
+  protected readonly sectionTheme = computed<SectionTheme>(() =>
+    resolveSectionTheme(this.activeCategory()),
+  );
+
+  protected readonly sectionThemeVars = computed<Record<string, string>>(() =>
+    buildSectionThemeVars(this.activeCategory()),
+  );
+
+  protected readonly isSpecialSection = computed<boolean>(() => this.sectionTheme().isSpecial);
+
+  protected readonly sectionDisplayTitle = computed<string>(() => {
+    const cat = this.activeCategory();
+    if (cat) {
+      return resolveSectionDisplayTitle(cat);
+    }
+    return 'Ediciones Anteriores';
+  });
+
+  protected readonly sectionTitleParts = computed<SplitSectionTitle>(() =>
+    splitSectionTitle(this.sectionDisplayTitle(), this.sectionTheme().twoToneTitle),
+  );
+
+  /**
+   * Lista deduplicada de temas específicos dentro de Especiales (priorizando las categorías
+   * temáticas con mayor visibilidad en portada, como "Día Mundial de la Diabetes").
+   */
+  protected readonly specialThemeOptions = computed<SpecialThemeOption[]>(() => {
+    const specials = this.categories().filter(
+      (c) => c.is_special || c.home_layout === 'special',
+    );
+    const sorted = [...specials].sort((a, b) => {
+      if (a.show_on_home !== b.show_on_home) return a.show_on_home ? -1 : 1;
+      return a.display_order - b.display_order;
+    });
+
+    const seen = new Set<string>();
+    const options: SpecialThemeOption[] = [];
+
+    for (const cat of sorted) {
+      const label = resolveSectionDisplayTitle(cat);
+      const normKey = label
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+      if (!normKey || normKey === 'especiales' || seen.has(normKey)) {
+        continue;
+      }
+      seen.add(normKey);
+      options.push({ slug: cat.slug, label });
+    }
+
+    return options;
+  });
+
+  protected readonly activeSpecialTopicLabel = computed<string | null>(() => {
+    if (!this.isSpecialSection()) return null;
+    const slug = this.activeCategorySlug();
+    if (slug && slug !== 'especiales') {
+      return this.sectionDisplayTitle();
+    }
+    return this.specialThemeOptions()[0]?.label ?? null;
+  });
+
+  protected getCategoryAccentColor(category?: Partial<Category> | null): string {
+    return resolveSectionTheme(category).accentColor;
+  }
+
+  protected getCategoryDisplayLabel(category?: Partial<Category> | null): string {
+    return resolveSectionDisplayTitle(category);
+  }
 
   // Ordena priorizando entradas fijadas como destacadas en /admin (si existen en esta sección)
   protected readonly orderedPosts = computed<BlogPost[]>(() => {
@@ -136,7 +221,11 @@ export class BlogFeedComponent implements OnInit {
       const cats =
         this.categories().length > 0 ? this.categories() : await this.blogService.getCategories();
       const matched = cats.find((c) => c.slug === categorySlug);
-      const label = matched?.name ?? (categorySlug === 'especiales' ? 'Especiales' : categorySlug);
+      const label = matched
+        ? resolveSectionDisplayTitle(matched)
+        : categorySlug === 'especiales'
+          ? 'Especiales'
+          : categorySlug;
       this.titleService.setTitle(
         `${label} | Contenido · Noticiero Médico Ecuador`,
       );

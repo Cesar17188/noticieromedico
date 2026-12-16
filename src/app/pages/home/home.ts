@@ -7,10 +7,22 @@ import { EsDatePipe } from '../../pipes/es-date.pipe';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
+import {
+  SectionTheme,
+  SplitSectionTitle,
+  buildSectionThemeVars,
+  resolveSectionDisplayTitle,
+  resolveSectionTheme,
+  splitSectionTitle,
+} from '../../utils/section-theme';
 
 interface HomeSectionView {
   category: Category;
   posts: BlogPost[];
+  theme: SectionTheme;
+  themeVars: Record<string, string>;
+  displayTitle: string;
+  titleParts: SplitSectionTitle;
 }
 
 @Component({
@@ -166,15 +178,31 @@ export class HomeComponent {
 
       const visibleCategories = categories.filter((c) => c.show_on_home);
       const loaded = await Promise.all(
-        visibleCategories.map(async (category) => ({
-          category,
-          posts: await this.blogService.getPostsForHomeSection(category),
-        })),
+        visibleCategories.map(async (category) => {
+          const theme = resolveSectionTheme(category);
+          const displayTitle = resolveSectionDisplayTitle(category);
+          return {
+            category,
+            posts: await this.blogService.getPostsForHomeSection(category),
+            theme,
+            themeVars: buildSectionThemeVars(category),
+            displayTitle,
+            titleParts: splitSectionTitle(displayTitle, theme.twoToneTitle),
+          };
+        }),
       );
 
       this.sections.set(loaded);
     } finally {
       this.loading.set(false);
     }
+  }
+
+  protected getCategoryAccentColor(category?: Partial<Category> | null): string {
+    return resolveSectionTheme(category).accentColor;
+  }
+
+  protected getCategoryDisplayLabel(category?: Partial<Category> | null): string {
+    return resolveSectionDisplayTitle(category);
   }
 }

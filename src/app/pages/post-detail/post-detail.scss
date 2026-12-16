@@ -122,6 +122,41 @@
   color: var(--nm-text-muted);
 }
 
+.post-section-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.post-special-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--nm-radius-sm);
+  background: var(--nm-verde-clinico);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.post-section-kicker {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--nm-font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: var(--sec-accent, var(--nm-verde-clinico));
+  transition: opacity var(--nm-transition);
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 /* Título principal configurable (por defecto 44px — Source Serif 4) */
 .post-title {
   margin: 0;
@@ -233,12 +268,20 @@
 }
 
 .post-cat-link {
-  font-size: 14px;
-  color: var(--nm-blue);
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--nm-radius-sm);
+  background: var(--sec-soft-bg, var(--nm-blue-tint));
+  border: 1px solid var(--sec-soft-border, #c3dfd6);
+  font-size: 13.5px;
+  color: var(--sec-accent, var(--nm-blue));
+  font-weight: 600;
+  transition: background-color var(--nm-transition), color var(--nm-transition);
 
   &:hover {
-    text-decoration: underline;
+    background: var(--sec-accent, var(--nm-blue));
+    color: #ffffff;
   }
 }
 

@@ -21,7 +21,12 @@
       </div>
     } @else if (post(); as article) {
       <!-- TARJETA PRINCIPAL DE LA ENTRADA DE BLOG (940px) -->
-      <article class="post-article" data-hook="post" [style]="postTypographyStyle()">
+      <article
+        class="post-article"
+        data-hook="post"
+        [attr.data-section-theme]="categoryTheme().key"
+        [style]="postTypographyStyle()"
+      >
         <!-- Encabezado de metadatos (Autor · Fecha · Tiempo de lectura · Acciones) -->
         <header class="post-header">
           <div class="post-meta-bar">
@@ -104,6 +109,18 @@
             </p>
           }
 
+          <div class="post-section-kicker-row" [style]="categoryThemeVars()">
+            @if (categoryTheme().isSpecial) {
+              <span class="post-special-pill">Sección Especial</span>
+            }
+            <a
+              [routerLink]="['/contenido/categories', article.category.slug]"
+              class="post-section-kicker"
+            >
+              {{ categoryDisplayName() }}
+            </a>
+          </div>
+
           <h1 class="post-title" data-hook="post-title" [innerHTML]="safeTitleHtml()"></h1>
 
           @if (article.subtitle) {
@@ -154,9 +171,9 @@
             </section>
           }
 
-          <section class="post-categories-section" aria-label="Categorías de la entrada">
+          <section class="post-categories-section" aria-label="Categorías de la entrada" [style]="categoryThemeVars()">
             <a [routerLink]="['/contenido/categories', article.category.slug]" class="post-cat-link">
-              {{ article.category.name }}
+              {{ categoryDisplayName() }}
             </a>
           </section>
 

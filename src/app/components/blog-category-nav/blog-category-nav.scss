@@ -39,11 +39,11 @@
 
   &:hover,
   &.active {
-    color: var(--nm-blue);
+    color: var(--cat-accent, var(--nm-blue));
   }
 
   &.active {
-    font-weight: 500;
+    font-weight: 600;
   }
 }
 
@@ -81,7 +81,7 @@
   &:hover,
   &.active {
     background: var(--nm-surface-soft);
-    color: var(--nm-blue);
+    color: var(--cat-accent, var(--nm-blue));
   }
 }
 

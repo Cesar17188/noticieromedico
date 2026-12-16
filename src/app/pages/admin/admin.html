@@ -1560,7 +1560,11 @@
 
             <div class="categories-stack">
               @for (cat of categories(); track cat.id; let first = $first; let last = $last) {
-                <div class="cat-admin-item" [class.is-hidden-home]="!cat.show_on_home">
+                <div
+                  class="cat-admin-item"
+                  [class.is-hidden-home]="!cat.show_on_home"
+                  [class.is-special-row]="isCategorySpecial(cat)"
+                >
                   <div class="cat-item-top">
                     <div class="order-controls">
                       <button
@@ -1590,6 +1594,9 @@
                         <span class="mini-badge" [class.on]="cat.show_on_home">
                           {{ cat.show_on_home ? 'Visible en inicio' : 'Oculta en inicio' }}
                         </span>
+                        @if (isCategorySpecial(cat)) {
+                          <span class="mini-badge special-on">Recuadro especial</span>
+                        }
                         <div class="limit-stepper" role="group" [attr.aria-label]="'Límite de entradas para ' + cat.name">
                           <span class="limit-stepper-label">Límite:</span>
                           <button
@@ -1630,6 +1637,22 @@
                             : cat.show_on_home
                               ? 'Ocultar en inicio'
                               : 'Mostrar en inicio'
+                        }}
+                      </button>
+                      <button
+                        type="button"
+                        class="row-action special-toggle-btn"
+                        [class.is-special-active]="isCategorySpecial(cat)"
+                        [disabled]="togglingCategorySpecialId() === cat.id"
+                        [title]="isCategorySpecial(cat) ? 'Quitar el recuadro verde de sección especial en el inicio' : 'Activar como sección especial con recuadro verde en el inicio'"
+                        (click)="onToggleCategorySpecial(cat)"
+                      >
+                        {{
+                          togglingCategorySpecialId() === cat.id
+                            ? 'Guardando...'
+                            : isCategorySpecial(cat)
+                              ? '✓ Sección especial'
+                              : 'Sección especial'
                         }}
                       </button>
                       <button

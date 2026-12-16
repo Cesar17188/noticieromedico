@@ -1771,6 +1771,17 @@
   opacity: 0.85;
 }
 
+.cat-admin-item.is-special-row {
+  border-left: 3.5px solid var(--nm-verde-clinico);
+}
+
+.mini-badge.special-on {
+  background: var(--nm-menta-suave);
+  color: var(--nm-petroleo);
+  border: 1px solid #b7dbd0;
+  font-weight: 600;
+}
+
 .row-action.home-vis-btn {
   border-color: var(--nm-blue);
   color: var(--nm-blue);
@@ -1780,6 +1791,29 @@
     border-color: var(--nm-blue);
     color: var(--nm-blue-navy);
     font-weight: 600;
+  }
+}
+
+.row-action.special-toggle-btn {
+  border-color: #b7dbd0;
+  color: var(--nm-petroleo);
+
+  &:hover:not(:disabled) {
+    border-color: var(--nm-verde-clinico);
+    color: var(--nm-verde-clinico);
+  }
+
+  &.is-special-active {
+    background: var(--nm-verde-clinico);
+    border-color: var(--nm-verde-clinico);
+    color: #ffffff;
+    font-weight: 600;
+
+    &:hover:not(:disabled) {
+      background: var(--nm-verde-clinico-dark);
+      border-color: var(--nm-verde-clinico-dark);
+      color: #ffffff;
+    }
   }
 }
 

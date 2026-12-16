@@ -3,35 +3,93 @@
   [initialSearch]="searchQuery()"
 />
 
-<div class="feed-page">
+<div
+  class="feed-page"
+  [attr.data-section-theme]="sectionTheme().key"
+  [style]="sectionThemeVars()"
+>
   <div class="nm-blog-container">
-    <!-- Cabecera contextual de categoría, etiqueta o búsqueda -->
+    <!-- Cabecera contextual de categoría, etiqueta, búsqueda o archivo general -->
     @if (activeCategory(); as cat) {
-      <header class="feed-context-header">
-        <h1>{{ cat.name | sentenceCase }}</h1>
-        @if (cat.description) {
-          <p>{{ cat.description }}</p>
-        }
-      </header>
+      @if (isSpecialSection()) {
+        <!-- Recuadro del índex con el tema específico para Especiales -->
+        <header class="feed-context-header is-special-box">
+          <div class="special-box-top">
+            <span class="special-kicker-badge">Sección Especial</span>
+            @if (activeCategorySlug() === 'especiales' && activeSpecialTopicLabel(); as topic) {
+              <span class="special-topic-pill">Tema destacado: {{ topic }}</span>
+            } @else if (activeCategorySlug() !== 'especiales') {
+              <span class="special-topic-pill">Especiales</span>
+            }
+          </div>
+
+          <h1 class="nm-section-wordmark section-page-title">
+            <span>{{ sectionTitleParts().lead }}</span>@if (sectionTitleParts().accent) {{{ ' ' }}<span class="title-accent">{{ sectionTitleParts().accent }}</span>}
+          </h1>
+
+          @if (cat.description) {
+            <p class="section-page-desc">{{ cat.description }}</p>
+          }
+
+          @if (specialThemeOptions().length > 0) {
+            <nav class="special-themes-nav" aria-label="Temas específicos de Especiales">
+              <a
+                [routerLink]="['/contenido/categories', 'especiales']"
+                class="special-theme-chip"
+                [class.active]="activeCategorySlug() === 'especiales'"
+              >
+                Todos los especiales
+              </a>
+              @for (opt of specialThemeOptions(); track opt.slug) {
+                <a
+                  [routerLink]="['/contenido/categories', opt.slug]"
+                  class="special-theme-chip"
+                  [class.active]="activeCategorySlug() === opt.slug"
+                >
+                  {{ opt.label }}
+                </a>
+              }
+            </nav>
+          }
+        </header>
+      } @else {
+        <header class="feed-context-header section-themed-header">
+          <h1 class="nm-section-wordmark section-page-title">
+            <span>{{ sectionTitleParts().lead }}</span>@if (sectionTitleParts().accent) {{{ ' ' }}<span class="title-accent">{{ sectionTitleParts().accent }}</span>}
+          </h1>
+          @if (cat.description) {
+            <p class="section-page-desc">{{ cat.description }}</p>
+          }
+        </header>
+      }
     } @else if (activeTag(); as tag) {
-      <header class="feed-context-header">
+      <header class="feed-context-header section-themed-header">
         <div class="context-row">
           <div>
             <span class="context-label">Etiqueta</span>
-            <h1>#{{ tag }}</h1>
+            <h1 class="nm-section-wordmark section-page-title">#{{ tag }}</h1>
           </div>
           <a routerLink="/contenido" class="clear-filter">Ver todas las entradas &times;</a>
         </div>
       </header>
     } @else if (searchQuery()) {
-      <header class="feed-context-header">
+      <header class="feed-context-header section-themed-header">
         <div class="context-row">
           <div>
             <span class="context-label">Resultados de Búsqueda</span>
-            <h1>"{{ searchQuery() }}"</h1>
+            <h1 class="nm-section-wordmark section-page-title">"{{ searchQuery() }}"</h1>
           </div>
           <a routerLink="/contenido" class="clear-filter">Limpiar búsqueda &times;</a>
         </div>
+      </header>
+    } @else {
+      <header class="feed-context-header section-themed-header">
+        <h1 class="nm-section-wordmark section-page-title">
+          <span>{{ sectionTitleParts().lead }}</span>@if (sectionTitleParts().accent) {{{ ' ' }}<span class="title-accent">{{ sectionTitleParts().accent }}</span>}
+        </h1>
+        <p class="section-page-desc">
+          Archivo completo de investigaciones, actualizaciones clínicas y publicaciones de Noticiero Médico.
+        </p>
       </header>
     }
 
@@ -62,7 +120,9 @@
               </div>
 
               <div class="featured-lead-body">
-                <span class="card-kicker">{{ lead.category.name | sentenceCase }}</span>
+                <span class="card-kicker" [style.color]="getCategoryAccentColor(lead.category)">
+                  {{ getCategoryDisplayLabel(lead.category) }}
+                </span>
                 <div class="card-meta-row">
                   <time [attr.datetime]="lead.published_at">{{ lead.published_at | esDate: 'full' }}</time>
                   <span aria-hidden="true">&middot;</span>
@@ -94,7 +154,9 @@
                     />
                   </div>
                   <div class="featured-large-body">
-                    <span class="card-kicker">{{ post.category.name | sentenceCase }}</span>
+                    <span class="card-kicker" [style.color]="getCategoryAccentColor(post.category)">
+                      {{ getCategoryDisplayLabel(post.category) }}
+                    </span>
                     <div class="card-meta-row">
                       <time [attr.datetime]="post.published_at">{{ post.published_at | esDate: 'full' }}</time>
                       <span aria-hidden="true">&middot;</span>
@@ -131,8 +193,11 @@
                     />
                   </div>
                   <div class="compact-archive-body">
-                    <span class="card-kicker compact-kicker">
-                      {{ post.category.name | sentenceCase }}
+                    <span
+                      class="card-kicker compact-kicker"
+                      [style.color]="getCategoryAccentColor(post.category)"
+                    >
+                      {{ getCategoryDisplayLabel(post.category) }}
                     </span>
                     <div class="card-meta-row compact-meta">
                       <time [attr.datetime]="post.published_at">{{ post.published_at | esDate: 'short' }}</time>

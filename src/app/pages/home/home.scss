@@ -39,6 +39,10 @@
   color: var(--nm-terracota);
 }
 
+.section-kicker {
+  color: var(--sec-accent, var(--nm-verde-clinico));
+}
+
 .card-headline-sm {
   margin: 0;
   font-family: var(--nm-font-display);
@@ -91,13 +95,11 @@
 }
 
 .section-headline-md {
-  margin: 0;
-  font-family: var(--nm-font-display);
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 32px;
-  letter-spacing: -0.2px;
-  color: var(--nm-blue-navy);
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.25px;
+  word-spacing: 0.04em;
+  font-weight: 700;
 }
 
 .section-sub-credit {
@@ -108,12 +110,12 @@
 .section-see-all {
   font-size: 14px;
   font-weight: 600;
-  color: var(--nm-blue);
+  color: var(--sec-accent, var(--nm-blue));
   white-space: nowrap;
   transition: color var(--nm-transition);
 
   &:hover {
-    color: var(--nm-blue-navy);
+    color: var(--sec-title, var(--nm-blue-navy));
   }
 }
 
@@ -390,11 +392,11 @@
   color: var(--nm-text-muted);
 }
 
-/* ========== 2. EVIDENCIA EN 3 MINUTOS + EDITORIAL PETRÓLEO ========== */
+/* ========== 2. EVIDENCIA EN 3 MINUTOS + EDITORIAL VERDE PETRÓLEO ========== */
 .evidence-section,
 .category-showcase-section {
-  border-top: 1px solid var(--nm-border);
-  padding-top: 32px;
+  border-top: 2px solid var(--sec-accent, var(--nm-verde-clinico));
+  padding-top: 28px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -425,10 +427,10 @@
   }
 
   &:hover {
-    border-color: var(--nm-blue);
+    border-color: var(--sec-accent, var(--nm-blue));
 
     .interactive-title {
-      color: var(--nm-blue);
+      color: var(--sec-accent, var(--nm-blue));
     }
   }
 }
@@ -459,23 +461,23 @@
   padding-top: 6px;
 }
 
-/* Tarjeta Editorial destacada en Petróleo (#123747) */
+/* Tarjeta Editorial destacada en Verde petróleo (#0E4D52) */
 .editorial-petroleo-card {
-  background: var(--nm-blue-navy);
+  background: var(--nm-verde-petroleo);
   color: #ffffff;
-  border: 1px solid var(--nm-blue-navy);
+  border: 1px solid var(--nm-verde-petroleo);
   border-radius: var(--nm-radius);
   padding: 16px;
   display: flex;
   flex-direction: column;
   height: 100%;
-  transition: border-color var(--nm-transition);
+  transition: border-color var(--nm-transition), background-color var(--nm-transition);
 
   &:hover {
-    border-color: var(--nm-blue);
+    border-color: var(--nm-petroleo);
 
     .editorial-petroleo-title {
-      color: var(--nm-blue-tint);
+      color: var(--nm-menta-suave);
     }
   }
 }
@@ -491,13 +493,14 @@
   background: rgba(255, 255, 255, 0.08);
 }
 
-.editorial-terracota-badge {
+.editorial-theme-badge {
   display: inline-flex;
   width: fit-content;
   border-radius: var(--nm-radius-sm);
-  background: var(--nm-terracota);
-  color: #ffffff;
-  padding: 3px 9px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(220, 239, 232, 0.35);
+  color: var(--nm-menta-suave);
+  padding: 3px 10px;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 16px;
@@ -528,20 +531,22 @@
 
 /* ========== 3. SECCIONES DINÁMICAS DE CATEGORÍAS ========== */
 .category-showcase-section.is-special {
-  background: var(--nm-blue-tint);
-  border: 1px solid #c3dfd6;
+  background: var(--nm-menta-suave);
+  border: 1px solid #b7dbd0;
+  border-top: 3px solid var(--nm-verde-clinico);
   border-radius: var(--nm-radius-md);
-  padding: 26px;
+  padding: 26px 28px;
 }
 
 .special-kicker-badge {
-  display: inline-block;
-  background: var(--nm-blue);
+  display: inline-flex;
+  align-items: center;
+  background: var(--nm-verde-clinico);
   color: #ffffff;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  padding: 3px 9px;
+  letter-spacing: 0.35px;
+  padding: 4px 10px;
   border-radius: var(--nm-radius-sm);
 }
 
@@ -606,6 +611,10 @@
     font-size: 32px;
     line-height: 38px;
     letter-spacing: -0.25px;
+  }
+
+  .section-headline-md {
+    font-size: 28px;
   }
 
   .hero-center-col,

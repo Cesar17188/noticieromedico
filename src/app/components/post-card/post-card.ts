@@ -5,6 +5,7 @@ import { EsDatePipe } from '../../pipes/es-date.pipe';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
+import { resolveSectionDisplayTitle, resolveSectionTheme } from '../../utils/section-theme';
 
 export type PostCardVariant = 'overlay' | 'editorial' | 'recent' | 'featured';
 
@@ -22,6 +23,18 @@ export class PostCardComponent {
   readonly variant = input<PostCardVariant>('editorial');
 
   protected readonly localLikes = signal<number | null>(null);
+
+  protected get categoryAccentColor(): string {
+    return resolveSectionTheme(this.post().category).accentColor;
+  }
+
+  protected get categorySoftBg(): string {
+    return resolveSectionTheme(this.post().category).softBg;
+  }
+
+  protected get categoryDisplayLabel(): string {
+    return resolveSectionDisplayTitle(this.post().category);
+  }
 
   protected get likesCount(): number {
     return this.localLikes() ?? this.post().likes_count;

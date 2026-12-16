@@ -249,6 +249,7 @@ export class AdminComponent implements OnInit {
   protected readonly catIsSpecial = signal(false);
   protected readonly savingCategory = signal(false);
   protected readonly togglingCategoryHomeId = signal<string | null>(null);
+  protected readonly togglingCategorySpecialId = signal<string | null>(null);
   protected readonly updatingCategoryLimitId = signal<string | null>(null);
   protected readonly categoryFeedback = signal<{ ok: boolean; message: string } | null>(null);
   protected readonly expandedFeaturedCategoryId = signal<string | null>(null);
@@ -1014,6 +1015,47 @@ export class AdminComponent implements OnInit {
       });
     } finally {
       this.togglingCategoryHomeId.set(null);
+    }
+  }
+
+  protected isCategorySpecial(cat: Category): boolean {
+    return Boolean(cat.is_special || cat.home_layout === 'special');
+  }
+
+  protected async onToggleCategorySpecial(cat: Category): Promise<void> {
+    const nextSpecial = !this.isCategorySpecial(cat);
+    this.togglingCategorySpecialId.set(cat.id);
+    this.categoryFeedback.set(null);
+    try {
+      const res = await this.blogService.setCategorySpecialMode(
+        cat.id,
+        nextSpecial,
+        cat.home_layout,
+      );
+      if (res.error) {
+        this.categoryFeedback.set({ ok: false, message: res.error });
+        return;
+      }
+
+      this.categories.update((list) =>
+        list.map((item) =>
+          item.id === cat.id
+            ? { ...item, is_special: nextSpecial, home_layout: res.nextLayout }
+            : item,
+        ),
+      );
+      if (this.editingCategoryId() === cat.id) {
+        this.catIsSpecial.set(nextSpecial);
+        this.catLayout.set(res.nextLayout);
+      }
+      this.categoryFeedback.set({
+        ok: true,
+        message: nextSpecial
+          ? `«${cat.name}» ahora se mostrará con el recuadro verde de Sección Especial en el inicio.`
+          : `Se desactivó el recuadro de Sección Especial para «${cat.name}».`,
+      });
+    } finally {
+      this.togglingCategorySpecialId.set(null);
     }
   }
 

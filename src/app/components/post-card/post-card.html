@@ -134,8 +134,10 @@
         <a
           [routerLink]="['/contenido/categories', post().category.slug]"
           class="meta-cat-chip"
+          [style.color]="categoryAccentColor"
+          [style.background]="categorySoftBg"
         >
-          {{ post().category.name | sentenceCase }}
+          {{ categoryDisplayLabel }}
         </a>
       </div>
 

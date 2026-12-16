@@ -7,12 +7,19 @@
 :root {
   /* Paleta oficial Editorial Health System */
   --nm-petroleo: #123747;
+  --nm-verde-petroleo: #0e4d52;
+  --nm-verde-petroleo-soft: #e6f1f1;
+  --nm-verde-petroleo-border: #b8d4d6;
   --nm-verde-clinico: #086b69;
   --nm-verde-clinico-dark: #065250;
   --nm-menta-suave: #dcefe8;
   --nm-marfil-calido: #faf7f1;
   --nm-azul-innovacion: #235b88;
+  --nm-azul-innovacion-soft: #ebf2f8;
+  --nm-azul-innovacion-border: #c4d8e8;
   --nm-terracota: #b24e39;
+  --nm-terracota-soft: #faf0ed;
+  --nm-terracota-border: #e6c4ba;
   --nm-error: #ba1a1a;
 
   /* Superficies y bordes (tonal layering + hairline rules) */
@@ -107,6 +114,21 @@ select {
   max-width: var(--nm-blog-width);
   margin-inline: auto;
   padding-inline: clamp(20px, 3vw, 48px);
+}
+
+/* Tipografía estandarizada de títulos de sección (idéntica a la cabecera "Noticiero Médico") */
+.nm-section-wordmark {
+  margin: 0;
+  font-family: var(--nm-font-display);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.25px;
+  word-spacing: 0.04em;
+  color: var(--sec-title, var(--nm-petroleo));
+
+  .title-accent {
+    color: var(--sec-title-accent, var(--nm-verde-clinico));
+  }
 }
 
 /* ============================================================================

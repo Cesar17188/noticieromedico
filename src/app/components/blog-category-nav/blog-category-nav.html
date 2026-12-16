@@ -20,9 +20,10 @@
                 [routerLink]="['/contenido/categories', cat.slug]"
                 class="cat-link"
                 [class.active]="activeCategorySlug() === cat.slug"
+                [style.--cat-accent]="getCategoryAccent(cat)"
                 (click)="closeMore()"
               >
-                {{ cat.name }}
+                {{ getCategoryLabel(cat) }}
               </a>
             </li>
           }
@@ -49,9 +50,10 @@
                         [routerLink]="['/contenido/categories', extra.slug]"
                         class="dropdown-link"
                         [class.active]="activeCategorySlug() === extra.slug"
+                        [style.--cat-accent]="getCategoryAccent(extra)"
                         (click)="closeMore()"
                       >
-                        {{ extra.name }}
+                        {{ getCategoryLabel(extra) }}
                       </a>
                     </li>
                   }

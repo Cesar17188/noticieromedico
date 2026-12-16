@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Category } from '../../models/blog.models';
 import { BlogService } from '../../services/blog.service';
+import { resolveSectionDisplayTitle, resolveSectionTheme } from '../../utils/section-theme';
 
 @Component({
   selector: 'app-blog-category-nav',
@@ -46,6 +47,14 @@ export class BlogCategoryNavComponent {
         this.searchOpen.set(true);
       }
     });
+  }
+
+  protected getCategoryAccent(cat: Category): string {
+    return resolveSectionTheme(cat).accentColor;
+  }
+
+  protected getCategoryLabel(cat: Category): string {
+    return resolveSectionDisplayTitle(cat);
   }
 
   protected toggleMore(): void {

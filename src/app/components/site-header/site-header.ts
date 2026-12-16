@@ -6,11 +6,13 @@ import { filter } from 'rxjs';
 import { Category } from '../../models/blog.models';
 import { BlogService } from '../../services/blog.service';
 import { SupabaseService } from '../../services/supabase.service';
+import { resolveSectionTheme } from '../../utils/section-theme';
 
 interface PrimaryMenuItem {
   label: string;
   commands: string[];
   exact?: boolean;
+  accentColor?: string;
 }
 
 @Component({
@@ -116,7 +118,7 @@ export class SiteHeaderComponent implements OnInit {
   }
 
   private buildMenuItems(categories: Category[]): PrimaryMenuItem[] {
-    return [
+    const items: PrimaryMenuItem[] = [
       { label: 'Inicio', commands: ['/'], exact: true },
       {
         label: 'Gremiales',
@@ -150,10 +152,14 @@ export class SiteHeaderComponent implements OnInit {
       },
       { label: 'Ediciones Anteriores', commands: ['/contenido'], exact: true },
     ];
+    return items.map((item) => ({
+      ...item,
+      accentColor: resolveSectionTheme({ name: item.label, slug: item.commands[1] ?? '' }).accentColor,
+    }));
   }
 
   private buildSecondaryMenuItems(categories: Category[]): PrimaryMenuItem[] {
-    return [
+    const items: PrimaryMenuItem[] = [
       {
         label: 'Noticias',
         commands: ['/contenido/categories', this.resolveCategorySlug(categories, 'Noticias', 'noticias')],
@@ -176,6 +182,10 @@ export class SiteHeaderComponent implements OnInit {
       { label: 'Quienes somos', commands: ['/quienes-somos'] },
       { label: 'Contacto', commands: ['/contacto'] },
     ];
+    return items.map((item) => ({
+      ...item,
+      accentColor: resolveSectionTheme({ name: item.label, slug: item.commands[1] ?? '' }).accentColor,
+    }));
   }
 
   protected toggleMobileMenu(): void {

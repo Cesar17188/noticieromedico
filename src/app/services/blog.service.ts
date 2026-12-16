@@ -726,6 +726,41 @@ export class BlogService {
     return {};
   }
 
+  /**
+   * Activa o desactiva el modo "Sección especial" (recuadro verde de Especiales en el inicio)
+   * sincronizando `is_special` y `home_layout`.
+   */
+  async setCategorySpecialMode(
+    categoryId: string,
+    isSpecial: boolean,
+    currentLayout: HomeSectionLayout = 'grid-3',
+  ): Promise<{ nextLayout: HomeSectionLayout; error?: string }> {
+    const nextLayout: HomeSectionLayout = isSpecial
+      ? 'special'
+      : currentLayout === 'special'
+        ? 'grid-3'
+        : currentLayout;
+
+    if (this.supabase.client) {
+      const { error } = await this.supabase.client
+        .from('categories')
+        .update({ is_special: isSpecial, home_layout: nextLayout })
+        .eq('id', categoryId);
+      if (error) return { nextLayout, error: error.message };
+      this.invalidateCaches();
+      this._catalogRevision.update((v) => v + 1);
+      return { nextLayout };
+    }
+
+    this.localCategories = this.localCategories.map((c) =>
+      c.id === categoryId ? { ...c, is_special: isSpecial, home_layout: nextLayout } : c,
+    );
+    this.saveLocalCategories();
+    this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+    return { nextLayout };
+  }
+
   /* ========================================================================
    * ENTRADAS DE BLOG (LECTURA, DESTACADOS, RELACIONADOS Y CRUD)
    * ======================================================================== */

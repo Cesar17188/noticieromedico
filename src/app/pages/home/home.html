@@ -17,8 +17,8 @@
               </div>
 
               <div class="hero-lead-body">
-                <span class="kicker kicker-innovacion">
-                  {{ lead.category.name | sentenceCase }}
+                <span class="kicker" [style.color]="getCategoryAccentColor(lead.category)">
+                  {{ getCategoryDisplayLabel(lead.category) }}
                 </span>
                 <div class="hero-lead-meta meta-line">
                   <time [attr.datetime]="lead.published_at">{{ lead.published_at | esDate: 'full' }}</time>
@@ -87,7 +87,9 @@
                       [alt]="secPost.title | stripHtml"
                     />
                   </div>
-                  <span class="kicker kicker-verde">{{ secPost.category.name | sentenceCase }}</span>
+                  <span class="kicker" [style.color]="getCategoryAccentColor(secPost.category)">
+                    {{ getCategoryDisplayLabel(secPost.category) }}
+                  </span>
                   <div class="hero-lead-meta meta-line">
                     <time [attr.datetime]="secPost.published_at">{{ secPost.published_at | esDate: 'full' }}</time>
                     <span aria-hidden="true">&middot;</span>
@@ -126,10 +128,12 @@
         </section>
       }
 
-      <!-- 2. SECCIÓN: EVIDENCIA EN 3 MINUTOS + TARJETA EDITORIAL PETRÓLEO -->
+      <!-- 2. SECCIÓN: EVIDENCIA EN 3 MINUTOS + TARJETA EDITORIAL VERDE PETRÓLEO -->
       <section class="evidence-section" aria-label="Evidencia en 3 Minutos">
         <div class="section-head-row">
-          <h2 class="section-headline-md">Evidencia en 3 Minutos</h2>
+          <h2 class="nm-section-wordmark section-headline-md">
+            Evidencia en <span class="title-accent">3 Minutos</span>
+          </h2>
           <a routerLink="/contenido" class="section-see-all">Ver toda la sección &rarr;</a>
         </div>
 
@@ -143,7 +147,9 @@
                     [alt]="ev1.title | stripHtml"
                   />
                 </div>
-                <span class="kicker kicker-verde">{{ ev1.category.name | sentenceCase }}</span>
+                <span class="kicker" [style.color]="getCategoryAccentColor(ev1.category)">
+                  {{ getCategoryDisplayLabel(ev1.category) }}
+                </span>
                 <div class="hero-lead-meta meta-line">
                   <time [attr.datetime]="ev1.published_at">{{ ev1.published_at | esDate: 'full' }}</time>
                   <span aria-hidden="true">&middot;</span>
@@ -163,7 +169,9 @@
                     [alt]="ev2.title | stripHtml"
                   />
                 </div>
-                <span class="kicker kicker-terracota">{{ ev2.category.name | sentenceCase }}</span>
+                <span class="kicker" [style.color]="getCategoryAccentColor(ev2.category)">
+                  {{ getCategoryDisplayLabel(ev2.category) }}
+                </span>
                 <div class="hero-lead-meta meta-line">
                   <time [attr.datetime]="ev2.published_at">{{ ev2.published_at | esDate: 'full' }}</time>
                   <span aria-hidden="true">&middot;</span>
@@ -183,7 +191,7 @@
                     [alt]="ed.title | stripHtml"
                   />
                 </div>
-                <span class="editorial-terracota-badge">{{ ed.category.name | sentenceCase }}</span>
+                <span class="editorial-theme-badge">{{ getCategoryDisplayLabel(ed.category) }}</span>
                 <div class="hero-lead-meta editorial-petroleo-meta">
                   <time [attr.datetime]="ed.published_at">{{ ed.published_at | esDate: 'full' }}</time>
                   <span aria-hidden="true">&middot;</span>
@@ -200,15 +208,19 @@
       @for (sec of sections(); track sec.category.id) {
         <section
           class="category-showcase-section"
-          [class.is-special]="sec.category.home_layout === 'special' || sec.category.is_special"
+          [class.is-special]="sec.theme.isSpecial"
+          [attr.data-section-theme]="sec.theme.key"
+          [style]="sec.themeVars"
         >
           <div class="section-head-row">
             <div class="section-title-cluster">
-              @if (sec.category.is_special || sec.category.home_layout === 'special') {
+              @if (sec.theme.isSpecial) {
                 <span class="special-kicker-badge">Sección Especial</span>
               }
-              <h2 class="section-headline-md">{{ sec.category.name | sentenceCase }}</h2>
-              @if (sec.category.section_subtitle) {
+              <h2 class="nm-section-wordmark section-headline-md">
+                <span>{{ sec.titleParts.lead }}</span>@if (sec.titleParts.accent) {{{ ' ' }}<span class="title-accent">{{ sec.titleParts.accent }}</span>}
+              </h2>
+              @if (sec.category.section_subtitle && sec.category.section_subtitle.trim().toLowerCase() !== sec.displayTitle.trim().toLowerCase()) {
                 <span class="section-sub-credit">{{ sec.category.section_subtitle | sentenceCase }}</span>
               }
             </div>
@@ -236,7 +248,7 @@
                         loading="lazy"
                       />
                     </div>
-                    <span class="kicker kicker-verde">{{ post.category.name | sentenceCase }}</span>
+                    <span class="kicker section-kicker">{{ getCategoryDisplayLabel(post.category) }}</span>
                     <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                     <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
                     <span class="meta-line card-meta-bottom">
@@ -248,7 +260,7 @@
             </div>
           } @else {
             <div class="section-empty-card">
-              <p>Próximamente nuevas publicaciones en <strong>{{ sec.category.name | sentenceCase }}</strong>.</p>
+              <p>Próximamente nuevas publicaciones en <strong>{{ sec.displayTitle }}</strong>.</p>
             </div>
           }
         </section>

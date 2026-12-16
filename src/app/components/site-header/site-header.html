@@ -261,6 +261,7 @@
                 [routerLink]="item.commands"
                 routerLinkActive="active"
                 [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                [style.--nav-accent]="item.accentColor"
                 (click)="closeMobileMenu()"
               >
                 {{ item.label }}
@@ -279,6 +280,7 @@
             [routerLink]="item.commands"
             routerLinkActive="active"
             [routerLinkActiveOptions]="{ exact: !!item.exact }"
+            [style.--nav-accent]="item.accentColor"
             (click)="closeMobileMenu()"
           >
             {{ item.label }}

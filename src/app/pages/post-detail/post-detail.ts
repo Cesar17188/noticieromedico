@@ -16,6 +16,11 @@ import {
 import { StripHtmlPipe, stripHtml } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 import { SupabaseService } from '../../services/supabase.service';
+import {
+  buildSectionThemeVars,
+  resolveSectionDisplayTitle,
+  resolveSectionTheme,
+} from '../../utils/section-theme';
 
 @Component({
   selector: 'app-post-detail',
@@ -63,6 +68,18 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   protected readonly commentContent = signal('');
   protected readonly submittingComment = signal(false);
   protected readonly commentSuccess = signal('');
+
+  protected readonly categoryTheme = computed(() =>
+    resolveSectionTheme(this.post()?.category),
+  );
+
+  protected readonly categoryThemeVars = computed<Record<string, string>>(() =>
+    buildSectionThemeVars(this.post()?.category),
+  );
+
+  protected readonly categoryDisplayName = computed<string>(() =>
+    resolveSectionDisplayTitle(this.post()?.category),
+  );
 
   protected readonly safeTitleHtml = computed<SafeHtml>(() =>
     this.sanitizer.bypassSecurityTrustHtml(normalizeHtmlSentenceCase(this.post()?.title ?? '')),
