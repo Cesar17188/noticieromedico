@@ -671,6 +671,61 @@ export class BlogService {
     return {};
   }
 
+  /**
+   * Activa o desactiva directamente la visibilidad de una categoría/sección en la portada.
+   */
+  async setCategoryHomeVisibility(
+    categoryId: string,
+    showOnHome: boolean,
+  ): Promise<{ error?: string }> {
+    if (this.supabase.client) {
+      const { error } = await this.supabase.client
+        .from('categories')
+        .update({ show_on_home: showOnHome })
+        .eq('id', categoryId);
+      if (error) return { error: error.message };
+      this.invalidateCaches();
+      this._catalogRevision.update((v) => v + 1);
+      return {};
+    }
+
+    this.localCategories = this.localCategories.map((c) =>
+      c.id === categoryId ? { ...c, show_on_home: showOnHome } : c,
+    );
+    this.saveLocalCategories();
+    this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+    return {};
+  }
+
+  /**
+   * Ajusta directamente el límite de entradas visibles en portada para una categoría (1 a 12).
+   */
+  async setCategoryHomePostsLimit(
+    categoryId: string,
+    limit: number,
+  ): Promise<{ error?: string }> {
+    const cleanLimit = Math.max(1, Math.min(12, Math.round(limit)));
+    if (this.supabase.client) {
+      const { error } = await this.supabase.client
+        .from('categories')
+        .update({ home_posts_limit: cleanLimit })
+        .eq('id', categoryId);
+      if (error) return { error: error.message };
+      this.invalidateCaches();
+      this._catalogRevision.update((v) => v + 1);
+      return {};
+    }
+
+    this.localCategories = this.localCategories.map((c) =>
+      c.id === categoryId ? { ...c, home_posts_limit: cleanLimit } : c,
+    );
+    this.saveLocalCategories();
+    this.invalidateCaches();
+    this._catalogRevision.update((v) => v + 1);
+    return {};
+  }
+
   /* ========================================================================
    * ENTRADAS DE BLOG (LECTURA, DESTACADOS, RELACIONADOS Y CRUD)
    * ======================================================================== */

@@ -3,33 +3,7 @@
     <!-- Encabezado principal del Módulo Administrador -->
     <header class="admin-header">
       <div>
-        <span class="kicker">Módulo de Administrador &middot; Noticiero Médico</span>
         <h1>Gestión Editorial y Visual del Blog</h1>
-      </div>
-
-      <div class="header-right">
-        <div
-          class="status-pill"
-          [class.connected]="supabase.connectionState() === 'connected'"
-          [class.error]="supabase.connectionState() === 'error'"
-        >
-          <span class="status-dot"></span>
-          @switch (supabase.connectionState()) {
-            @case ('connected') {
-              Conectado a Supabase
-            }
-            @case ('checking') {
-              Verificando conexión...
-            }
-            @case ('error') {
-              Sin conexión con Supabase
-            }
-            @default {
-              Modo demostración local
-            }
-          }
-        </div>
-        <a routerLink="/" class="nm-btn-outline btn-compact">Ver blog en vivo &rarr;</a>
       </div>
     </header>
 
@@ -106,18 +80,6 @@
         </section>
       }
     } @else {
-      @if (supabase.isAuthenticated()) {
-        <div class="session-bar">
-          <div class="session-info">
-            <span>Sesión activa: <strong>{{ supabase.user()?.email }}</strong></span>
-            <span class="role-badge">{{ supabase.role() }}</span>
-          </div>
-          <button type="button" class="nm-btn-outline btn-compact" (click)="onLogout()">
-            Cerrar sesión
-          </button>
-        </div>
-      }
-
       <!-- Pestañas del Módulo Administrador (filtradas por rol RBAC) -->
       <nav class="admin-tabs" aria-label="Secciones de administración">
         <button
@@ -1588,13 +1550,17 @@
           <section class="panel-card">
             <h2>Secciones de la portada y entradas destacadas</h2>
             <p class="muted-desc">
-              Reordena las secciones con las flechas &uarr;&darr; y pulsa <strong>Destacadas</strong>
-              para elegir qué entradas aparecen fijadas primero en cada categoría.
+              Reordena las secciones con las flechas &uarr;&darr;, activa o desactiva su visibilidad en
+              el inicio con 1 clic y pulsa <strong>Destacadas</strong> para fijar entradas en cada categoría.
             </p>
+
+            @if (categoryFeedback(); as cfb) {
+              <div class="feedback-banner" [class.error]="!cfb.ok">{{ cfb.message }}</div>
+            }
 
             <div class="categories-stack">
               @for (cat of categories(); track cat.id; let first = $first; let last = $last) {
-                <div class="cat-admin-item">
+                <div class="cat-admin-item" [class.is-hidden-home]="!cat.show_on_home">
                   <div class="cat-item-top">
                     <div class="order-controls">
                       <button
@@ -1618,17 +1584,54 @@
                     </div>
 
                     <div class="cat-item-info">
-                      <strong>{{ cat.name }}</strong>
+                      <strong>{{ cat.name | sentenceCase }}</strong>
                       <div class="cat-badges">
                         <span class="mini-badge">{{ getLayoutLabel(cat.home_layout) }}</span>
                         <span class="mini-badge" [class.on]="cat.show_on_home">
                           {{ cat.show_on_home ? 'Visible en inicio' : 'Oculta en inicio' }}
                         </span>
-                        <span class="mini-badge">Límite: {{ cat.home_posts_limit }}</span>
+                        <div class="limit-stepper" role="group" [attr.aria-label]="'Límite de entradas para ' + cat.name">
+                          <span class="limit-stepper-label">Límite:</span>
+                          <button
+                            type="button"
+                            class="limit-step-btn"
+                            title="Disminuir límite de entradas"
+                            [disabled]="cat.home_posts_limit <= 1 || updatingCategoryLimitId() === cat.id"
+                            (click)="onAdjustCategoryLimit(cat, -1)"
+                          >
+                            &minus;
+                          </button>
+                          <strong class="limit-step-val">{{ cat.home_posts_limit }}</strong>
+                          <button
+                            type="button"
+                            class="limit-step-btn"
+                            title="Aumentar límite de entradas"
+                            [disabled]="cat.home_posts_limit >= 12 || updatingCategoryLimitId() === cat.id"
+                            (click)="onAdjustCategoryLimit(cat, 1)"
+                          >
+                            +
+                          </button>
+                        </div>
                       </div>
                     </div>
 
                     <div class="cat-item-actions">
+                      <button
+                        type="button"
+                        class="row-action home-vis-btn"
+                        [class.is-visible]="cat.show_on_home"
+                        [disabled]="togglingCategoryHomeId() === cat.id"
+                        [title]="cat.show_on_home ? 'Quitar esta sección del inicio' : 'Hacer visible esta sección en el inicio'"
+                        (click)="onToggleCategoryHomeVisibility(cat)"
+                      >
+                        {{
+                          togglingCategoryHomeId() === cat.id
+                            ? 'Guardando...'
+                            : cat.show_on_home
+                              ? 'Ocultar en inicio'
+                              : 'Mostrar en inicio'
+                        }}
+                      </button>
                       <button
                         type="button"
                         class="row-action primary"

@@ -1,5 +1,60 @@
-<header class="site-header">
-  <div class="nm-site-container header-shell">
+<header class="site-header" [class.is-admin-header]="isAdminRoute()">
+  @if (isAdminRoute()) {
+    <!-- HEADER EXCLUSIVO DEL MÓDULO DE ADMINISTRADOR -->
+    <div class="nm-site-container admin-header-shell">
+      <div class="admin-brand-col">
+        <a routerLink="/admin" class="brand-lockup">
+          <span class="brand-wordmark-row">
+            <span class="brand-wordmark">
+              Noticiero <span class="brand-accent">Médico</span>
+            </span>
+            <span class="admin-module-pill">Módulo de Administrador</span>
+          </span>
+          <span class="brand-subtitle">Primera Revista Ecuatoriana Dedicada a la Salud y Ciencia Médica</span>
+        </a>
+      </div>
+
+      <div class="admin-header-actions">
+        <div
+          class="hdr-status-pill"
+          [class.connected]="supabase.connectionState() === 'connected'"
+          [class.error]="supabase.connectionState() === 'error'"
+        >
+          <span class="hdr-status-dot"></span>
+          @switch (supabase.connectionState()) {
+            @case ('connected') {
+              Conectado a Supabase
+            }
+            @case ('checking') {
+              Verificando conexión...
+            }
+            @case ('error') {
+              Sin conexión
+            }
+            @default {
+              Modo local
+            }
+          }
+        </div>
+
+        @if (supabase.isAuthenticated()) {
+          <div class="hdr-user-chip">
+            <span class="hdr-user-email">{{ supabase.user()?.email }}</span>
+            <span class="hdr-role-badge">{{ supabase.role() }}</span>
+          </div>
+        }
+
+        <a routerLink="/" class="pill-btn pill-outline">Ver blog en vivo &rarr;</a>
+
+        @if (supabase.isAuthenticated()) {
+          <button type="button" class="pill-btn pill-petroleo" (click)="onAdminLogout()">
+            Cerrar sesión
+          </button>
+        }
+      </div>
+    </div>
+  } @else {
+    <div class="nm-site-container header-shell">
     <!-- Fila superior: Identidad + botón desplegable de suscripción | acceso de usuario -->
     <div class="header-top-row">
       <div class="header-left-col">
@@ -250,22 +305,23 @@
         <span>Buscar</span>
       </button>
 
-      @if (searchOpen()) {
-        <form class="header-search-bar" (ngSubmit)="onSearchSubmit()">
-          <input
-            type="search"
-            name="q"
-            placeholder="Buscar artículos clínicos, especialidades, autores o temas..."
-            [ngModel]="searchTerm()"
-            (ngModelChange)="searchTerm.set($event)"
-            autofocus
-          />
-          <button type="submit" class="pill-btn pill-primary">Buscar</button>
-          <button type="button" class="pill-btn pill-outline" (click)="toggleSearch()">Cerrar</button>
-        </form>
-      }
+        @if (searchOpen()) {
+          <form class="header-search-bar" (ngSubmit)="onSearchSubmit()">
+            <input
+              type="search"
+              name="q"
+              placeholder="Buscar artículos clínicos, especialidades, autores o temas..."
+              [ngModel]="searchTerm()"
+              (ngModelChange)="searchTerm.set($event)"
+              autofocus
+            />
+            <button type="submit" class="pill-btn pill-primary">Buscar</button>
+            <button type="button" class="pill-btn pill-outline" (click)="toggleSearch()">Cerrar</button>
+          </form>
+        }
+      </div>
     </div>
-  </div>
+  }
 </header>
 
 <!-- DIÁLOGO MODAL: INICIAR SESIÓN / SIGN UP (CORREO Y GOOGLE) -->

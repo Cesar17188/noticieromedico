@@ -556,6 +556,23 @@
   }
 }
 
+.section-empty-card {
+  background: var(--nm-marfil-calido);
+  border: 1px solid var(--nm-border);
+  border-radius: var(--nm-radius);
+  padding: 20px 24px;
+  color: var(--nm-text-muted);
+  font-size: 14.5px;
+
+  p {
+    margin: 0;
+  }
+
+  strong {
+    color: var(--nm-blue-navy);
+  }
+}
+
 .archive-cta {
   text-align: center;
   padding-top: 8px;

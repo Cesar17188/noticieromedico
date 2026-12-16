@@ -248,6 +248,8 @@ export class AdminComponent implements OnInit {
   protected readonly catIsPrimaryNav = signal(true);
   protected readonly catIsSpecial = signal(false);
   protected readonly savingCategory = signal(false);
+  protected readonly togglingCategoryHomeId = signal<string | null>(null);
+  protected readonly updatingCategoryLimitId = signal<string | null>(null);
   protected readonly categoryFeedback = signal<{ ok: boolean; message: string } | null>(null);
   protected readonly expandedFeaturedCategoryId = signal<string | null>(null);
 
@@ -985,6 +987,65 @@ export class AdminComponent implements OnInit {
   protected async moveCategory(cat: Category, dir: 'up' | 'down'): Promise<void> {
     await this.blogService.moveCategoryOrder(cat.id, dir);
     await this.refreshAll();
+  }
+
+  protected async onToggleCategoryHomeVisibility(cat: Category): Promise<void> {
+    const nextVisible = !cat.show_on_home;
+    this.togglingCategoryHomeId.set(cat.id);
+    this.categoryFeedback.set(null);
+    try {
+      const res = await this.blogService.setCategoryHomeVisibility(cat.id, nextVisible);
+      if (res.error) {
+        this.categoryFeedback.set({ ok: false, message: res.error });
+        return;
+      }
+
+      this.categories.update((list) =>
+        list.map((item) => (item.id === cat.id ? { ...item, show_on_home: nextVisible } : item)),
+      );
+      if (this.editingCategoryId() === cat.id) {
+        this.catShowOnHome.set(nextVisible);
+      }
+      this.categoryFeedback.set({
+        ok: true,
+        message: nextVisible
+          ? `La sección «${cat.name}» ahora es visible en el inicio.`
+          : `Se quitó la visibilidad de «${cat.name}» en el inicio.`,
+      });
+    } finally {
+      this.togglingCategoryHomeId.set(null);
+    }
+  }
+
+  protected async onAdjustCategoryLimit(cat: Category, delta: number): Promise<void> {
+    const current = Number(cat.home_posts_limit) || 3;
+    const nextLimit = Math.max(1, Math.min(12, current + delta));
+    if (nextLimit === current) return;
+
+    this.updatingCategoryLimitId.set(cat.id);
+    this.categoryFeedback.set(null);
+    try {
+      const res = await this.blogService.setCategoryHomePostsLimit(cat.id, nextLimit);
+      if (res.error) {
+        this.categoryFeedback.set({ ok: false, message: res.error });
+        return;
+      }
+
+      this.categories.update((list) =>
+        list.map((item) =>
+          item.id === cat.id ? { ...item, home_posts_limit: nextLimit } : item,
+        ),
+      );
+      if (this.editingCategoryId() === cat.id) {
+        this.catLimit.set(nextLimit);
+      }
+      this.categoryFeedback.set({
+        ok: true,
+        message: `Límite de «${cat.name}» actualizado a ${nextLimit} ${nextLimit === 1 ? 'entrada' : 'entradas'} en portada.`,
+      });
+    } finally {
+      this.updatingCategoryLimitId.set(null);
+    }
   }
 
   protected async toggleFeaturedPanel(categoryId: string): Promise<void> {

@@ -1,6 +1,8 @@
-import { Component, HostListener, OnInit, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter } from 'rxjs';
 import { Category } from '../../models/blog.models';
 import { BlogService } from '../../services/blog.service';
 import { SupabaseService } from '../../services/supabase.service';
@@ -20,9 +22,12 @@ interface PrimaryMenuItem {
 })
 export class SiteHeaderComponent implements OnInit {
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly blogService = inject(BlogService);
   protected readonly supabase = inject(SupabaseService);
   protected readonly settings = this.blogService.siteSettings;
+
+  protected readonly isAdminRoute = signal<boolean>(this.router.url.startsWith('/admin'));
 
   protected readonly menuItems = signal<PrimaryMenuItem[]>(this.buildMenuItems([]));
   protected readonly secondaryMenuItems = signal<PrimaryMenuItem[]>(
@@ -56,10 +61,25 @@ export class SiteHeaderComponent implements OnInit {
 
   constructor() {
     this.regenerateChallenge();
+
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((e) => {
+        this.isAdminRoute.set(e.urlAfterRedirects.startsWith('/admin'));
+      });
+
     effect(() => {
       this.blogService.catalogRevision();
       void this.loadNavCategories();
     });
+  }
+
+  protected async onAdminLogout(): Promise<void> {
+    await this.supabase.signOut();
+    await this.router.navigate(['/']);
   }
 
   private regenerateChallenge(): void {

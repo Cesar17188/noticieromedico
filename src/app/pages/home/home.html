@@ -217,34 +217,40 @@
             </a>
           </div>
 
-          <div
-            class="category-cards-grid"
-            [class.cols-2]="sec.category.home_layout === 'grid-2' || sec.category.home_layout === 'editorial'"
-          >
-            @for (post of sec.posts; track post.id; let isOdd = $odd) {
-              <article
-                class="stitch-card"
-                [class.surface-white]="!isOdd"
-                [class.surface-marfil]="isOdd"
-              >
-                <a [routerLink]="['/post', post.slug]" class="stitch-card-link">
-                  <div class="stitch-card-media">
-                    <img
-                      [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
-                      [alt]="post.title | stripHtml"
-                      loading="lazy"
-                    />
-                  </div>
-                  <span class="kicker kicker-verde">{{ post.category.name | sentenceCase }}</span>
-                  <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
-                  <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
-                  <span class="meta-line card-meta-bottom">
-                    {{ post.published_at | esDate: 'short' }} &middot; {{ post.reading_time_minutes }} min de lectura
-                  </span>
-                </a>
-              </article>
-            }
-          </div>
+          @if (sec.posts.length > 0) {
+            <div
+              class="category-cards-grid"
+              [class.cols-2]="sec.category.home_layout === 'grid-2' || sec.category.home_layout === 'editorial'"
+            >
+              @for (post of sec.posts; track post.id; let isOdd = $odd) {
+                <article
+                  class="stitch-card"
+                  [class.surface-white]="!isOdd"
+                  [class.surface-marfil]="isOdd"
+                >
+                  <a [routerLink]="['/post', post.slug]" class="stitch-card-link">
+                    <div class="stitch-card-media">
+                      <img
+                        [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
+                        [alt]="post.title | stripHtml"
+                        loading="lazy"
+                      />
+                    </div>
+                    <span class="kicker kicker-verde">{{ post.category.name | sentenceCase }}</span>
+                    <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
+                    <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
+                    <span class="meta-line card-meta-bottom">
+                      {{ post.published_at | esDate: 'short' }} &middot; {{ post.reading_time_minutes }} min de lectura
+                    </span>
+                  </a>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="section-empty-card">
+              <p>Próximamente nuevas publicaciones en <strong>{{ sec.category.name | sentenceCase }}</strong>.</p>
+            </div>
+          }
         </section>
       }
 

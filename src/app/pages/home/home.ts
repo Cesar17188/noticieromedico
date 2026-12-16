@@ -172,7 +172,7 @@ export class HomeComponent {
         })),
       );
 
-      this.sections.set(loaded.filter((sec) => sec.posts.length > 0));
+      this.sections.set(loaded);
     } finally {
       this.loading.set(false);
     }
