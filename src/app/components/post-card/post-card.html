@@ -70,39 +70,53 @@
     </a>
 
     <div class="recent-body">
+      <a
+        [routerLink]="['/contenido/categories', post().category.slug]"
+        class="recent-kicker"
+        [style.color]="categoryAccentColor"
+      >
+        {{ categoryDisplayLabel }}
+      </a>
+
       <a [routerLink]="['/post', post().slug]" class="recent-title">
         {{ post().title | stripHtml | sentenceCase }}
       </a>
 
       <div class="recent-footer">
+        <div class="footer-date-time">
+          <time [attr.datetime]="post().published_at">{{ post().published_at | esDate: 'short' }}</time>
+          <span aria-hidden="true">&middot;</span>
+          <span>{{ post().reading_time_minutes }} min</span>
+        </div>
+
         <div class="stats-left">
-          <span class="stat-item" title="Visualizaciones">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <span class="stat-item" [attr.title]="post().views_count + ' visualizaciones'">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
               <circle cx="12" cy="12" r="3" />
             </svg>
-            {{ post().views_count }}
+            {{ post().views_count | number }}
           </span>
-          <span class="stat-item" title="Comentarios">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <button
+            type="button"
+            class="like-btn light"
+            [class.liked]="isLiked"
+            aria-label="Me gusta"
+            [attr.title]="likesCount + ' me gusta'"
+            (click)="onToggleLike($event)"
+          >
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" [attr.fill]="isLiked ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+            <span>{{ likesCount | number }}</span>
+          </button>
+          <span class="stat-item" [attr.title]="post().comments_count + ' comentarios'">
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
-            {{ post().comments_count }}
+            {{ post().comments_count | number }}
           </span>
         </div>
-
-        <button
-          type="button"
-          class="like-btn light"
-          [class.liked]="isLiked"
-          aria-label="Me gusta"
-          (click)="onToggleLike($event)"
-        >
-          <span>{{ likesCount }}</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" [attr.fill]="isLiked ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.9">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-          </svg>
-        </button>
       </div>
     </div>
   </article>
@@ -120,17 +134,6 @@
 
     <div class="editorial-body">
       <div class="editorial-meta">
-        <img
-          [src]="post().author.avatar_url || '/images/author-noticiero-medico.jpg'"
-          [alt]="post().author.full_name"
-          class="meta-avatar"
-        />
-        <div class="meta-info">
-          <span class="meta-author">{{ post().author.full_name }}</span>
-          <span class="meta-sub">
-            {{ post().published_at | esDate: 'full' }} &middot; {{ post().reading_time_minutes }} min de lectura
-          </span>
-        </div>
         <a
           [routerLink]="['/contenido/categories', post().category.slug]"
           class="meta-cat-chip"
@@ -147,23 +150,40 @@
       </a>
 
       <footer class="editorial-footer">
-        <div class="stats-left">
-          <span class="stat-item">{{ post().views_count }} visualizaciones</span>
-          <span class="stat-item">{{ post().comments_count }} comentarios</span>
+        <div class="footer-date-time">
+          <time [attr.datetime]="post().published_at">{{ post().published_at | esDate: 'short' }}</time>
+          <span aria-hidden="true">&middot;</span>
+          <span>{{ post().reading_time_minutes }} min</span>
         </div>
 
-        <button
-          type="button"
-          class="like-btn light"
-          [class.liked]="isLiked"
-          aria-label="Me gusta"
-          (click)="onToggleLike($event)"
-        >
-          <span>{{ likesCount }}</span>
-          <svg width="15" height="15" viewBox="0 0 24 24" [attr.fill]="isLiked ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.9">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-          </svg>
-        </button>
+        <div class="stats-left">
+          <span class="stat-item" [attr.title]="post().views_count + ' visualizaciones'">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            {{ post().views_count | number }}
+          </span>
+          <button
+            type="button"
+            class="like-btn light"
+            [class.liked]="isLiked"
+            aria-label="Me gusta"
+            [attr.title]="likesCount + ' me gusta'"
+            (click)="onToggleLike($event)"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" [attr.fill]="isLiked ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+            <span>{{ likesCount | number }}</span>
+          </button>
+          <span class="stat-item" [attr.title]="post().comments_count + ' comentarios'">
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+            {{ post().comments_count | number }}
+          </span>
+        </div>
       </footer>
     </div>
   </article>

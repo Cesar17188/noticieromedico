@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
 import { BlogPost, Category } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
@@ -28,7 +29,7 @@ interface HomeSectionView {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe, SentenceCasePipe],
+  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe, SentenceCasePipe, PostMetaFooterComponent],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

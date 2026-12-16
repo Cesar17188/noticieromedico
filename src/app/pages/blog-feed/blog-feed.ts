@@ -4,8 +4,8 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
+import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
 import { BlogPost, Category } from '../../models/blog.models';
-import { EsDatePipe } from '../../pipes/es-date.pipe';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
@@ -33,7 +33,7 @@ const LOAD_MORE_SIZE = 12;
   imports: [
     RouterLink,
     BlogCategoryNavComponent,
-    EsDatePipe,
+    PostMetaFooterComponent,
     StripHtmlPipe,
     SentenceCasePipe,
   ],

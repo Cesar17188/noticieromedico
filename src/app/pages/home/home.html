@@ -20,12 +20,8 @@
                 <span class="kicker" [style.color]="getCategoryAccentColor(lead.category)">
                   {{ getCategoryDisplayLabel(lead.category) }}
                 </span>
-                <div class="hero-lead-meta meta-line">
-                  <time [attr.datetime]="lead.published_at">{{ lead.published_at | esDate: 'full' }}</time>
-                  <span aria-hidden="true">&middot;</span>
-                  <span>{{ lead.reading_time_minutes }} min de lectura</span>
-                </div>
                 <h1 class="hero-lead-title">{{ lead.title | stripHtml | sentenceCase }}</h1>
+                <app-post-meta-footer [post]="lead" [divider]="true" />
               </div>
             </a>
           </article>
@@ -90,12 +86,8 @@
                   <span class="kicker" [style.color]="getCategoryAccentColor(secPost.category)">
                     {{ getCategoryDisplayLabel(secPost.category) }}
                   </span>
-                  <div class="hero-lead-meta meta-line">
-                    <time [attr.datetime]="secPost.published_at">{{ secPost.published_at | esDate: 'full' }}</time>
-                    <span aria-hidden="true">&middot;</span>
-                    <span>{{ secPost.reading_time_minutes }} min de lectura</span>
-                  </div>
                   <h2 class="card-headline-sm interactive-title">{{ secPost.title | stripHtml | sentenceCase }}</h2>
+                  <app-post-meta-footer [post]="secPost" [compact]="true" [divider]="true" />
                 </a>
               </article>
             }
@@ -150,12 +142,8 @@
                 <span class="kicker" [style.color]="getCategoryAccentColor(ev1.category)">
                   {{ getCategoryDisplayLabel(ev1.category) }}
                 </span>
-                <div class="hero-lead-meta meta-line">
-                  <time [attr.datetime]="ev1.published_at">{{ ev1.published_at | esDate: 'full' }}</time>
-                  <span aria-hidden="true">&middot;</span>
-                  <span>{{ ev1.reading_time_minutes }} min de lectura</span>
-                </div>
                 <h3 class="card-headline-sm interactive-title">{{ ev1.title | stripHtml | sentenceCase }}</h3>
+                <app-post-meta-footer class="card-meta-bottom" [post]="ev1" [compact]="true" [divider]="true" />
               </a>
             </article>
           }
@@ -172,12 +160,8 @@
                 <span class="kicker" [style.color]="getCategoryAccentColor(ev2.category)">
                   {{ getCategoryDisplayLabel(ev2.category) }}
                 </span>
-                <div class="hero-lead-meta meta-line">
-                  <time [attr.datetime]="ev2.published_at">{{ ev2.published_at | esDate: 'full' }}</time>
-                  <span aria-hidden="true">&middot;</span>
-                  <span>{{ ev2.reading_time_minutes }} min de lectura</span>
-                </div>
                 <h3 class="card-headline-sm interactive-title">{{ ev2.title | stripHtml | sentenceCase }}</h3>
+                <app-post-meta-footer class="card-meta-bottom" [post]="ev2" [compact]="true" [divider]="true" />
               </a>
             </article>
           }
@@ -192,12 +176,14 @@
                   />
                 </div>
                 <span class="editorial-theme-badge">{{ getCategoryDisplayLabel(ed.category) }}</span>
-                <div class="hero-lead-meta editorial-petroleo-meta">
-                  <time [attr.datetime]="ed.published_at">{{ ed.published_at | esDate: 'full' }}</time>
-                  <span aria-hidden="true">&middot;</span>
-                  <span>{{ ed.reading_time_minutes }} min de lectura</span>
-                </div>
                 <h3 class="editorial-petroleo-title">{{ ed.title | stripHtml | sentenceCase }}</h3>
+                <app-post-meta-footer
+                  class="card-meta-bottom"
+                  [post]="ed"
+                  [compact]="true"
+                  [inverted]="true"
+                  [divider]="true"
+                />
               </a>
             </article>
           }
@@ -218,7 +204,10 @@
                 <span class="special-kicker-badge">Sección Especial</span>
               }
               <h2 class="nm-section-wordmark section-headline-md">
-                <span>{{ sec.titleParts.lead }}</span>@if (sec.titleParts.accent) {{{ ' ' }}<span class="title-accent">{{ sec.titleParts.accent }}</span>}
+                <span>{{ sec.titleParts.lead }}</span>
+                @if (sec.titleParts.accent) {
+                  <span class="title-accent">{{ ' ' + sec.titleParts.accent }}</span>
+                }
               </h2>
               @if (sec.category.section_subtitle && sec.category.section_subtitle.trim().toLowerCase() !== sec.displayTitle.trim().toLowerCase()) {
                 <span class="section-sub-credit">{{ sec.category.section_subtitle | sentenceCase }}</span>
@@ -251,9 +240,7 @@
                     <span class="kicker section-kicker">{{ getCategoryDisplayLabel(post.category) }}</span>
                     <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                     <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
-                    <span class="meta-line card-meta-bottom">
-                      {{ post.published_at | esDate: 'short' }} &middot; {{ post.reading_time_minutes }} min de lectura
-                    </span>
+                    <app-post-meta-footer class="card-meta-bottom" [post]="post" [compact]="true" [divider]="true" />
                   </a>
                 </article>
               }

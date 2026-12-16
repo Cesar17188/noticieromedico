@@ -234,29 +234,45 @@
             </div>
 
             <div class="post-stats-right">
-              <span class="stat-text">{{ article.views_count }} visualizaciones</span>
-              <button type="button" class="stat-link-btn" (click)="scrollToComments()">
-                {{ article.comments_count }}
-                {{ article.comments_count === 1 ? 'comentario' : 'comentarios' }}
-              </button>
+              <span class="stat-metric" [attr.title]="article.views_count + ' visualizaciones'">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <span>{{ article.views_count | number }}</span>
+              </span>
               <button
                 type="button"
                 class="post-like-btn"
                 [class.liked]="isLiked()"
                 aria-label="Me gusta esta entrada"
+                [attr.title]="article.likes_count + ' me gusta'"
                 (click)="onToggleLike()"
               >
-                <span>{{ article.likes_count }}</span>
                 <svg
-                  width="17"
-                  height="17"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   [attr.fill]="isLiked() ? 'currentColor' : 'none'"
                   stroke="currentColor"
                   stroke-width="1.9"
+                  aria-hidden="true"
                 >
                   <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                 </svg>
+                <span>{{ article.likes_count | number }}</span>
+              </button>
+              <button
+                type="button"
+                class="stat-link-btn"
+                aria-label="Ir a comentarios"
+                [attr.title]="article.comments_count + ' comentarios'"
+                (click)="scrollToComments()"
+              >
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span>{{ article.comments_count | number }}</span>
               </button>
             </div>
           </div>

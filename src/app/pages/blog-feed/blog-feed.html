@@ -24,7 +24,10 @@
           </div>
 
           <h1 class="nm-section-wordmark section-page-title">
-            <span>{{ sectionTitleParts().lead }}</span>@if (sectionTitleParts().accent) {{{ ' ' }}<span class="title-accent">{{ sectionTitleParts().accent }}</span>}
+            <span>{{ sectionTitleParts().lead }}</span>
+            @if (sectionTitleParts().accent) {
+              <span class="title-accent">{{ ' ' + sectionTitleParts().accent }}</span>
+            }
           </h1>
 
           @if (cat.description) {
@@ -55,7 +58,10 @@
       } @else {
         <header class="feed-context-header section-themed-header">
           <h1 class="nm-section-wordmark section-page-title">
-            <span>{{ sectionTitleParts().lead }}</span>@if (sectionTitleParts().accent) {{{ ' ' }}<span class="title-accent">{{ sectionTitleParts().accent }}</span>}
+            <span>{{ sectionTitleParts().lead }}</span>
+            @if (sectionTitleParts().accent) {
+              <span class="title-accent">{{ ' ' + sectionTitleParts().accent }}</span>
+            }
           </h1>
           @if (cat.description) {
             <p class="section-page-desc">{{ cat.description }}</p>
@@ -85,7 +91,10 @@
     } @else {
       <header class="feed-context-header section-themed-header">
         <h1 class="nm-section-wordmark section-page-title">
-          <span>{{ sectionTitleParts().lead }}</span>@if (sectionTitleParts().accent) {{{ ' ' }}<span class="title-accent">{{ sectionTitleParts().accent }}</span>}
+          <span>{{ sectionTitleParts().lead }}</span>
+          @if (sectionTitleParts().accent) {
+            <span class="title-accent">{{ ' ' + sectionTitleParts().accent }}</span>
+          }
         </h1>
         <p class="section-page-desc">
           Archivo completo de investigaciones, actualizaciones clínicas y publicaciones de Noticiero Médico.
@@ -123,19 +132,11 @@
                 <span class="card-kicker" [style.color]="getCategoryAccentColor(lead.category)">
                   {{ getCategoryDisplayLabel(lead.category) }}
                 </span>
-                <div class="card-meta-row">
-                  <time [attr.datetime]="lead.published_at">{{ lead.published_at | esDate: 'full' }}</time>
-                  <span aria-hidden="true">&middot;</span>
-                  <span>{{ lead.reading_time_minutes }} min de lectura</span>
-                </div>
                 <h2 class="featured-lead-title">{{ lead.title | stripHtml | sentenceCase }}</h2>
                 @if (lead.excerpt) {
                   <p class="featured-lead-excerpt">{{ lead.excerpt }}</p>
                 }
-                <div class="featured-lead-footer">
-                  <span class="lead-author">{{ lead.author.full_name }}</span>
-                  <span class="lead-read-cta">Leer artículo &rarr;</span>
-                </div>
+                <app-post-meta-footer class="card-footer-meta" [post]="lead" [divider]="true" />
               </div>
             </a>
           </article>
@@ -157,15 +158,11 @@
                     <span class="card-kicker" [style.color]="getCategoryAccentColor(post.category)">
                       {{ getCategoryDisplayLabel(post.category) }}
                     </span>
-                    <div class="card-meta-row">
-                      <time [attr.datetime]="post.published_at">{{ post.published_at | esDate: 'full' }}</time>
-                      <span aria-hidden="true">&middot;</span>
-                      <span>{{ post.reading_time_minutes }} min de lectura</span>
-                    </div>
                     <h3 class="featured-large-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                     @if (post.excerpt) {
                       <p class="featured-large-excerpt">{{ post.excerpt }}</p>
                     }
+                    <app-post-meta-footer class="card-footer-meta" [post]="post" [compact]="true" [divider]="true" />
                   </div>
                 </a>
               </article>
@@ -199,14 +196,10 @@
                     >
                       {{ getCategoryDisplayLabel(post.category) }}
                     </span>
-                    <div class="card-meta-row compact-meta">
-                      <time [attr.datetime]="post.published_at">{{ post.published_at | esDate: 'short' }}</time>
-                      <span aria-hidden="true">&middot;</span>
-                      <span>{{ post.reading_time_minutes }} min de lectura</span>
-                    </div>
                     <h3 class="compact-archive-title">
                       {{ post.title | stripHtml | sentenceCase }}
                     </h3>
+                    <app-post-meta-footer class="card-footer-meta" [post]="post" [compact]="true" [divider]="true" />
                   </div>
                 </a>
               </article>

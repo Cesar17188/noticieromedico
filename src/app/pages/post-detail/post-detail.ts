@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DecimalPipe, DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -28,6 +28,7 @@ import {
   imports: [
     RouterLink,
     FormsModule,
+    DecimalPipe,
     EsDatePipe,
     StripHtmlPipe,
     BlogCategoryNavComponent,

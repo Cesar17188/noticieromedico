@@ -328,16 +328,28 @@
 .post-stats-right {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   font-size: 13.5px;
+  font-weight: 600;
   color: var(--nm-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .stat-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: transparent;
   border: 0;
-  padding: 0;
+  padding: 4px 2px;
   font-size: inherit;
+  font-weight: inherit;
   color: inherit;
   cursor: pointer;
 
