@@ -9,13 +9,13 @@ import { PostCardComponent } from '../../components/post-card/post-card';
 import { BlogPost, PostComment } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
 import {
-  normalizeArticleHeadingsSentenceCase,
   normalizeHtmlSentenceCase,
   toSpanishSentenceCase,
 } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe, stripHtml } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 import { SupabaseService } from '../../services/supabase.service';
+import { formatArticleContentHtml } from '../../utils/article-format.util';
 import {
   buildSectionThemeVars,
   resolveSectionDisplayTitle,
@@ -91,7 +91,7 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   );
 
   protected readonly safeContentHtml = computed<SafeHtml>(() => {
-    const html = normalizeArticleHeadingsSentenceCase(this.post()?.content_html ?? '');
+    const html = formatArticleContentHtml(this.post()?.content_html ?? '');
     return this.sanitizer.bypassSecurityTrustHtml(html);
   });
 

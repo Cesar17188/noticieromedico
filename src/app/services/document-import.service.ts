@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Category } from '../models/blog.models';
 import { stripHtml } from '../pipes/strip-html.pipe';
+import { formatArticleContentHtml } from '../utils/article-format.util';
 import { BlogService } from './blog.service';
 
 export interface ParsedDocumentResult {
@@ -372,8 +373,10 @@ export class DocumentImportService {
       a.setAttribute('rel', 'noopener noreferrer');
     });
 
+    const polishedHtml = formatArticleContentHtml(root.innerHTML.trim());
+
     return {
-      html: root.innerHTML.trim(),
+      html: polishedHtml,
       imagesCount: root.querySelectorAll('img').length,
       tablesCount: tables.length,
     };

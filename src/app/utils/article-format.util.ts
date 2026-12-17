@@ -1,0 +1,263 @@
+import { normalizeHtmlSentenceCase } from '../pipes/sentence-case.pipe';
+
+const AUTHOR_PREFIX_RE =
+  /^(?:por\s*[:\-–—]?\s*|autor(?:a|es)?\s*[:\-–—]\s*|escrito\s+por\s*[:\-–—]?\s*|redacci[oó]n\s+noticiero\s+m[eé]dico|comit[eé]\s+editorial|dr\.?\s+|dra\.?\s+|phd\.?\s+|msc\.?\s+|mgtr\.?\s+|lic\.?\s+|md\.?\s+)/i;
+
+const AFFILIATION_HINT_RE =
+  /\b(sociedad|hospital|cl[ií]nica|universidad|facultad|instituto|colegio|federaci[oó]n|asociaci[oó]n|servicio\s+de|departamento\s+de|ex\s*-?\s*presidente|expresidente|presidente|director|jefe|coordinador|m[eé]dic[oa]|especialista|endocrin[oó]log|cardi[oó]log|neur[oó]log|onc[oó]log|pediatra|cirujan|docente|investigador|profesor|ecuador|quito|guayaquil|cuenca)\b/i;
+
+const REFERENCES_HEADING_RE =
+  /^(?:referencias(?:\s+bibliogr[aá]ficas)?|bibliograf[ií]a|fuentes(?:\s+consultadas)?|fuente|citas(?:\s+bibliogr[aá]ficas)?|lecturas\s+recomendadas|references)\s*[:.]?$/i;
+
+const CITATION_TEXT_RE =
+  /(?:\bdoi\s*:|\bhttps?:\/\/doi\.org|\bpmid\s*:|\bet\s+al\.|\(\s*(?:19|20)\d{2}\s*\)|;\s*\d+\s*\(\d+\)\s*:\s*\d+|\b(?:lancet|nejm|jama|bmj|nat\s+med|nature|diabetes\s+care|circulation|eur\s+heart\s+j)\b)/i;
+
+const AUTHOR_TITLE_TAG_SET = new Set(['H1', 'H2', 'H3', 'H4']);
+
+function getCleanText(el: Element): string {
+  return (el.textContent || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isEmptyBlock(el: Element): boolean {
+  if (el.querySelector('img, figure, table, iframe, video, hr')) return false;
+  return getCleanText(el).length === 0;
+}
+
+/**
+ * Elimina estilos inline ruidosos (font-family, font-size, color, background-color, line-height)
+ * en un elemento y sus descendientes, preservando negritas, cursivas, superíndices y enlaces.
+ */
+export function stripConflictingInlineTypography(
+  container: HTMLElement,
+  options?: { keepColor?: boolean },
+): void {
+  const cleanNode = (el: HTMLElement) => {
+    el.style.fontFamily = '';
+    el.style.fontSize = '';
+    el.style.backgroundColor = '';
+    el.style.background = '';
+    el.style.lineHeight = '';
+    if (!options?.keepColor) {
+      el.style.color = '';
+    }
+    if (!el.getAttribute('style')?.trim()) {
+      el.removeAttribute('style');
+    }
+  };
+
+  cleanNode(container);
+  container.querySelectorAll('*').forEach((child) => {
+    cleanNode(child as HTMLElement);
+  });
+}
+
+/**
+ * Normaliza un encabezado interno (H1–H4): aplica Caja Mixta y elimina estilos inline heredados
+ * para que adopte automáticamente la tipografía oficial de encabezados editoriales.
+ */
+export function normalizeHeadingElement(heading: HTMLElement): void {
+  stripConflictingInlineTypography(heading);
+  heading.innerHTML = normalizeHtmlSentenceCase(heading.innerHTML);
+}
+
+/**
+ * Aplica el formato estándar de firma de autor a un bloque en el editor o al renderizar.
+ */
+export function styleAuthorElement(el: HTMLElement, kind: 'author' | 'affiliation'): void {
+  stripConflictingInlineTypography(el);
+  el.classList.remove('nm-article-author', 'nm-author-affiliation');
+  el.classList.add(kind === 'author' ? 'nm-article-author' : 'nm-author-affiliation');
+}
+
+function looksLikeAuthorParagraph(el: HTMLElement): boolean {
+  if (el.tagName !== 'P' || el.querySelector('img, figure, table')) return false;
+  if (el.classList.contains('nm-article-author')) return true;
+
+  const text = getCleanText(el);
+  if (!text || text.length < 4 || text.length > 130) return false;
+  if (/[?!]$/.test(text)) return false;
+
+  if (AUTHOR_PREFIX_RE.test(text)) {
+    return true;
+  }
+
+  // Párrafo corto en negrita al inicio con pinta de nombre propio (ej. "Víctor Manuel Pacheco")
+  const words = text.split(/\s+/);
+  const strongText = getCleanText(el.querySelector('strong, b') ?? document.createElement('span'));
+  const mostlyBold = strongText.length >= text.length * 0.8;
+  if (
+    mostlyBold &&
+    words.length >= 2 &&
+    words.length <= 6 &&
+    !/[.:;]/.test(text) &&
+    words.every((w) => /^[A-ZÁÉÍÓÚÜÑ]/.test(w) || /^(de|del|la|las|los|y)$/i.test(w))
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function looksLikeAuthorAffiliation(el: HTMLElement): boolean {
+  if (el.tagName !== 'P' || el.querySelector('img, figure, table')) return false;
+  if (el.classList.contains('nm-author-affiliation')) return true;
+
+  const text = getCleanText(el);
+  if (!text || text.length < 6 || text.length > 210) return false;
+  return AFFILIATION_HINT_RE.test(text);
+}
+
+function looksLikeCitationList(el: HTMLElement): boolean {
+  if (el.tagName !== 'OL' && el.tagName !== 'UL') return false;
+  const items = Array.from(el.querySelectorAll(':scope > li'));
+  if (items.length === 0) return false;
+  let citationMatches = 0;
+  for (const li of items) {
+    const txt = getCleanText(li);
+    if (CITATION_TEXT_RE.test(txt)) {
+      citationMatches++;
+    }
+  }
+  return citationMatches >= Math.max(1, Math.ceil(items.length * 0.5));
+}
+
+function looksLikeReferenceParagraph(el: HTMLElement): boolean {
+  if (el.tagName !== 'P') return false;
+  const txt = getCleanText(el);
+  if (!txt) return false;
+  return /^\d+[\.\)]\s+/.test(txt) || CITATION_TEXT_RE.test(txt) || /^https?:\/\//i.test(txt);
+}
+
+/**
+ * Pule automáticamente el HTML interno de un artículo de Noticiero Médico:
+ * 1. Reduce espacios innecesarios eliminando párrafos vacíos tras títulos/encabezados y duplicados.
+ * 2. Estandariza la tipografía y Caja Mixta de encabezados (H1–H4) y líneas de autor/afiliación.
+ * 3. Detecta y aplica formato compacto en letra gris pequeña (.nm-references) a las referencias.
+ */
+export function formatArticleContentHtml(html: string | null | undefined): string {
+  if (!html || !html.trim()) return html ?? '';
+  if (typeof DOMParser === 'undefined') return html;
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
+  const root = doc.body.firstElementChild as HTMLElement | null;
+  if (!root) return html;
+
+  // 1. Limpiar párrafos vacíos espaciadores después de encabezados y vacíos consecutivos
+  const topChildren = Array.from(root.children) as HTMLElement[];
+  for (let i = 0; i < topChildren.length; i++) {
+    const el = topChildren[i];
+    if (!isEmptyBlock(el)) continue;
+
+    const prev = el.previousElementSibling;
+    const next = el.nextElementSibling;
+    const afterHeading = Boolean(prev && AUTHOR_TITLE_TAG_SET.has(prev.tagName));
+    const beforeHeading = Boolean(next && AUTHOR_TITLE_TAG_SET.has(next.tagName));
+    const prevEmpty = Boolean(prev && isEmptyBlock(prev));
+
+    if (afterHeading || beforeHeading || prevEmpty || !prev || !next) {
+      el.remove();
+    }
+  }
+
+  // 2. Normalizar encabezados internos (Source Serif 4 editorial + Caja Mixta)
+  root.querySelectorAll('h1, h2, h3, h4').forEach((node) => {
+    const heading = node as HTMLElement;
+    if (heading.closest('.nm-references')) return;
+    normalizeHeadingElement(heading);
+  });
+
+  // 3. Detectar y formatear automáticamente líneas de autor y afiliación en la apertura del artículo
+  const childrenAfterClean = Array.from(root.children) as HTMLElement[];
+  let scannedTextBlocks = 0;
+  for (let i = 0; i < childrenAfterClean.length && scannedTextBlocks < 5; i++) {
+    const el = childrenAfterClean[i];
+    if (el.tagName === 'FIGURE' || el.querySelector('img')) continue;
+    if (AUTHOR_TITLE_TAG_SET.has(el.tagName)) continue;
+
+    scannedTextBlocks++;
+    if (looksLikeAuthorParagraph(el)) {
+      styleAuthorElement(el, 'author');
+      // Revisar hasta 2 líneas inmediatas de afiliación / cargo / institución
+      let nextIdx = i + 1;
+      let affCount = 0;
+      while (nextIdx < childrenAfterClean.length && affCount < 2) {
+        const nextEl = childrenAfterClean[nextIdx];
+        if (looksLikeAuthorAffiliation(nextEl)) {
+          styleAuthorElement(nextEl, 'affiliation');
+          affCount++;
+          nextIdx++;
+        } else {
+          break;
+        }
+      }
+      break;
+    }
+
+    // Si el primer bloque ya es un párrafo narrativo largo, no es firma de autor
+    if (getCleanText(el).length > 180) {
+      break;
+    }
+  }
+
+  // 4. Detectar y envolver referencias en .nm-references (letra gris más pequeña y junta)
+  const existingRefBlocks = Array.from(root.querySelectorAll('.nm-references')) as HTMLElement[];
+  for (const refBlock of existingRefBlocks) {
+    stripConflictingInlineTypography(refBlock);
+  }
+
+  if (existingRefBlocks.length === 0) {
+    const finalChildren = Array.from(root.children) as HTMLElement[];
+    let refStartIndex = -1;
+
+    // 4a. Buscar encabezado o párrafo explícito tipo "Referencias", "Bibliografía", "Fuentes"
+    for (let i = Math.floor(finalChildren.length * 0.35); i < finalChildren.length; i++) {
+      const el = finalChildren[i];
+      if (!['P', 'H2', 'H3', 'H4', 'DIV'].includes(el.tagName)) continue;
+      const text = getCleanText(el);
+      if (REFERENCES_HEADING_RE.test(text)) {
+        refStartIndex = i;
+        break;
+      }
+    }
+
+    // 4b. Si no hay encabezado explícito, revisar si la última lista es una lista de citas bibliográficas
+    if (refStartIndex === -1 && finalChildren.length > 0) {
+      const lastIdx = finalChildren.length - 1;
+      const lastEl = finalChildren[lastIdx];
+      if (looksLikeCitationList(lastEl)) {
+        refStartIndex = lastIdx;
+      } else if (looksLikeReferenceParagraph(lastEl)) {
+        let start = lastIdx;
+        while (start > 0 && looksLikeReferenceParagraph(finalChildren[start - 1])) {
+          start--;
+        }
+        if (lastIdx - start >= 1) {
+          refStartIndex = start;
+        }
+      }
+    }
+
+    if (refStartIndex !== -1) {
+      const wrapper = doc.createElement('div');
+      wrapper.className = 'nm-references';
+
+      const tailNodes = finalChildren.slice(refStartIndex);
+      const firstNode = tailNodes[0];
+      firstNode.before(wrapper);
+
+      tailNodes.forEach((node, idx) => {
+        if (idx === 0 && REFERENCES_HEADING_RE.test(getCleanText(node))) {
+          node.classList.add('nm-references-heading');
+        }
+        stripConflictingInlineTypography(node);
+        wrapper.appendChild(node);
+      });
+    }
+  }
+
+  return root.innerHTML;
+}

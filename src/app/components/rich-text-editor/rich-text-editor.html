@@ -40,9 +40,12 @@
           (change)="applyBlockTag($event)"
         >
           <option value="p">Párrafo normal</option>
-          <option value="h2">Título H2</option>
-          <option value="h3">Subtítulo H3</option>
-          <option value="h4">Subtítulo H4</option>
+          <option value="h2">Título H2 (Auto)</option>
+          <option value="h3">Subtítulo H3 (Auto)</option>
+          <option value="h4">Subtítulo H4 (Auto)</option>
+          <option value="author">Autor / Firma</option>
+          <option value="author-meta">Cargo / Afiliación</option>
+          <option value="references">Referencias (Gris)</option>
           <option value="blockquote">Cita editorial</option>
         </select>
       }
@@ -419,6 +422,18 @@
     }
 
     <div class="rte-group">
+      @if (mode() === 'full') {
+        <button
+          type="button"
+          class="rte-btn text-btn auto-format-btn"
+          title="Estandarizar automáticamente encabezados, firmas de autor, espacios y referencias"
+          [disabled]="htmlMode()"
+          (mousedown)="$event.preventDefault()"
+          (click)="autoFormatArticle()"
+        >
+          Autoformatear
+        </button>
+      }
       <button
         type="button"
         class="rte-btn text-btn"
@@ -527,6 +542,7 @@
       [attr.data-placeholder]="placeholder()"
       [style]="editorStyle"
       (input)="onSurfaceInput()"
+      (paste)="onSurfacePaste()"
       (keydown)="onSurfaceKeydown($event)"
       (keyup)="saveSelection()"
       (mouseup)="saveSelection()"

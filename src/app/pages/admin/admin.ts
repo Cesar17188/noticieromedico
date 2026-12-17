@@ -29,6 +29,7 @@ import {
   SuggestedImageService,
 } from '../../services/suggested-image.service';
 import { SupabaseService } from '../../services/supabase.service';
+import { formatArticleContentHtml } from '../../utils/article-format.util';
 
 type AdminTab = 'dashboard' | 'posts' | 'categories' | 'intro' | 'visual' | 'team';
 
@@ -190,7 +191,7 @@ export class AdminComponent implements OnInit {
   );
 
   protected readonly safePreviewHtml = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(this.postContentHtml() || ''),
+    this.sanitizer.bypassSecurityTrustHtml(formatArticleContentHtml(this.postContentHtml() || '')),
   );
 
   protected readonly showPreviewHero = computed<boolean>(() => {
@@ -842,13 +843,16 @@ export class AdminComponent implements OnInit {
     this.savingPost.set(true);
     this.postFeedback.set(null);
     try {
+      const formattedContentHtml = formatArticleContentHtml(this.postContentHtml());
+      this.postContentHtml.set(formattedContentHtml);
+
       const res = await this.blogService.savePost({
         id: this.editingPostId() ?? undefined,
         title: this.postTitle(),
         slug: this.postSlug().trim() || undefined,
         subtitle: this.postSubtitle(),
         excerpt: this.postExcerpt(),
-        content_html: this.postContentHtml(),
+        content_html: formattedContentHtml,
         cover_image_url: this.postCoverUrl(),
         cover_image_caption: this.postCoverCaption(),
         category_slug: this.postCategorySlug(),

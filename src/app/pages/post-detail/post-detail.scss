@@ -13,7 +13,7 @@
 }
 
 .post-header {
-  margin-bottom: 30px;
+  margin-bottom: 18px;
 }
 
 .post-meta-bar {
@@ -169,16 +169,16 @@
 }
 
 .post-subtitle {
-  margin: 14px 0 0;
+  margin: 8px 0 0;
   font-family: var(--post-body-font, var(--nm-font-sans));
   font-size: var(--post-subtitle-size, 19px);
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--nm-text-muted);
 }
 
 /* Imagen destacada */
 .post-hero-figure {
-  margin: 0 0 34px;
+  margin: 0 0 22px;
 
   figcaption {
     margin-top: 10px;

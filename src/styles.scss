@@ -150,36 +150,105 @@ select {
   }
 
   p {
-    margin: 0 0 1.25em;
+    margin: 0 0 0.95em;
   }
 
   h2 {
     font-family: var(--post-title-font, var(--nm-font-display));
-    font-size: calc(var(--post-title-size, 44px) * 0.64);
-    line-height: 1.24;
+    font-size: calc(var(--post-title-size, 44px) * 0.62);
+    line-height: 1.2;
     font-weight: 700;
     letter-spacing: -0.015em;
     color: var(--nm-blue-navy);
-    margin: 1.8em 0 0.7em;
+    margin: 1.25em 0 0.25em;
   }
 
   h3 {
     font-family: var(--post-title-font, var(--nm-font-display));
-    font-size: calc(var(--post-title-size, 44px) * 0.5);
-    line-height: 1.28;
+    font-size: calc(var(--post-title-size, 44px) * 0.49);
+    line-height: 1.24;
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--nm-blue-navy);
-    margin: 1.5em 0 0.6em;
+    margin: 1.05em 0 0.2em;
   }
 
   h4 {
     font-family: var(--post-title-font, var(--nm-font-display));
-    font-size: calc(var(--post-title-size, 44px) * 0.44);
-    line-height: 1.32;
+    font-size: calc(var(--post-title-size, 44px) * 0.43);
+    line-height: 1.28;
     font-weight: 600;
     color: var(--nm-blue-navy);
-    margin: 1.35em 0 0.5em;
+    margin: 0.95em 0 0.18em;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    span,
+    strong {
+      font-family: inherit;
+      font-size: inherit;
+      line-height: inherit;
+      color: inherit;
+    }
+
+    & + p,
+    & + ul,
+    & + ol {
+      margin-top: 0;
+    }
+  }
+
+  /* Firma y afiliación de autor dentro del contenido del artículo */
+  .nm-article-author {
+    font-family: var(--post-title-font, var(--nm-font-display));
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.28;
+    letter-spacing: -0.01em;
+    color: var(--nm-petroleo);
+    margin: 0.25em 0 0.2em;
+    padding-left: 12px;
+    border-left: 3px solid var(--nm-verde-clinico);
+
+    strong,
+    span {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    & + p:not(.nm-author-affiliation) {
+      margin-top: 0.75em;
+    }
+  }
+
+  .nm-author-affiliation {
+    font-family: var(--nm-font-sans);
+    font-size: 13.5px;
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.38;
+    color: var(--nm-text-muted);
+    margin: 0 0 0.85em;
+    padding-left: 12px;
+    border-left: 3px solid var(--nm-menta-suave);
+
+    span {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+  }
+
+  .nm-article-author + .nm-author-affiliation {
+    margin-top: -0.1em;
+  }
+
+  .nm-author-affiliation + .nm-author-affiliation {
+    margin-top: -0.65em;
   }
 
   sup {
@@ -461,12 +530,78 @@ select {
   }
 
   .nm-references {
-    margin-top: 2em;
-    padding-top: 1.25em;
+    margin-top: 1.65em;
+    padding-top: 0.95em;
     border-top: 1px solid var(--nm-border);
-    font-size: 14px;
-    color: var(--nm-text-muted);
-    line-height: 1.6;
+    font-family: var(--nm-font-sans);
+    font-size: 12.5px;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: #6b7278;
+
+    h2,
+    h3,
+    h4,
+    .nm-references-heading {
+      font-family: var(--nm-font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.28;
+      letter-spacing: 0.015em;
+      color: #555e64;
+      margin: 0 0 0.4em;
+    }
+
+    p {
+      margin: 0 0 0.28em;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: #6b7278;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    ol,
+    ul {
+      margin: 0;
+      padding-left: 1.35em;
+
+      li {
+        margin-bottom: 0.24em;
+        font-size: 12.5px;
+        line-height: 1.35;
+        color: #6b7278;
+
+        p {
+          margin: 0;
+        }
+
+        &:last-child {
+          margin-bottom: 0;
+        }
+      }
+    }
+
+    span,
+    em,
+    strong {
+      font-family: inherit;
+      font-size: inherit;
+      line-height: inherit;
+      color: inherit;
+    }
+
+    a {
+      color: #5a6c75;
+      word-break: break-word;
+      text-decoration-thickness: 1px;
+
+      &:hover {
+        color: var(--nm-verde-clinico);
+      }
+    }
   }
 }
 

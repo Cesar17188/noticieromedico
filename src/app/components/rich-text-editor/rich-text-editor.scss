@@ -96,6 +96,13 @@
     font-weight: 600;
     padding: 0 10px;
   }
+
+  &.auto-format-btn {
+    border-color: var(--nm-verde-clinico);
+    color: var(--nm-verde-clinico);
+    background: var(--nm-menta-suave);
+    font-weight: 600;
+  }
 }
 
 .rte-color-btn {

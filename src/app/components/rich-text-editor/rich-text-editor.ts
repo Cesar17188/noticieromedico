@@ -14,6 +14,12 @@ import {
 import { FormsModule } from '@angular/forms';
 import { FONT_OPTIONS } from '../../models/blog.models';
 import { BlogService } from '../../services/blog.service';
+import {
+  formatArticleContentHtml,
+  normalizeHeadingElement,
+  stripConflictingInlineTypography,
+  styleAuthorElement,
+} from '../../utils/article-format.util';
 
 const MAX_HISTORY = 100;
 
@@ -285,7 +291,15 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     // 5. Bloque, alineación, listas, interlineado, espacio de párrafo y sangría
     const blockEl = this.findNearestBlock(targetEl, surface) ?? surface;
     const tag = blockEl.tagName.toLowerCase();
-    this.activeBlock.set(['p', 'h2', 'h3', 'h4', 'blockquote'].includes(tag) ? tag : 'p');
+    if (blockEl.closest('.nm-references')) {
+      this.activeBlock.set('references');
+    } else if (blockEl.classList.contains('nm-article-author')) {
+      this.activeBlock.set('author');
+    } else if (blockEl.classList.contains('nm-author-affiliation')) {
+      this.activeBlock.set('author-meta');
+    } else {
+      this.activeBlock.set(['p', 'h2', 'h3', 'h4', 'blockquote'].includes(tag) ? tag : 'p');
+    }
 
     const blockStyle = window.getComputedStyle(blockEl);
     const align = blockStyle.textAlign;
@@ -627,6 +641,32 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     this.inspectActiveFormatting();
   }
 
+  protected onSurfacePaste(): void {
+    if (this.mode() !== 'full' || this.htmlMode()) return;
+    // Tras pegar desde Word/Docs/web, normalizamos encabezados, autores, espacios y referencias
+    setTimeout(() => {
+      const surface = this.editorEl()?.nativeElement;
+      if (!surface) return;
+      const formatted = formatArticleContentHtml(surface.innerHTML);
+      if (formatted !== surface.innerHTML) {
+        surface.innerHTML = formatted;
+      }
+      this.emitCurrentSurface(true);
+      this.inspectActiveFormatting();
+    }, 0);
+  }
+
+  protected autoFormatArticle(): void {
+    if (this.mode() !== 'full' || this.htmlMode()) return;
+    const surface = this.editorEl()?.nativeElement;
+    if (!surface) return;
+    this.flushPendingHistory();
+    const formatted = formatArticleContentHtml(surface.innerHTML);
+    surface.innerHTML = formatted;
+    this.emitCurrentSurface(true);
+    this.inspectActiveFormatting();
+  }
+
   private emitCurrentSurface(recordImmediately: boolean): void {
     const surface = this.editorEl()?.nativeElement;
     if (!surface) return;
@@ -681,7 +721,84 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     if (!tag || this.htmlMode()) return;
     this.flushPendingHistory();
     this.restoreSelection();
+
+    if (tag === 'author' || tag === 'author-meta') {
+      const blocks = this.getSelectedBlocks();
+      const kind = tag === 'author' ? 'author' : 'affiliation';
+      for (const block of blocks) {
+        if (block.tagName !== 'P') {
+          const p = document.createElement('p');
+          p.innerHTML = block.innerHTML;
+          block.replaceWith(p);
+          styleAuthorElement(p, kind);
+        } else {
+          styleAuthorElement(block, kind);
+        }
+      }
+      this.saveSelection();
+      this.emitCurrentSurface(true);
+      this.inspectActiveFormatting();
+      return;
+    }
+
+    if (tag === 'references') {
+      this.applyReferencesBlock();
+      return;
+    }
+
     document.execCommand('formatBlock', false, `<${tag}>`);
+
+    const blocks = this.getSelectedBlocks();
+    for (const block of blocks) {
+      block.classList.remove('nm-article-author', 'nm-author-affiliation');
+      if (tag === 'h2' || tag === 'h3' || tag === 'h4') {
+        normalizeHeadingElement(block);
+      }
+    }
+
+    this.saveSelection();
+    this.emitCurrentSurface(true);
+    this.inspectActiveFormatting();
+  }
+
+  private applyReferencesBlock(): void {
+    const surface = this.editorEl()?.nativeElement;
+    if (!surface) return;
+
+    const blocks = this.getSelectedBlocks();
+    if (blocks.length === 0) return;
+
+    // Si todos los bloques seleccionados ya están dentro de .nm-references, solo limpiamos estilos
+    const existingWrapper = blocks[0].closest('.nm-references') as HTMLElement | null;
+    if (existingWrapper && surface.contains(existingWrapper)) {
+      stripConflictingInlineTypography(existingWrapper);
+      this.saveSelection();
+      this.emitCurrentSurface(true);
+      this.inspectActiveFormatting();
+      return;
+    }
+
+    // Subir hasta los nodos directos hijos de la superficie (para envolver <ol>/<ul> completos si aplica)
+    const topNodes: HTMLElement[] = [];
+    for (const block of blocks) {
+      let node: HTMLElement = block;
+      while (node.parentElement && node.parentElement !== surface) {
+        node = node.parentElement;
+      }
+      if (node.parentElement === surface && !topNodes.includes(node)) {
+        topNodes.push(node);
+      }
+    }
+    if (topNodes.length === 0) return;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'nm-references';
+    topNodes[0].before(wrapper);
+    for (const node of topNodes) {
+      stripConflictingInlineTypography(node);
+      wrapper.appendChild(node);
+    }
+
     this.saveSelection();
     this.emitCurrentSurface(true);
     this.inspectActiveFormatting();
