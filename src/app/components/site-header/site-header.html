@@ -67,21 +67,46 @@
       </div>
 
       <div class="header-controls">
-        <!-- Fila 1 derecha: Buscador a la izquierda de Administrador / Iniciar sesión / Perfil -->
+        <!-- Fila 1 derecha: Buscador (o franja desplegada) a la izquierda de Administrador / Iniciar sesión / Perfil -->
         <div class="header-action-pills">
-          <button
-            type="button"
-            class="pill-btn pill-outline"
-            [class.active-search]="searchOpen()"
-            [attr.aria-expanded]="searchOpen()"
-            (click)="toggleSearch()"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="7.5" />
-              <line x1="20" y1="20" x2="16.4" y2="16.4" />
-            </svg>
-            <span>Buscar</span>
-          </button>
+          @if (searchOpen()) {
+            <form class="header-search-inline" (ngSubmit)="onSearchSubmit()">
+              <svg class="inline-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7.5" />
+                <line x1="20" y1="20" x2="16.4" y2="16.4" />
+              </svg>
+              <input
+                type="search"
+                name="q"
+                placeholder="Buscar artículos, especialidades o temas..."
+                [ngModel]="searchTerm()"
+                (ngModelChange)="searchTerm.set($event)"
+                autofocus
+              />
+              <button type="submit" class="inline-search-submit">Buscar</button>
+              <button
+                type="button"
+                class="inline-search-close"
+                aria-label="Cerrar buscador"
+                (click)="toggleSearch()"
+              >
+                &times;
+              </button>
+            </form>
+          } @else {
+            <button
+              type="button"
+              class="pill-btn pill-outline"
+              [attr.aria-expanded]="false"
+              (click)="toggleSearch()"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7.5" />
+                <line x1="20" y1="20" x2="16.4" y2="16.4" />
+              </svg>
+              <span>Buscar</span>
+            </button>
+          }
 
           @if (!supabase.isAuthenticated()) {
             <button
@@ -146,22 +171,6 @@
         }
       </div>
     </div>
-
-    <!-- Buscador desplegable (cuando el usuario hace clic en Buscar) -->
-    @if (searchOpen()) {
-      <form class="header-search-bar" (ngSubmit)="onSearchSubmit()">
-        <input
-          type="search"
-          name="q"
-          placeholder="Buscar artículos clínicos, especialidades, autores o temas..."
-          [ngModel]="searchTerm()"
-          (ngModelChange)="searchTerm.set($event)"
-          autofocus
-        />
-        <button type="submit" class="pill-btn pill-primary">Buscar</button>
-        <button type="button" class="pill-btn pill-outline" (click)="toggleSearch()">Cerrar</button>
-      </form>
-    }
 
     <!-- Formulario desplegable de suscripción (al pulsar Suscribirse debajo de Administrador) -->
     @if (settings().show_newsletter && subscribeOpen()) {
