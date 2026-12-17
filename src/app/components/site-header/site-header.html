@@ -10,7 +10,7 @@
             </span>
             <span class="admin-module-pill">Módulo de Administrador</span>
           </span>
-          <span class="brand-subtitle">Primera Revista Ecuatoriana Dedicada a la Salud y Ciencia Médica</span>
+          <span class="brand-subtitle">Primera revista ecuatoriana dedicada a la salud y ciencia médica</span>
         </a>
       </div>
 
@@ -55,137 +55,34 @@
     </div>
   } @else {
     <div class="nm-site-container header-shell">
-    <!-- Fila superior: Identidad + botón desplegable de suscripción | acceso de usuario -->
+    <!-- Fila superior: Identidad a la izquierda | Buscador + Administrador y Suscribirse debajo a la derecha -->
     <div class="header-top-row">
       <div class="header-left-col">
         <a routerLink="/" class="brand-lockup" (click)="closeMobileMenu()">
           <span class="brand-wordmark">
             Noticiero <span class="brand-accent">Médico</span>
           </span>
-          <span class="brand-subtitle">Primera Revista Ecuatoriana Dedicada a la Salud y Ciencia Médica</span>
+          <span class="brand-subtitle">Primera revista ecuatoriana dedicada a la salud y ciencia médica</span>
         </a>
-
-        <!-- Botón desplegable / Media franja izquierda de suscripción al Noticiero Médico -->
-        @if (settings().show_newsletter) {
-          <div class="sub-trigger-row">
-            <button
-              type="button"
-              class="pill-btn pill-subscribe-toggle"
-              [class.open]="subscribeOpen()"
-              [attr.aria-expanded]="subscribeOpen()"
-              (click)="toggleSubscribeStrip()"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <rect x="2" y="4" width="20" height="16" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-              </svg>
-              <span>Suscribirse</span>
-            </button>
-          </div>
-
-          @if (subscribeOpen()) {
-            <section class="header-subscribe-strip" aria-label="Suscribirme a Noticiero Médico">
-              <div class="sub-strip-head">
-                <strong class="sub-strip-title">
-                  {{ settings().newsletter_title === 'Suscríbase' || !settings().newsletter_title ? 'Suscribirme' : settings().newsletter_title }}
-                </strong>
-                <button
-                  type="button"
-                  class="sub-strip-close"
-                  aria-label="Ocultar formulario de suscripción"
-                  (click)="toggleSubscribeStrip()"
-                >
-                  &times;
-                </button>
-              </div>
-
-              <form class="sub-strip-form" (ngSubmit)="onHeaderSubscribe()" novalidate>
-                <!-- Campo trampa antispam (invisible para humanos) -->
-                <div class="hp-field" aria-hidden="true">
-                  <label for="header-sub-website">Sitio web</label>
-                  <input
-                    id="header-sub-website"
-                    name="website"
-                    type="text"
-                    tabindex="-1"
-                    autocomplete="off"
-                    [ngModel]="honeypotInput()"
-                    (ngModelChange)="honeypotInput.set($event)"
-                  />
-                </div>
-
-                <div class="sub-inputs-row">
-                  <label class="sr-only" for="header-sub-name">Nombre o institución</label>
-                  <input
-                    id="header-sub-name"
-                    name="subscriberName"
-                    type="text"
-                    required
-                    minlength="2"
-                    maxlength="120"
-                    placeholder="Nombre o institución"
-                    [ngModel]="nameInput()"
-                    (ngModelChange)="nameInput.set($event)"
-                  />
-
-                  <label class="sr-only" for="header-sub-email">Correo electrónico</label>
-                  <input
-                    id="header-sub-email"
-                    name="subscriberEmail"
-                    type="email"
-                    required
-                    maxlength="180"
-                    placeholder="Correo electrónico (tu@correo.ec)"
-                    [ngModel]="emailInput()"
-                    (ngModelChange)="emailInput.set($event)"
-                  />
-                </div>
-
-                <div class="sub-safeguard-row">
-                  <div class="human-check-group">
-                    <label for="header-sub-captcha" class="human-check-label">
-                      Verificación: <strong>{{ challengeA() }} + {{ challengeB() }} =</strong>
-                    </label>
-                    <input
-                      id="header-sub-captcha"
-                      name="challengeAnswer"
-                      type="text"
-                      inputmode="numeric"
-                      maxlength="3"
-                      autocomplete="off"
-                      placeholder="?"
-                      aria-label="Resultado de la suma de verificación humana"
-                      [ngModel]="challengeAnswer()"
-                      (ngModelChange)="challengeAnswer.set($event)"
-                    />
-                  </div>
-
-                  <label class="consent-check">
-                    <input
-                      type="checkbox"
-                      name="consentAccepted"
-                      [ngModel]="consentAccepted()"
-                      (ngModelChange)="consentAccepted.set($event)"
-                    />
-                    <span>Autorizo recibir el boletín</span>
-                  </label>
-
-                  <button type="submit" class="pill-btn pill-petroleo sub-submit-btn" [disabled]="subscribing()">
-                    {{ subscribing() ? 'Verificando...' : 'Suscribirse' }}
-                  </button>
-                </div>
-
-                @if (subscribeMessage(); as msg) {
-                  <p class="header-sub-feedback" [class.error]="!msg.ok">{{ msg.text }}</p>
-                }
-              </form>
-            </section>
-          }
-        }
       </div>
 
       <div class="header-controls">
+        <!-- Fila 1 derecha: Buscador a la izquierda de Administrador / Iniciar sesión / Perfil -->
         <div class="header-action-pills">
+          <button
+            type="button"
+            class="pill-btn pill-outline"
+            [class.active-search]="searchOpen()"
+            [attr.aria-expanded]="searchOpen()"
+            (click)="toggleSearch()"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7.5" />
+              <line x1="20" y1="20" x2="16.4" y2="16.4" />
+            </svg>
+            <span>Buscar</span>
+          </button>
+
           @if (!supabase.isAuthenticated()) {
             <button
               type="button"
@@ -228,8 +125,143 @@
             </a>
           }
         </div>
+
+        <!-- Fila 2 derecha: Suscribirse ubicado debajo de Administrador -->
+        @if (settings().show_newsletter) {
+          <div class="sub-trigger-row">
+            <button
+              type="button"
+              class="pill-btn pill-subscribe-toggle"
+              [class.open]="subscribeOpen()"
+              [attr.aria-expanded]="subscribeOpen()"
+              (click)="toggleSubscribeStrip()"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+              <span>Suscribirse</span>
+            </button>
+          </div>
+        }
       </div>
     </div>
+
+    <!-- Buscador desplegable (cuando el usuario hace clic en Buscar) -->
+    @if (searchOpen()) {
+      <form class="header-search-bar" (ngSubmit)="onSearchSubmit()">
+        <input
+          type="search"
+          name="q"
+          placeholder="Buscar artículos clínicos, especialidades, autores o temas..."
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+          autofocus
+        />
+        <button type="submit" class="pill-btn pill-primary">Buscar</button>
+        <button type="button" class="pill-btn pill-outline" (click)="toggleSearch()">Cerrar</button>
+      </form>
+    }
+
+    <!-- Formulario desplegable de suscripción (al pulsar Suscribirse debajo de Administrador) -->
+    @if (settings().show_newsletter && subscribeOpen()) {
+      <section class="header-subscribe-strip" aria-label="Suscribirme a Noticiero Médico">
+        <div class="sub-strip-head">
+          <strong class="sub-strip-title">
+            {{ settings().newsletter_title === 'Suscríbase' || !settings().newsletter_title ? 'Suscribirme' : settings().newsletter_title }}
+          </strong>
+          <button
+            type="button"
+            class="sub-strip-close"
+            aria-label="Ocultar formulario de suscripción"
+            (click)="toggleSubscribeStrip()"
+          >
+            &times;
+          </button>
+        </div>
+
+        <form class="sub-strip-form" (ngSubmit)="onHeaderSubscribe()" novalidate>
+          <!-- Campo trampa antispam (invisible para humanos) -->
+          <div class="hp-field" aria-hidden="true">
+            <label for="header-sub-website">Sitio web</label>
+            <input
+              id="header-sub-website"
+              name="website"
+              type="text"
+              tabindex="-1"
+              autocomplete="off"
+              [ngModel]="honeypotInput()"
+              (ngModelChange)="honeypotInput.set($event)"
+            />
+          </div>
+
+          <div class="sub-inputs-row">
+            <label class="sr-only" for="header-sub-name">Nombre o institución</label>
+            <input
+              id="header-sub-name"
+              name="subscriberName"
+              type="text"
+              required
+              minlength="2"
+              maxlength="120"
+              placeholder="Nombre o institución"
+              [ngModel]="nameInput()"
+              (ngModelChange)="nameInput.set($event)"
+            />
+
+            <label class="sr-only" for="header-sub-email">Correo electrónico</label>
+            <input
+              id="header-sub-email"
+              name="subscriberEmail"
+              type="email"
+              required
+              maxlength="180"
+              placeholder="Correo electrónico (tu@correo.ec)"
+              [ngModel]="emailInput()"
+              (ngModelChange)="emailInput.set($event)"
+            />
+          </div>
+
+          <div class="sub-safeguard-row">
+            <div class="human-check-group">
+              <label for="header-sub-captcha" class="human-check-label">
+                Verificación: <strong>{{ challengeA() }} + {{ challengeB() }} =</strong>
+              </label>
+              <input
+                id="header-sub-captcha"
+                name="challengeAnswer"
+                type="text"
+                inputmode="numeric"
+                maxlength="3"
+                autocomplete="off"
+                placeholder="?"
+                aria-label="Resultado de la suma de verificación humana"
+                [ngModel]="challengeAnswer()"
+                (ngModelChange)="challengeAnswer.set($event)"
+              />
+            </div>
+
+            <label class="consent-check">
+              <input
+                type="checkbox"
+                name="consentAccepted"
+                [ngModel]="consentAccepted()"
+                (ngModelChange)="consentAccepted.set($event)"
+              />
+              <span>Autorizo recibir el boletín</span>
+            </label>
+
+            <button type="submit" class="pill-btn pill-petroleo sub-submit-btn" [disabled]="subscribing()">
+              {{ subscribing() ? 'Verificando...' : 'Suscribirse' }}
+            </button>
+          </div>
+
+          @if (subscribeMessage(); as msg) {
+            <p class="header-sub-feedback" [class.error]="!msg.ok">{{ msg.text }}</p>
+          }
+        </form>
+      </section>
+    }
 
     <!-- Navegación principal (Secciones editoriales + enlaces clave) -->
     <div class="main-nav-row">
@@ -290,38 +322,26 @@
           }
         }
       </div>
-    </nav>
 
-    <!-- Botón de búsqueda y buscador desplegable debajo de ambos menús -->
-    <div class="header-search-row">
-      <button
-        type="button"
-        class="pill-btn pill-outline"
-        [attr.aria-expanded]="searchOpen()"
-        (click)="toggleSearch()"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <circle cx="11" cy="11" r="7.5" />
-          <line x1="20" y1="20" x2="16.4" y2="16.4" />
-        </svg>
-        <span>Buscar</span>
-      </button>
-
-        @if (searchOpen()) {
-          <form class="header-search-bar" (ngSubmit)="onSearchSubmit()">
-            <input
-              type="search"
-              name="q"
-              placeholder="Buscar artículos clínicos, especialidades, autores o temas..."
-              [ngModel]="searchTerm()"
-              (ngModelChange)="searchTerm.set($event)"
-              autofocus
-            />
-            <button type="submit" class="pill-btn pill-primary">Buscar</button>
-            <button type="button" class="pill-btn pill-outline" (click)="toggleSearch()">Cerrar</button>
-          </form>
-        }
+      <div class="al-dia-actions">
+        <a
+          routerLink="/contenido"
+          [queryParams]="{ edicion: 'actual' }"
+          class="al-dia-edition-link"
+          (click)="closeMobileMenu()"
+        >
+          Ver edición actual
+        </a>
+        <a
+          routerLink="/contenido"
+          [queryParams]="{ vista: 'secciones' }"
+          class="al-dia-sections-link"
+          (click)="closeMobileMenu()"
+        >
+          Ver todas las secciones
+        </a>
       </div>
+    </nav>
     </div>
   }
 </header>

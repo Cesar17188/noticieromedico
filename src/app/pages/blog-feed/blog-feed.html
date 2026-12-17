@@ -9,7 +9,7 @@
   [style]="sectionThemeVars()"
 >
   <div class="nm-blog-container">
-    <!-- Cabecera contextual de categoría, etiqueta, búsqueda o archivo general -->
+    <!-- Cabecera contextual de categoría, etiqueta, búsqueda o archivo histórico -->
     @if (activeCategory(); as cat) {
       @if (isSpecialSection()) {
         <!-- Recuadro del índex con el tema específico para Especiales -->
@@ -97,9 +97,109 @@
           }
         </h1>
         <p class="section-page-desc">
-          Archivo completo de investigaciones, actualizaciones clínicas y publicaciones de Noticiero Médico.
+          @if (isCurrentEditionMode() && activePeriodLabel(); as period) {
+            Publicaciones correspondientes a la edición actual ({{ period }}).
+          } @else if (activePeriodLabel(); as period) {
+            Archivo histórico filtrado por {{ period }}.
+          } @else {
+            Archivo histórico organizado por mes y año de todas las ediciones de Noticiero Médico.
+          }
         </p>
       </header>
+    }
+
+    <!-- Barra de acciones rápidas + Histórico por Año y Mes + Directorio de Secciones -->
+    @if (!activeTag()) {
+      <section class="archive-filter-bar" aria-label="Archivo por edición, año y mes">
+        <div class="archive-quick-actions">
+          <button
+            type="button"
+            class="archive-pill-btn edition-btn"
+            [class.active]="isCurrentEditionMode()"
+            (click)="selectCurrentEdition()"
+          >
+            Ver edición actual
+            @if (latestEdition(); as latest) {
+              <span>({{ latest.label }})</span>
+            }
+          </button>
+
+          <button
+            type="button"
+            class="archive-pill-btn"
+            [class.active]="!activeYear() && !isCurrentEditionMode()"
+            (click)="selectAllHistory()"
+          >
+            Todo el histórico
+          </button>
+
+          <button
+            type="button"
+            class="archive-pill-btn sections-toggle-btn"
+            [class.active]="allSectionsOpen()"
+            [attr.aria-expanded]="allSectionsOpen()"
+            (click)="toggleAllSections()"
+          >
+            {{ allSectionsOpen() ? 'Ocultar secciones' : 'Ver todas las secciones' }}
+          </button>
+        </div>
+
+        @if (allSectionsOpen() && categories().length > 0) {
+          <div class="all-sections-directory" aria-label="Todas las secciones">
+            @for (cat of categories(); track cat.id) {
+              <a
+                [routerLink]="['/contenido/categories', cat.slug]"
+                class="dir-section-chip"
+                [class.active]="activeCategorySlug() === cat.slug"
+                [class.is-special]="cat.is_special || cat.home_layout === 'special'"
+                [style]="getCategoryThemeVars(cat)"
+              >
+                <span class="dir-dot" aria-hidden="true"></span>
+                <span>{{ getCategoryDisplayLabel(cat) }}</span>
+              </a>
+            }
+          </div>
+        }
+
+        @if (archiveYears().length > 0) {
+          <div class="archive-timeline-rows">
+            <div class="timeline-row">
+              <span class="timeline-label">Año:</span>
+              <div class="timeline-chips">
+                @for (year of archiveYears(); track year) {
+                  <button
+                    type="button"
+                    class="time-chip"
+                    [class.active]="activeYear() === year"
+                    (click)="selectYear(year)"
+                  >
+                    {{ year }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (monthsForDisplayYear().length > 0) {
+              <div class="timeline-row">
+                <span class="timeline-label">Mes ({{ displayYearForMonths() }}):</span>
+                <div class="timeline-chips">
+                  @for (period of monthsForDisplayYear(); track period.key) {
+                    <button
+                      type="button"
+                      class="time-chip month-chip"
+                      [class.active]="activeYear() === period.year && activeMonth() === period.month"
+                      (click)="selectPeriod(period.year, period.month)"
+                    >
+                      <span>{{ period.monthName }}</span>
+                      <span class="time-chip-count">{{ period.count }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
     }
 
     @if (loading()) {
@@ -107,14 +207,20 @@
     } @else if (orderedPosts().length === 0) {
       <div class="feed-empty">
         <h2>No se encontraron entradas</h2>
-        <p>Prueba con otra categoría o un término de búsqueda diferente.</p>
+        <p>Prueba con otro mes, año, sección o término de búsqueda diferente.</p>
         <a routerLink="/contenido" class="nm-btn-primary">Ver todas las entradas</a>
       </div>
     } @else {
       <!-- BLOQUE 1: LAS 3 NOTICIAS PRINCIPALES DEL MES (FORMATO GRANDE) -->
       <section class="section-featured-band" aria-label="Principales del mes">
         <div class="band-heading-row">
-          <h2 class="band-heading">Principales del Mes</h2>
+          <h2 class="band-heading">
+            @if (activePeriodLabel(); as period) {
+              Principales de {{ period }}
+            } @else {
+              Principales del Mes
+            }
+          </h2>
           <span class="band-count">{{ totalPosts() }} publicaciones</span>
         </div>
 
@@ -125,6 +231,7 @@
                 <img
                   [src]="lead.cover_image_url || '/images/posts/og-hero.jpg'"
                   [alt]="lead.title | stripHtml"
+                  decoding="async"
                 />
               </div>
 
@@ -152,6 +259,7 @@
                       [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
                       [alt]="post.title | stripHtml"
                       loading="lazy"
+                      decoding="async"
                     />
                   </div>
                   <div class="featured-large-body">
@@ -171,38 +279,47 @@
         }
       </section>
 
-      <!-- BLOQUE 2: PUBLICACIONES ANTERIORES (MÁS PEQUEÑAS, EN 3 COLUMNAS DEBAJO) -->
-      @if (archivePosts().length > 0) {
-        <section class="section-archive-band" aria-label="Publicaciones anteriores">
+      <!-- BLOQUE 2: PUBLICACIONES ANTERIORES (ORGANIZADAS POR MES Y AÑO EN 3 COLUMNAS DEBAJO) -->
+      @if (groupedArchivePosts().length > 0) {
+        <section class="section-archive-band" aria-label="Publicaciones anteriores por mes y año">
           <div class="band-heading-row">
             <h2 class="band-heading">Publicaciones Anteriores</h2>
           </div>
 
-          <div class="archive-grid-3">
-            @for (post of archivePosts(); track post.id) {
-              <article class="compact-archive-card">
-                <a [routerLink]="['/post', post.slug]" class="compact-archive-link">
-                  <div class="compact-archive-media">
-                    <img
-                      [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
-                      [alt]="post.title | stripHtml"
-                      loading="lazy"
-                    />
-                  </div>
-                  <div class="compact-archive-body">
-                    <span
-                      class="card-kicker compact-kicker"
-                      [style.color]="getCategoryAccentColor(post.category)"
-                    >
-                      {{ getCategoryDisplayLabel(post.category) }}
-                    </span>
-                    <h3 class="compact-archive-title">
-                      {{ post.title | stripHtml | sentenceCase }}
-                    </h3>
-                    <app-post-meta-footer class="card-footer-meta" [post]="post" [compact]="true" [divider]="true" />
-                  </div>
-                </a>
-              </article>
+          <div class="archive-month-groups">
+            @for (group of groupedArchivePosts(); track group.key) {
+              <div class="archive-month-block">
+                <h3 class="archive-month-heading">{{ group.label }}</h3>
+
+                <div class="archive-grid-3">
+                  @for (post of group.posts; track post.id) {
+                    <article class="compact-archive-card">
+                      <a [routerLink]="['/post', post.slug]" class="compact-archive-link">
+                        <div class="compact-archive-media">
+                          <img
+                            [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
+                            [alt]="post.title | stripHtml"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </div>
+                        <div class="compact-archive-body">
+                          <span
+                            class="card-kicker compact-kicker"
+                            [style.color]="getCategoryAccentColor(post.category)"
+                          >
+                            {{ getCategoryDisplayLabel(post.category) }}
+                          </span>
+                          <h3 class="compact-archive-title">
+                            {{ post.title | stripHtml | sentenceCase }}
+                          </h3>
+                          <app-post-meta-footer class="card-footer-meta" [post]="post" [compact]="true" [divider]="true" />
+                        </div>
+                      </a>
+                    </article>
+                  }
+                </div>
+              </div>
             }
           </div>
         </section>
@@ -226,7 +343,7 @@
       }
     }
 
-    <!-- Nube de etiquetas (equivalente a tag-cloud-root de /contenido) -->
+    <!-- Nube de etiquetas -->
     @if (popularTags().length > 0) {
       <section class="tag-cloud-section" data-hook="tag-cloud-root" aria-label="Etiquetas populares">
         <h3>Etiquetas</h3>

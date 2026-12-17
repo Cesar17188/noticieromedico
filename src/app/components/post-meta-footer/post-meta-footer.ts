@@ -19,8 +19,8 @@ import { EsDatePipe } from '../../pipes/es-date.pipe';
           {{ post().published_at | esDate: 'short' }}
         </time>
         <span class="meta-sep" aria-hidden="true">&middot;</span>
-        <span [attr.title]="post().reading_time_minutes + ' minutos de lectura'">
-          {{ post().reading_time_minutes }} min{{ compact() ? '' : ' de lectura' }}
+        <span [attr.title]="post().reading_time_minutes + ' min de lectura'">
+          {{ post().reading_time_minutes }} min de lectura
         </span>
       </div>
 

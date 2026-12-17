@@ -1,77 +1,20 @@
 .site-footer {
-  margin-top: 48px;
+  margin-top: 40px;
   border-top: 1px solid var(--nm-border);
   background: var(--nm-marfil-calido);
-  padding: 32px 0;
+  padding: 20px 0;
 }
 
-.footer-inner {
+.footer-copyright-only {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
+  justify-content: center;
+  text-align: center;
 }
 
-.footer-brand {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.footer-wordmark {
-  font-family: var(--nm-font-display);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 24px;
-  color: var(--nm-blue-navy);
-}
-
-.footer-tagline {
+.copyright-text {
   margin: 0;
-  font-size: 15px;
-  line-height: 24px;
-  color: var(--nm-text-muted);
-}
-
-.sub-note {
-  margin: 2px 0 0;
-  font-size: 12.5px;
-  color: var(--nm-text-light);
-}
-
-.footer-links {
-  display: flex;
-  align-items: center;
-  gap: 12px 24px;
-  flex-wrap: wrap;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--nm-blue-navy);
-
-  a {
-    transition: color var(--nm-transition);
-
-    &:hover {
-      color: var(--nm-blue);
-    }
-  }
-}
-
-.back-top-btn {
-  background: #ffffff;
-  border: 1px solid var(--nm-border);
-  border-radius: var(--nm-radius-pill);
-  color: var(--nm-blue-navy);
-  padding: 5px 14px;
   font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color var(--nm-transition), color var(--nm-transition), background-color var(--nm-transition);
-
-  &:hover {
-    border-color: var(--nm-blue);
-    color: var(--nm-blue);
-    background: var(--nm-blue-tint);
-  }
+  font-weight: 500;
+  color: var(--nm-text-muted);
 }

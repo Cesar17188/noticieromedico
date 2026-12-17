@@ -19,7 +19,7 @@
 
 .section-page-title {
   margin: 2px 0 6px;
-  font-size: 38px;
+  font-size: 40px;
 }
 
 .section-page-desc {
@@ -150,10 +150,10 @@
 
 .card-kicker {
   display: inline-block;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--sec-accent, var(--nm-blue));
-  line-height: 16px;
+  line-height: 18px;
 }
 
 .card-footer-meta {
@@ -170,6 +170,178 @@
   font-weight: 600;
   color: var(--nm-text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+ * BARRA DE ARCHIVO HISTÓRICO POR AÑO Y MES + EDICIÓN ACTUAL + TODAS LAS SECCIONES
+ * ============================================================================ */
+.archive-filter-bar {
+  background: var(--nm-marfil-calido);
+  border: 1px solid var(--nm-border);
+  border-radius: var(--nm-radius-md);
+  padding: 16px 20px;
+  margin-bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.archive-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.archive-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: var(--nm-radius-pill);
+  border: 1px solid var(--nm-outline);
+  background: #ffffff;
+  color: var(--nm-petroleo);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--nm-transition), border-color var(--nm-transition), color var(--nm-transition);
+
+  &:hover {
+    border-color: var(--sec-accent, var(--nm-verde-clinico));
+    color: var(--sec-accent, var(--nm-verde-clinico));
+  }
+
+  &.active {
+    background: var(--sec-accent, var(--nm-verde-clinico));
+    border-color: var(--sec-accent, var(--nm-verde-clinico));
+    color: #ffffff;
+  }
+
+  &.edition-btn {
+    border-color: var(--nm-verde-clinico);
+    color: var(--nm-verde-clinico);
+
+    &.active,
+    &:hover {
+      background: var(--nm-verde-clinico);
+      border-color: var(--nm-verde-clinico);
+      color: #ffffff;
+    }
+  }
+}
+
+.all-sections-directory {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nm-border);
+}
+
+.dir-section-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: var(--nm-radius-pill);
+  background: #ffffff;
+  border: 1px solid var(--nm-border);
+  color: var(--sec-title, var(--nm-petroleo));
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background-color var(--nm-transition), border-color var(--nm-transition), color var(--nm-transition);
+
+  &.is-special {
+    background: var(--nm-menta-suave);
+    border-color: #b7dbd0;
+  }
+
+  &:hover,
+  &.active {
+    background: var(--sec-accent, var(--nm-verde-clinico));
+    border-color: var(--sec-accent, var(--nm-verde-clinico));
+    color: #ffffff;
+
+    .dir-dot {
+      background: #ffffff;
+    }
+  }
+}
+
+.dir-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sec-accent, var(--nm-verde-clinico));
+}
+
+.archive-timeline-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nm-border);
+}
+
+.timeline-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.timeline-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--nm-petroleo);
+  min-width: 82px;
+}
+
+.timeline-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--nm-radius-pill);
+  border: 1px solid var(--nm-border);
+  background: #ffffff;
+  color: var(--nm-petroleo);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--nm-transition), border-color var(--nm-transition), color var(--nm-transition);
+
+  &:hover {
+    border-color: var(--sec-accent, var(--nm-verde-clinico));
+    color: var(--sec-accent, var(--nm-verde-clinico));
+  }
+
+  &.active {
+    background: var(--nm-petroleo);
+    border-color: var(--nm-petroleo);
+    color: #ffffff;
+
+    .time-chip-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+  }
+}
+
+.time-chip-count {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: var(--nm-radius-pill);
+  background: var(--nm-surface);
+  color: var(--nm-text-muted);
 }
 
 /* ============================================================================
@@ -360,6 +532,29 @@
   margin-top: 40px;
   padding-top: 30px;
   border-top: 1px solid var(--nm-border);
+}
+
+.archive-month-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.archive-month-block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.archive-month-heading {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--nm-border);
+  font-family: var(--nm-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: var(--sec-title, var(--nm-petroleo));
 }
 
 .archive-grid-3 {

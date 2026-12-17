@@ -195,10 +195,21 @@ export interface PostComment {
 
 export type PostPublishFilter = 'all' | 'published' | 'draft';
 
+export interface ArchivePeriod {
+  year: number;
+  month: number; // 1..12
+  key: string; // YYYY-MM
+  monthName: string;
+  label: string; // Ej. "Diciembre 2026"
+  count: number;
+}
+
 export interface BlogFilter {
   categorySlug?: string;
   tag?: string;
   query?: string;
+  year?: number;
+  month?: number; // 1..12
   status?: PostPublishFilter;
   limit?: number;
   offset?: number;

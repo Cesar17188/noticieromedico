@@ -253,10 +253,46 @@
         </section>
       }
 
-      <!-- CTA archivo completo -->
-      <div class="archive-cta">
-        <a routerLink="/contenido" class="nm-btn-outline">Explorar todo el archivo de entradas</a>
-      </div>
+      <!-- Acciones finales: Ver edición actual y Ver todas las secciones -->
+      <section class="home-directory-cta" aria-label="Navegación de ediciones y secciones">
+        <div class="home-cta-buttons">
+          <a
+            routerLink="/contenido"
+            [queryParams]="{ edicion: 'actual' }"
+            class="nm-btn-primary"
+          >
+            Ver edición actual
+          </a>
+          <button
+            type="button"
+            class="nm-btn-outline"
+            [attr.aria-expanded]="allSectionsOpen()"
+            (click)="toggleAllSections()"
+          >
+            {{ allSectionsOpen() ? 'Ocultar secciones' : 'Ver todas las secciones' }}
+          </button>
+          <a routerLink="/contenido" class="nm-btn-outline">
+            Histórico por mes y año
+          </a>
+        </div>
+
+        @if (allSectionsOpen()) {
+          <div class="all-sections-panel" aria-label="Todas las secciones del portal">
+            @for (cat of allCategories(); track cat.id) {
+              <a
+                [routerLink]="['/contenido/categories', cat.slug]"
+                class="section-dir-card"
+                [class.is-special]="cat.is_special || cat.home_layout === 'special'"
+                [style]="getCategoryThemeVars(cat)"
+              >
+                <span class="section-dir-dot" aria-hidden="true"></span>
+                <span class="section-dir-name">{{ getCategoryDisplayLabel(cat) }}</span>
+                <span class="section-dir-arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            }
+          </div>
+        }
+      </section>
     }
   </div>
 </div>

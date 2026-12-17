@@ -131,8 +131,15 @@
         <!-- Imagen destacada / Galería expandible (solo si no está ya incluida dentro del cuerpo) -->
         @if (showHeroImage()) {
           <figure class="post-hero-figure" data-hook="post-hero-image">
-            <div class="hero-img-wrap" (click)="openLightbox(article.cover_image_url)" title="Ampliar imagen">
-              <img [src]="article.cover_image_url" [alt]="article.title | stripHtml" class="hero-img" />
+            <div class="hero-img-wrap" [class.fit-contain]="heroImageFitContain()" (click)="openLightbox(article.cover_image_url)" title="Ampliar imagen">
+              <img
+                [src]="article.cover_image_url"
+                [alt]="article.title | stripHtml"
+                class="hero-img"
+                [class.fit-contain]="heroImageFitContain()"
+                decoding="async"
+                (load)="onHeroImageLoad($event)"
+              />
               <span class="expand-badge nm-no-print" aria-hidden="true">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="15 3 21 3 21 9" />

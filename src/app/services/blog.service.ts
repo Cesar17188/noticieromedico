@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import {
   AdminDashboardMetrics,
   AppRole,
+  ArchivePeriod,
   BlogFilter,
   BlogPost,
   Category,
@@ -21,6 +22,7 @@ import {
   SEED_COMMENTS,
   SEED_POSTS,
 } from '../data/seed-posts.data';
+import { optimizeImageFileForUpload } from '../utils/image-resolution.util';
 import { SupabaseService } from './supabase.service';
 
 const LIKED_STORAGE_KEY = 'nm_liked_posts_v1';
@@ -168,6 +170,7 @@ export class BlogService {
   private localComments: PostComment[] = this.loadLocalComments();
   private cachedCategories: Category[] | null = null;
   private cachedPopularTags: { name: string; count: number }[] | null = null;
+  private readonly cachedArchivePeriods = new Map<string, ArchivePeriod[]>();
 
   constructor() {
     this.applyThemeTokens(this._siteSettings());
@@ -498,6 +501,7 @@ export class BlogService {
   private invalidateCaches(): void {
     this.cachedCategories = null;
     this.cachedPopularTags = null;
+    this.cachedArchivePeriods.clear();
   }
 
   async saveCategory(
@@ -823,6 +827,20 @@ export class BlogService {
           );
         }
 
+        if (filter?.year && Number.isFinite(filter.year)) {
+          const y = Math.trunc(filter.year);
+          if (filter.month && filter.month >= 1 && filter.month <= 12) {
+            const m = Math.trunc(filter.month);
+            const startIso = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0)).toISOString();
+            const endIso = new Date(Date.UTC(y, m, 1, 0, 0, 0)).toISOString();
+            query = query.gte('published_at', startIso).lt('published_at', endIso);
+          } else {
+            const startIso = new Date(Date.UTC(y, 0, 1, 0, 0, 0)).toISOString();
+            const endIso = new Date(Date.UTC(y + 1, 0, 1, 0, 0, 0)).toISOString();
+            query = query.gte('published_at', startIso).lt('published_at', endIso);
+          }
+        }
+
         query = query.range(offset, offset + limit - 1);
 
         const { data, error, count } = await query;
@@ -845,11 +863,121 @@ export class BlogService {
       categorySlug: filter?.categorySlug,
       tag: filter?.tag,
       query: filter?.query,
+      year: filter?.year,
+      month: filter?.month,
     });
     return {
       items: allFiltered.slice(offset, offset + limit),
       total: allFiltered.length,
     };
+  }
+
+  /**
+   * Devuelve el índice histórico de publicaciones agrupado por año y mes (descendente),
+   * útil para el navegador histórico y para determinar la "Edición actual".
+   */
+  async getArchivePeriods(categorySlug?: string): Promise<ArchivePeriod[]> {
+    const cacheKey = categorySlug ? `cat:${categorySlug}` : '__all__';
+    const cached = this.cachedArchivePeriods.get(cacheKey);
+    if (cached) return cached;
+
+    const MONTH_NAMES = [
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
+    ];
+
+    const dates: string[] = [];
+
+    if (this.supabase.client) {
+      try {
+        let categoryIds: string[] | null = null;
+        if (categorySlug) {
+          const cats = await this.getCategories();
+          const matched = cats.find((c) => c.slug === categorySlug);
+          if (matched) {
+            categoryIds = [matched.id];
+          } else if (categorySlug === 'especiales') {
+            categoryIds = cats
+              .filter((c) => c.is_special || c.home_layout === 'special')
+              .map((c) => c.id);
+          } else {
+            this.cachedArchivePeriods.set(cacheKey, []);
+            return [];
+          }
+        }
+
+        const pageSize = 1000;
+        for (let page = 0; page < 4; page++) {
+          let q = this.supabase.client
+            .from('posts')
+            .select('published_at')
+            .eq('is_published', true)
+            .order('published_at', { ascending: false })
+            .range(page * pageSize, page * pageSize + pageSize - 1);
+
+          if (categoryIds && categoryIds.length === 1) {
+            q = q.eq('category_id', categoryIds[0]);
+          } else if (categoryIds && categoryIds.length > 1) {
+            q = q.in('category_id', categoryIds);
+          }
+
+          const { data, error } = await q;
+          if (error || !data) break;
+          for (const row of data as { published_at?: string | null }[]) {
+            if (row.published_at) dates.push(row.published_at);
+          }
+          if (data.length < pageSize) break;
+        }
+      } catch {
+        // Fallback local abajo
+      }
+    }
+
+    if (dates.length === 0) {
+      const localList = this.filterLocalPosts({ categorySlug });
+      for (const p of localList) {
+        if (p.published_at) dates.push(p.published_at);
+      }
+    }
+
+    const bucket = new Map<string, ArchivePeriod>();
+    for (const iso of dates) {
+      const dt = new Date(iso);
+      if (Number.isNaN(dt.getTime())) continue;
+      const year = dt.getUTCFullYear();
+      const month = dt.getUTCMonth() + 1;
+      const key = `${year}-${String(month).padStart(2, '0')}`;
+      const existing = bucket.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        const monthName = MONTH_NAMES[month - 1] ?? `Mes ${month}`;
+        bucket.set(key, {
+          year,
+          month,
+          key,
+          monthName,
+          label: `${monthName} ${year}`,
+          count: 1,
+        });
+      }
+    }
+
+    const periods = [...bucket.values()].sort((a, b) =>
+      a.year !== b.year ? b.year - a.year : b.month - a.month,
+    );
+    this.cachedArchivePeriods.set(cacheKey, periods);
+    return periods;
   }
 
   /**
@@ -896,6 +1024,20 @@ export class BlogService {
           query = query.or(
             `fts.wfts(spanish).${term},title.ilike.%${term}%,excerpt.ilike.%${term}%`,
           );
+        }
+
+        if (filter?.year && Number.isFinite(filter.year)) {
+          const y = Math.trunc(filter.year);
+          if (filter.month && filter.month >= 1 && filter.month <= 12) {
+            const m = Math.trunc(filter.month);
+            const startIso = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0)).toISOString();
+            const endIso = new Date(Date.UTC(y, m, 1, 0, 0, 0)).toISOString();
+            query = query.gte('published_at', startIso).lt('published_at', endIso);
+          } else {
+            const startIso = new Date(Date.UTC(y, 0, 1, 0, 0, 0)).toISOString();
+            const endIso = new Date(Date.UTC(y + 1, 0, 1, 0, 0, 0)).toISOString();
+            query = query.gte('published_at', startIso).lt('published_at', endIso);
+          }
         }
 
         query = query.range(offset, offset + limit - 1);
@@ -1834,17 +1976,22 @@ export class BlogService {
   }
 
   /**
-   * Sube una imagen al bucket público 'blog-media' de Supabase Storage si está configurado;
-   * en modo local convierte la imagen a Data URL para vista previa y persistencia.
+   * Ajusta automáticamente la resolución de la imagen y la sube al bucket público 'blog-media'
+   * de Supabase Storage; en modo local la convierte a Data URL para vista previa y persistencia.
    */
   async uploadImage(file: File): Promise<{ url?: string; error?: string }> {
+    const optimizedFile = await optimizeImageFileForUpload(file);
+
     if (this.supabase.client) {
       try {
-        const ext = file.name.split('.').pop() || 'jpg';
+        const ext = optimizedFile.name.split('.').pop() || 'webp';
         const path = `uploads/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const { error } = await this.supabase.client.storage
           .from('blog-media')
-          .upload(path, file, { upsert: false });
+          .upload(path, optimizedFile, {
+            upsert: false,
+            contentType: optimizedFile.type || undefined,
+          });
         if (!error) {
           const { data } = this.supabase.client.storage.from('blog-media').getPublicUrl(path);
           return { url: data.publicUrl };
@@ -1858,7 +2005,7 @@ export class BlogService {
       const reader = new FileReader();
       reader.onload = () => resolve({ url: String(reader.result || '') });
       reader.onerror = () => resolve({ error: 'No se pudo leer el archivo de imagen.' });
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(optimizedFile);
     });
   }
 
@@ -2225,6 +2372,19 @@ export class BlogService {
           p.category.name.toLowerCase().includes(q) ||
           p.tags.some((t) => t.toLowerCase().includes(q)),
       );
+    }
+
+    if (filter?.year && Number.isFinite(filter.year)) {
+      const y = Math.trunc(filter.year);
+      list = list.filter((p) => {
+        const dt = new Date(p.published_at);
+        if (Number.isNaN(dt.getTime())) return false;
+        if (dt.getUTCFullYear() !== y) return false;
+        if (filter.month && filter.month >= 1 && filter.month <= 12) {
+          return dt.getUTCMonth() + 1 === Math.trunc(filter.month);
+        }
+        return true;
+      });
     }
 
     if (filter?.offset) {

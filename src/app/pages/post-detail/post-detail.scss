@@ -193,6 +193,15 @@
   overflow: hidden;
   cursor: zoom-in;
   background: var(--nm-surface);
+  border-radius: var(--nm-radius);
+
+  &.fit-contain {
+    background: var(--nm-marfil-calido);
+    border: 1px solid var(--nm-border);
+    padding: 12px;
+    display: flex;
+    justify-content: center;
+  }
 
   &:hover .expand-badge {
     opacity: 1;
@@ -201,8 +210,18 @@
 
 .hero-img {
   width: 100%;
-  max-height: 520px;
+  max-height: 540px;
   object-fit: cover;
+  object-position: center;
+
+  &.fit-contain {
+    width: auto;
+    max-width: 100%;
+    max-height: 560px;
+    height: auto;
+    object-fit: contain;
+    margin-inline: auto;
+  }
 }
 
 .expand-badge {

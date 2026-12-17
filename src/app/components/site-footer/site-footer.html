@@ -1,25 +1,7 @@
 <footer class="site-footer">
-  <div class="nm-site-container footer-inner">
-    <div class="footer-brand">
-      <span class="footer-wordmark">Noticiero Médico</span>
-      <p class="footer-tagline">
-        Primera Revista Ecuatoriana Dedicada A La Salud y Ciencia Médica
-      </p>
-      <p class="sub-note">&copy; {{ currentYear }} {{ settings().site_name }} &middot; Quito, Ecuador</p>
-    </div>
-
-    <div class="footer-links">
-      <a routerLink="/quienes-somos">Comité editorial</a>
-      <a routerLink="/contenido">Criterios de evidencia</a>
-      <a routerLink="/contacto">Contacto</a>
-      @if (!supabase.isAuthenticated()) {
-        <a routerLink="/iniciar-sesion">Iniciar sesión</a>
-      } @else if (supabase.isAdmin()) {
-        <a routerLink="/admin">Administrador</a>
-      } @else {
-        <a routerLink="/perfil">Perfil</a>
-      }
-      <button type="button" class="back-top-btn" (click)="scrollToTop()">Volver arriba ↑</button>
-    </div>
+  <div class="nm-site-container footer-copyright-only">
+    <p class="copyright-text">
+      &copy; {{ currentYear }} {{ settings().site_name }} &middot; Todos los derechos reservados.
+    </p>
   </div>
 </footer>

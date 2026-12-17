@@ -62,6 +62,7 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   protected readonly linkCopied = signal(false);
   protected readonly lightboxOpen = signal(false);
   protected readonly lightboxSrc = signal('');
+  protected readonly heroImageFitContain = signal(false);
 
   // Estado del formulario de comentarios
   protected readonly commentAuthor = signal('');
@@ -147,6 +148,7 @@ export class PostDetailComponent implements OnInit, OnDestroy {
     this.notFound.set(false);
     this.moreMenuOpen.set(false);
     this.lightboxOpen.set(false);
+    this.heroImageFitContain.set(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
 
     const found = await this.blogService.getPostBySlug(slug);
@@ -276,6 +278,15 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   protected printPost(): void {
     this.moreMenuOpen.set(false);
     window.print();
+  }
+
+  protected onHeroImageLoad(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    // Si la imagen es vertical o de menor resolución, usar contain para evitar recortes o pixelación
+    const isLowRes = img.naturalWidth < 720;
+    const isPortraitOrSquare = img.naturalHeight >= img.naturalWidth * 0.92;
+    this.heroImageFitContain.set(isLowRes || isPortraitOrSquare);
   }
 
   protected openLightbox(src: string): void {

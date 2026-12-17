@@ -1,11 +1,11 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
 import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
-import { BlogPost, Category } from '../../models/blog.models';
+import { ArchivePeriod, BlogPost, Category } from '../../models/blog.models';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
@@ -22,6 +22,27 @@ interface SpecialThemeOption {
   slug: string;
   label: string;
 }
+
+interface ArchiveMonthGroup {
+  key: string;
+  label: string;
+  posts: BlogPost[];
+}
+
+const MONTH_NAMES_ES = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
 
 // 3 noticias principales grandes + 12 publicaciones anteriores compactas (4 filas completas de 3)
 const INITIAL_PAGE_SIZE = 15;
@@ -42,6 +63,7 @@ const LOAD_MORE_SIZE = 12;
 })
 export class BlogFeedComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly blogService = inject(BlogService);
   private readonly titleService = inject(Title);
   private readonly destroyRef = inject(DestroyRef);
@@ -50,12 +72,17 @@ export class BlogFeedComponent implements OnInit {
   protected readonly totalPosts = signal(0);
   protected readonly categories = signal<Category[]>([]);
   protected readonly popularTags = signal<{ name: string; count: number }[]>([]);
+  protected readonly archivePeriods = signal<ArchivePeriod[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);
 
   protected readonly activeCategorySlug = signal<string | null>(null);
   protected readonly activeTag = signal<string | null>(null);
   protected readonly searchQuery = signal<string>('');
+  protected readonly activeYear = signal<number | null>(null);
+  protected readonly activeMonth = signal<number | null>(null);
+  protected readonly isCurrentEditionMode = signal<boolean>(false);
+  protected readonly allSectionsOpen = signal<boolean>(false);
 
   protected readonly activeCategory = computed(() => {
     const slug = this.activeCategorySlug();
@@ -91,10 +118,45 @@ export class BlogFeedComponent implements OnInit {
 
   protected readonly isSpecialSection = computed<boolean>(() => this.sectionTheme().isSpecial);
 
+  protected readonly latestEdition = computed<ArchivePeriod | null>(
+    () => this.archivePeriods()[0] ?? null,
+  );
+
+  protected readonly archiveYears = computed<number[]>(() => {
+    const years = new Set<number>();
+    for (const p of this.archivePeriods()) {
+      years.add(p.year);
+    }
+    return [...years].sort((a, b) => b - a);
+  });
+
+  protected readonly displayYearForMonths = computed<number | null>(
+    () => this.activeYear() ?? this.archiveYears()[0] ?? null,
+  );
+
+  protected readonly monthsForDisplayYear = computed<ArchivePeriod[]>(() => {
+    const y = this.displayYearForMonths();
+    if (!y) return [];
+    return this.archivePeriods().filter((p) => p.year === y);
+  });
+
+  protected readonly activePeriodLabel = computed<string | null>(() => {
+    const y = this.activeYear();
+    const m = this.activeMonth();
+    if (!y) return null;
+    if (m && m >= 1 && m <= 12) {
+      return `${MONTH_NAMES_ES[m - 1]} ${y}`;
+    }
+    return `Año ${y}`;
+  });
+
   protected readonly sectionDisplayTitle = computed<string>(() => {
     const cat = this.activeCategory();
     if (cat) {
       return resolveSectionDisplayTitle(cat);
+    }
+    if (this.isCurrentEditionMode()) {
+      return 'Edición Actual';
     }
     return 'Ediciones Anteriores';
   });
@@ -103,10 +165,6 @@ export class BlogFeedComponent implements OnInit {
     splitSectionTitle(this.sectionDisplayTitle(), this.sectionTheme().twoToneTitle),
   );
 
-  /**
-   * Lista deduplicada de temas específicos dentro de Especiales (priorizando las categorías
-   * temáticas con mayor visibilidad en portada, como "Día Mundial de la Diabetes").
-   */
   protected readonly specialThemeOptions = computed<SpecialThemeOption[]>(() => {
     const specials = this.categories().filter(
       (c) => c.is_special || c.home_layout === 'special',
@@ -153,11 +211,15 @@ export class BlogFeedComponent implements OnInit {
     return resolveSectionDisplayTitle(category);
   }
 
+  protected getCategoryThemeVars(category?: Partial<Category> | null): Record<string, string> {
+    return buildSectionThemeVars(category);
+  }
+
   // Ordena priorizando entradas fijadas como destacadas en /admin (si existen en esta sección)
   protected readonly orderedPosts = computed<BlogPost[]>(() => {
     const all = this.posts();
     const pinnedIds = this.activeCategory()?.featured_post_ids ?? [];
-    if (pinnedIds.length === 0 || this.searchQuery()) {
+    if (pinnedIds.length === 0 || this.searchQuery() || this.activeYear()) {
       return all;
     }
     const byId = new Map(all.map((p) => [p.id, p]));
@@ -176,10 +238,33 @@ export class BlogFeedComponent implements OnInit {
     this.orderedPosts().slice(1, 3),
   );
 
-  // Publicaciones anteriores más pequeñas en 3 columnas debajo
+  // Publicaciones anteriores más pequeñas en 3 columnas debajo, agrupadas por Mes y Año
   protected readonly archivePosts = computed<BlogPost[]>(() =>
     this.orderedPosts().slice(3),
   );
+
+  protected readonly groupedArchivePosts = computed<ArchiveMonthGroup[]>(() => {
+    const items = this.archivePosts();
+    const map = new Map<string, ArchiveMonthGroup>();
+
+    for (const post of items) {
+      const dt = new Date(post.published_at);
+      const valid = !Number.isNaN(dt.getTime());
+      const year = valid ? dt.getUTCFullYear() : 0;
+      const month = valid ? dt.getUTCMonth() + 1 : 0;
+      const key = valid ? `${year}-${String(month).padStart(2, '0')}` : 'sin-fecha';
+      const label = valid ? `${MONTH_NAMES_ES[month - 1]} ${year}` : 'Archivo';
+
+      const existing = map.get(key);
+      if (existing) {
+        existing.posts.push(post);
+      } else {
+        map.set(key, { key, label, posts: [post] });
+      }
+    }
+
+    return [...map.values()];
+  });
 
   protected readonly remainingCount = computed(() =>
     Math.max(0, this.totalPosts() - this.posts().length),
@@ -196,20 +281,61 @@ export class BlogFeedComponent implements OnInit {
         const categorySlug = params.get('slug');
         const tag = params.get('tag');
         const q = queryParams.get('q') ?? '';
+        const edicion = queryParams.get('edicion');
+        const vista = queryParams.get('vista');
+        const rawYear = Number(queryParams.get('year'));
+        const rawMonth = Number(queryParams.get('month'));
+
+        const year = Number.isInteger(rawYear) && rawYear >= 1990 && rawYear <= 2100 ? rawYear : null;
+        const month = Number.isInteger(rawMonth) && rawMonth >= 1 && rawMonth <= 12 ? rawMonth : null;
 
         this.activeCategorySlug.set(categorySlug);
         this.activeTag.set(tag);
         this.searchQuery.set(q);
-        void this.loadFirstPage(categorySlug ?? undefined, tag ?? undefined, q || undefined);
+        this.isCurrentEditionMode.set(edicion === 'actual');
+        this.allSectionsOpen.set(vista === 'secciones');
+
+        void this.loadContextAndPosts({
+          categorySlug: categorySlug ?? undefined,
+          tag: tag ?? undefined,
+          query: q || undefined,
+          currentEdition: edicion === 'actual',
+          year,
+          month,
+        });
       });
   }
 
-  private async loadFirstPage(categorySlug?: string, tag?: string, query?: string): Promise<void> {
+  private async loadContextAndPosts(opts: {
+    categorySlug?: string;
+    tag?: string;
+    query?: string;
+    currentEdition: boolean;
+    year: number | null;
+    month: number | null;
+  }): Promise<void> {
     this.loading.set(true);
+
+    const periods = await this.blogService.getArchivePeriods(opts.categorySlug);
+    this.archivePeriods.set(periods);
+
+    let effectiveYear = opts.year;
+    let effectiveMonth = opts.month;
+
+    if (opts.currentEdition && !effectiveYear && periods.length > 0) {
+      effectiveYear = periods[0].year;
+      effectiveMonth = periods[0].month;
+    }
+
+    this.activeYear.set(effectiveYear);
+    this.activeMonth.set(effectiveMonth);
+
     const page = await this.blogService.getPostsPage({
-      categorySlug,
-      tag,
-      query,
+      categorySlug: opts.categorySlug,
+      tag: opts.tag,
+      query: opts.query,
+      year: effectiveYear ?? undefined,
+      month: effectiveMonth ?? undefined,
       limit: INITIAL_PAGE_SIZE,
       offset: 0,
     });
@@ -217,25 +343,96 @@ export class BlogFeedComponent implements OnInit {
     this.totalPosts.set(page.total);
     this.loading.set(false);
 
-    if (categorySlug) {
+    if (opts.categorySlug) {
       const cats =
         this.categories().length > 0 ? this.categories() : await this.blogService.getCategories();
-      const matched = cats.find((c) => c.slug === categorySlug);
+      const matched = cats.find((c) => c.slug === opts.categorySlug);
       const label = matched
         ? resolveSectionDisplayTitle(matched)
-        : categorySlug === 'especiales'
+        : opts.categorySlug === 'especiales'
           ? 'Especiales'
-          : categorySlug;
+          : opts.categorySlug;
+      this.titleService.setTitle(`${label} | Contenido · Noticiero Médico Ecuador`);
+    } else if (opts.tag) {
+      this.titleService.setTitle(`Etiqueta: ${opts.tag} | Noticiero Médico Ecuador`);
+    } else if (opts.query) {
+      this.titleService.setTitle(`Resultados para "${opts.query}" | Noticiero Médico Ecuador`);
+    } else if (opts.currentEdition && effectiveYear && effectiveMonth) {
       this.titleService.setTitle(
-        `${label} | Contenido · Noticiero Médico Ecuador`,
+        `Edición Actual (${MONTH_NAMES_ES[effectiveMonth - 1]} ${effectiveYear}) | Noticiero Médico Ecuador`,
       );
-    } else if (tag) {
-      this.titleService.setTitle(`Etiqueta: ${tag} | Noticiero Médico Ecuador`);
-    } else if (query) {
-      this.titleService.setTitle(`Resultados para "${query}" | Noticiero Médico Ecuador`);
+    } else if (effectiveYear) {
+      const periodSuffix = effectiveMonth
+        ? `${MONTH_NAMES_ES[effectiveMonth - 1]} ${effectiveYear}`
+        : `${effectiveYear}`;
+      this.titleService.setTitle(`Histórico ${periodSuffix} | Noticiero Médico Ecuador`);
     } else {
-      this.titleService.setTitle('Contenido | Noticiero Médico Ecuador');
+      this.titleService.setTitle('Ediciones Anteriores | Noticiero Médico Ecuador');
     }
+  }
+
+  protected toggleAllSections(): void {
+    this.allSectionsOpen.update((v) => !v);
+  }
+
+  protected selectCurrentEdition(): void {
+    const commands = this.currentRouteCommands();
+    void this.router.navigate(commands, {
+      queryParams: {
+        q: this.searchQuery() || null,
+        edicion: 'actual',
+        year: null,
+        month: null,
+        vista: null,
+      },
+    });
+  }
+
+  protected selectAllHistory(): void {
+    const commands = this.currentRouteCommands();
+    void this.router.navigate(commands, {
+      queryParams: {
+        q: this.searchQuery() || null,
+        edicion: null,
+        year: null,
+        month: null,
+        vista: null,
+      },
+    });
+  }
+
+  protected selectYear(year: number): void {
+    const commands = this.currentRouteCommands();
+    void this.router.navigate(commands, {
+      queryParams: {
+        q: this.searchQuery() || null,
+        edicion: null,
+        year,
+        month: null,
+        vista: null,
+      },
+    });
+  }
+
+  protected selectPeriod(year: number, month: number): void {
+    const commands = this.currentRouteCommands();
+    void this.router.navigate(commands, {
+      queryParams: {
+        q: this.searchQuery() || null,
+        edicion: null,
+        year,
+        month,
+        vista: null,
+      },
+    });
+  }
+
+  private currentRouteCommands(): string[] {
+    const slug = this.activeCategorySlug();
+    if (slug) return ['/contenido/categories', slug];
+    const tag = this.activeTag();
+    if (tag) return ['/contenido/tags', tag];
+    return ['/contenido'];
   }
 
   protected async loadMore(): Promise<void> {
@@ -246,6 +443,8 @@ export class BlogFeedComponent implements OnInit {
         categorySlug: this.activeCategorySlug() ?? undefined,
         tag: this.activeTag() ?? undefined,
         query: this.searchQuery() || undefined,
+        year: this.activeYear() ?? undefined,
+        month: this.activeMonth() ?? undefined,
         limit: LOAD_MORE_SIZE,
         offset: this.posts().length,
       });

@@ -53,6 +53,8 @@ export class HomeComponent {
   protected readonly latestEditorialPost = signal<BlogPost | null>(null);
   protected readonly mostReadLast30Days = signal<BlogPost[]>([]);
   protected readonly sections = signal<HomeSectionView[]>([]);
+  protected readonly allCategories = signal<Category[]>([]);
+  protected readonly allSectionsOpen = signal(false);
 
   // Bloques principales de la portada editorial (sin duplicar artículos entre bloques)
   protected readonly heroPost = computed<BlogPost | null>(() => {
@@ -176,6 +178,7 @@ export class HomeComponent {
       this.latestEditorialPost.set(editorialRecent[0] ?? null);
       this.latestPosts.set(latest);
       this.mostReadLast30Days.set(topRead30);
+      this.allCategories.set(categories);
 
       const visibleCategories = categories.filter((c) => c.show_on_home);
       const loaded = await Promise.all(
@@ -205,5 +208,13 @@ export class HomeComponent {
 
   protected getCategoryDisplayLabel(category?: Partial<Category> | null): string {
     return resolveSectionDisplayTitle(category);
+  }
+
+  protected getCategoryThemeVars(category?: Partial<Category> | null): Record<string, string> {
+    return buildSectionThemeVars(category);
+  }
+
+  protected toggleAllSections(): void {
+    this.allSectionsOpen.update((v) => !v);
   }
 }

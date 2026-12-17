@@ -179,7 +179,7 @@ export class SiteHeaderComponent implements OnInit {
         label: 'Agenda',
         commands: ['/contenido/categories', this.resolveCategorySlug(categories, 'Agenda', 'agenda')],
       },
-      { label: 'Quienes somos', commands: ['/quienes-somos'] },
+      { label: 'Quiénes Somos', commands: ['/quienes-somos'] },
       { label: 'Contacto', commands: ['/contacto'] },
     ];
     return items.map((item) => ({
