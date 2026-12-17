@@ -9,22 +9,9 @@ import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 import {
-  SectionTheme,
-  SplitSectionTitle,
-  buildSectionThemeVars,
   resolveSectionDisplayTitle,
   resolveSectionTheme,
-  splitSectionTitle,
 } from '../../utils/section-theme';
-
-interface HomeSectionView {
-  category: Category;
-  posts: BlogPost[];
-  theme: SectionTheme;
-  themeVars: Record<string, string>;
-  displayTitle: string;
-  titleParts: SplitSectionTitle;
-}
 
 @Component({
   selector: 'app-home',
@@ -52,9 +39,6 @@ export class HomeComponent {
   protected readonly pinnedEvidencePosts = signal<BlogPost[]>([]);
   protected readonly latestEditorialPost = signal<BlogPost | null>(null);
   protected readonly mostReadLast30Days = signal<BlogPost[]>([]);
-  protected readonly sections = signal<HomeSectionView[]>([]);
-  protected readonly allCategories = signal<Category[]>([]);
-  protected readonly allSectionsOpen = signal(false);
 
   // Bloques principales de la portada editorial (sin duplicar artículos entre bloques)
   protected readonly heroPost = computed<BlogPost | null>(() => {
@@ -90,11 +74,6 @@ export class HomeComponent {
     const latestEd = this.latestEditorialPost();
     if (latestEd) return latestEd;
 
-    const editorialSection = this.sections().find((s) =>
-      /editorial/i.test(`${s.category.slug} ${s.category.name}`),
-    );
-    if (editorialSection?.posts[0]) return editorialSection.posts[0];
-
     const fromLatest = this.latestPosts().find((p) =>
       /editorial/i.test(`${p.category.slug} ${p.category.name}`),
     );
@@ -124,15 +103,6 @@ export class HomeComponent {
       }
     }
 
-    for (const sec of this.sections()) {
-      for (const p of sec.posts) {
-        if (!used.has(p.id)) {
-          used.add(p.id);
-          extra.push(p);
-          if (extra.length >= 2) return extra;
-        }
-      }
-    }
     return extra.slice(0, 2);
   });
 
@@ -161,7 +131,6 @@ export class HomeComponent {
         editorialRecent,
         latest,
         topRead30,
-        categories,
       ] = await Promise.all([
         this.blogService.getHeroPost(),
         this.blogService.getHeroSecondaryPost(),
@@ -169,7 +138,6 @@ export class HomeComponent {
         this.blogService.getPosts({ categorySlug: 'editorial', limit: 1 }),
         this.blogService.getPosts({ limit: 14 }),
         this.blogService.getMostReadPostsLast30Days(3),
-        this.blogService.getCategories(),
       ]);
 
       this.pinnedHeroPost.set(pinnedHero);
@@ -178,25 +146,6 @@ export class HomeComponent {
       this.latestEditorialPost.set(editorialRecent[0] ?? null);
       this.latestPosts.set(latest);
       this.mostReadLast30Days.set(topRead30);
-      this.allCategories.set(categories);
-
-      const visibleCategories = categories.filter((c) => c.show_on_home);
-      const loaded = await Promise.all(
-        visibleCategories.map(async (category) => {
-          const theme = resolveSectionTheme(category);
-          const displayTitle = resolveSectionDisplayTitle(category);
-          return {
-            category,
-            posts: await this.blogService.getPostsForHomeSection(category),
-            theme,
-            themeVars: buildSectionThemeVars(category),
-            displayTitle,
-            titleParts: splitSectionTitle(displayTitle, theme.twoToneTitle),
-          };
-        }),
-      );
-
-      this.sections.set(loaded);
     } finally {
       this.loading.set(false);
     }
@@ -208,13 +157,5 @@ export class HomeComponent {
 
   protected getCategoryDisplayLabel(category?: Partial<Category> | null): string {
     return resolveSectionDisplayTitle(category);
-  }
-
-  protected getCategoryThemeVars(category?: Partial<Category> | null): Record<string, string> {
-    return buildSectionThemeVars(category);
-  }
-
-  protected toggleAllSections(): void {
-    this.allSectionsOpen.update((v) => !v);
   }
 }

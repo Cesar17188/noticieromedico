@@ -44,8 +44,10 @@ const MONTH_NAMES_ES = [
   'Diciembre',
 ];
 
-// 3 noticias principales grandes + 12 publicaciones anteriores compactas (4 filas completas de 3)
-const INITIAL_PAGE_SIZE = 15;
+// En secciones individuales: 3 principales grandes + 12 anteriores (4 filas de 3)
+// En "Ver todas las secciones" / archivo general: 12 uniformes (4 filas completas de 3)
+const SECTION_INITIAL_PAGE_SIZE = 15;
+const UNIFORM_INITIAL_PAGE_SIZE = 12;
 const LOAD_MORE_SIZE = 12;
 
 @Component({
@@ -155,11 +157,17 @@ export class BlogFeedComponent implements OnInit {
     if (cat) {
       return resolveSectionDisplayTitle(cat);
     }
+    if (this.allSectionsOpen()) {
+      return 'Todas las Secciones';
+    }
     if (this.isCurrentEditionMode()) {
       return 'Edición Actual';
     }
     return 'Ediciones Anteriores';
   });
+
+  // En "Ver todas las secciones" / archivo general no destacamos ninguna: todo va de 3 en 3 por mes y año
+  protected readonly isUniformArchiveView = computed<boolean>(() => !this.activeCategory());
 
   protected readonly sectionTitleParts = computed<SplitSectionTitle>(() =>
     splitSectionTitle(this.sectionDisplayTitle(), this.sectionTheme().twoToneTitle),
@@ -243,8 +251,16 @@ export class BlogFeedComponent implements OnInit {
     this.orderedPosts().slice(3),
   );
 
-  protected readonly groupedArchivePosts = computed<ArchiveMonthGroup[]>(() => {
-    const items = this.archivePosts();
+  protected readonly groupedArchivePosts = computed<ArchiveMonthGroup[]>(() =>
+    this.groupPostsByMonthYear(this.archivePosts()),
+  );
+
+  // Todas las publicaciones sin destacar ninguna, agrupadas por Mes y Año en columnas de 3 en 3
+  protected readonly groupedAllPosts = computed<ArchiveMonthGroup[]>(() =>
+    this.groupPostsByMonthYear(this.orderedPosts()),
+  );
+
+  private groupPostsByMonthYear(items: BlogPost[]): ArchiveMonthGroup[] {
     const map = new Map<string, ArchiveMonthGroup>();
 
     for (const post of items) {
@@ -264,7 +280,7 @@ export class BlogFeedComponent implements OnInit {
     }
 
     return [...map.values()];
-  });
+  }
 
   protected readonly remainingCount = computed(() =>
     Math.max(0, this.totalPosts() - this.posts().length),
@@ -330,13 +346,15 @@ export class BlogFeedComponent implements OnInit {
     this.activeYear.set(effectiveYear);
     this.activeMonth.set(effectiveMonth);
 
+    const initialLimit = opts.categorySlug ? SECTION_INITIAL_PAGE_SIZE : UNIFORM_INITIAL_PAGE_SIZE;
+
     const page = await this.blogService.getPostsPage({
       categorySlug: opts.categorySlug,
       tag: opts.tag,
       query: opts.query,
       year: effectiveYear ?? undefined,
       month: effectiveMonth ?? undefined,
-      limit: INITIAL_PAGE_SIZE,
+      limit: initialLimit,
       offset: 0,
     });
     this.posts.set(page.items);

@@ -533,6 +533,11 @@
 /* ============================================================================
  * BLOQUE 2: PUBLICACIONES ANTERIORES (MÁS PEQUEÑAS EN 3 COLUMNAS DEBAJO)
  * ============================================================================ */
+.section-uniform-archive {
+  display: flex;
+  flex-direction: column;
+}
+
 .section-archive-band {
   margin-top: 40px;
   padding-top: 30px;

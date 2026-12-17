@@ -190,108 +190,23 @@
         </div>
       </section>
 
-      <!-- 3. SECCIONES EDITORIALES DINÁMICAS (orden y destacados configurados desde /admin) -->
-      @for (sec of sections(); track sec.category.id) {
-        <section
-          class="category-showcase-section"
-          [class.is-special]="sec.theme.isSpecial"
-          [attr.data-section-theme]="sec.theme.key"
-          [style]="sec.themeVars"
-        >
-          <div class="section-head-row">
-            <div class="section-title-cluster">
-              @if (sec.theme.isSpecial) {
-                <span class="special-kicker-badge">Sección Especial</span>
-              }
-              <h2 class="nm-section-wordmark section-headline-md">
-                <span>{{ sec.titleParts.lead }}</span>
-                @if (sec.titleParts.accent) {
-                  <span class="title-accent">{{ ' ' + sec.titleParts.accent }}</span>
-                }
-              </h2>
-              @if (sec.category.section_subtitle && sec.category.section_subtitle.trim().toLowerCase() !== sec.displayTitle.trim().toLowerCase()) {
-                <span class="section-sub-credit">{{ sec.category.section_subtitle | sentenceCase }}</span>
-              }
-            </div>
-            <a [routerLink]="['/contenido/categories', sec.category.slug]" class="section-see-all">
-              Ver toda la sección &rarr;
-            </a>
-          </div>
-
-          @if (sec.posts.length > 0) {
-            <div
-              class="category-cards-grid"
-              [class.cols-2]="sec.category.home_layout === 'grid-2' || sec.category.home_layout === 'editorial'"
-            >
-              @for (post of sec.posts; track post.id; let isOdd = $odd) {
-                <article
-                  class="stitch-card"
-                  [class.surface-white]="!isOdd"
-                  [class.surface-marfil]="isOdd"
-                >
-                  <a [routerLink]="['/post', post.slug]" class="stitch-card-link">
-                    <div class="stitch-card-media">
-                      <img
-                        [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
-                        [alt]="post.title | stripHtml"
-                        loading="lazy"
-                      />
-                    </div>
-                    <span class="kicker section-kicker">{{ getCategoryDisplayLabel(post.category) }}</span>
-                    <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
-                    <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
-                    <app-post-meta-footer class="card-meta-bottom" [post]="post" [compact]="true" [divider]="true" />
-                  </a>
-                </article>
-              }
-            </div>
-          } @else {
-            <div class="section-empty-card">
-              <p>Próximamente nuevas publicaciones en <strong>{{ sec.displayTitle }}</strong>.</p>
-            </div>
-          }
-        </section>
-      }
-
       <!-- Acciones finales: Ver edición actual y Ver todas las secciones -->
       <section class="home-directory-cta" aria-label="Navegación de ediciones y secciones">
         <div class="home-cta-buttons">
-          <a
-            routerLink="/contenido"
-            [queryParams]="{ edicion: 'actual' }"
-            class="nm-btn-primary"
-          >
+          <a routerLink="/edicion-actual" class="nm-btn-primary">
             Ver edición actual
           </a>
-          <button
-            type="button"
+          <a
+            routerLink="/contenido"
+            [queryParams]="{ vista: 'secciones' }"
             class="nm-btn-outline"
-            [attr.aria-expanded]="allSectionsOpen()"
-            (click)="toggleAllSections()"
           >
-            {{ allSectionsOpen() ? 'Ocultar secciones' : 'Ver todas las secciones' }}
-          </button>
+            Ver todas las secciones
+          </a>
           <a routerLink="/contenido" class="nm-btn-outline">
             Histórico por mes y año
           </a>
         </div>
-
-        @if (allSectionsOpen()) {
-          <div class="all-sections-panel" aria-label="Todas las secciones del portal">
-            @for (cat of allCategories(); track cat.id) {
-              <a
-                [routerLink]="['/contenido/categories', cat.slug]"
-                class="section-dir-card"
-                [class.is-special]="cat.is_special || cat.home_layout === 'special'"
-                [style]="getCategoryThemeVars(cat)"
-              >
-                <span class="section-dir-dot" aria-hidden="true"></span>
-                <span class="section-dir-name">{{ getCategoryDisplayLabel(cat) }}</span>
-                <span class="section-dir-arrow" aria-hidden="true">&rarr;</span>
-              </a>
-            }
-          </div>
-        }
       </section>
     }
   </div>

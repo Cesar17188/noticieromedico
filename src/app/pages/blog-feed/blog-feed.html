@@ -112,17 +112,12 @@
     @if (!activeTag()) {
       <section class="archive-filter-bar" aria-label="Archivo por edición, año y mes">
         <div class="archive-quick-actions">
-          <button
-            type="button"
-            class="archive-pill-btn edition-btn"
-            [class.active]="isCurrentEditionMode()"
-            (click)="selectCurrentEdition()"
-          >
+          <a routerLink="/edicion-actual" class="archive-pill-btn edition-btn">
             Ver edición actual
             @if (latestEdition(); as latest) {
               <span>({{ latest.label }})</span>
             }
-          </button>
+          </a>
 
           <button
             type="button"
@@ -210,8 +205,76 @@
         <p>Prueba con otro mes, año, sección o término de búsqueda diferente.</p>
         <a routerLink="/contenido" class="nm-btn-primary">Ver todas las entradas</a>
       </div>
+    } @else if (isUniformArchiveView()) {
+      <!-- VISTA UNIFORME (Ver todas las secciones / Archivo histórico): de 3 en 3 sin destacar ninguna, agrupadas por Mes y Año -->
+      <section class="section-uniform-archive" aria-label="Publicaciones por mes y año">
+        <div class="band-heading-row">
+          <h2 class="band-heading">
+            @if (activePeriodLabel(); as period) {
+              Publicaciones de {{ period }}
+            } @else {
+              Publicaciones por Mes y Año
+            }
+          </h2>
+          <span class="band-count">{{ totalPosts() }} publicaciones</span>
+        </div>
+
+        <div class="archive-month-groups">
+          @for (group of groupedAllPosts(); track group.key) {
+            <div class="archive-month-block">
+              <h3 class="archive-month-heading">{{ group.label }}</h3>
+
+              <div class="archive-grid-3">
+                @for (post of group.posts; track post.id) {
+                  <article class="compact-archive-card">
+                    <a [routerLink]="['/post', post.slug]" class="compact-archive-link">
+                      <div class="compact-archive-media">
+                        <img
+                          [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
+                          [alt]="post.title | stripHtml"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>
+                      <div class="compact-archive-body">
+                        <span
+                          class="card-kicker compact-kicker"
+                          [style.color]="getCategoryAccentColor(post.category)"
+                        >
+                          {{ getCategoryDisplayLabel(post.category) }}
+                        </span>
+                        <h3 class="compact-archive-title">
+                          {{ post.title | stripHtml | sentenceCase }}
+                        </h3>
+                        <app-post-meta-footer class="card-footer-meta" [post]="post" [compact]="true" [divider]="true" />
+                      </div>
+                    </a>
+                  </article>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (hasMore()) {
+          <div class="load-more-wrap">
+            <button
+              type="button"
+              class="nm-btn-outline"
+              [disabled]="loadingMore()"
+              (click)="loadMore()"
+            >
+              {{
+                loadingMore()
+                  ? 'Cargando...'
+                  : 'Cargar más publicaciones (' + remainingCount() + ' restantes)'
+              }}
+            </button>
+          </div>
+        }
+      </section>
     } @else {
-      <!-- BLOQUE 1: LAS 3 NOTICIAS PRINCIPALES DEL MES (FORMATO GRANDE) -->
+      <!-- BLOQUE 1: LAS 3 NOTICIAS PRINCIPALES DEL MES (FORMATO GRANDE EN CADA SECCIÓN) -->
       <section class="section-featured-band" aria-label="Principales del mes">
         <div class="band-heading-row">
           <h2 class="band-heading">

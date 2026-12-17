@@ -6,6 +6,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/home/home').then((m) => m.HomeComponent),
   },
   {
+    path: 'edicion-actual',
+    loadComponent: () =>
+      import('./pages/current-edition/current-edition').then((m) => m.CurrentEditionComponent),
+  },
+  {
     path: 'contenido',
     loadComponent: () => import('./pages/blog-feed/blog-feed').then((m) => m.BlogFeedComponent),
   },

@@ -1,0 +1,129 @@
+<div class="edition-page">
+  <div class="nm-site-container edition-main">
+    <header class="edition-header">
+      <div class="edition-header-top">
+        <div class="edition-title-block">
+          @if (latestEdition(); as latest) {
+            <span class="edition-period-pill">{{ latest.label }}</span>
+          }
+          <h1 class="nm-section-wordmark edition-title">
+            <span>Edición</span>
+            <span class="title-accent">{{ ' Actual' }}</span>
+          </h1>
+          <p class="edition-subtitle">
+            Selección completa de todas las secciones destacadas y publicaciones vigentes de Noticiero Médico.
+          </p>
+        </div>
+
+        <div class="edition-header-actions">
+          <a routerLink="/" class="nm-btn-outline">&larr; Volver a portada</a>
+          <a routerLink="/contenido" class="nm-btn-primary">Histórico por mes y año</a>
+        </div>
+      </div>
+
+      @if (sections().length > 0) {
+        <nav class="edition-jump-nav" aria-label="Secciones de la edición actual">
+          @for (sec of sections(); track sec.category.id) {
+            <button
+              type="button"
+              class="jump-chip"
+              [class.is-special]="sec.theme.isSpecial"
+              [style]="sec.themeVars"
+              (click)="scrollToSection(sec.category.slug)"
+            >
+              <span class="jump-dot" aria-hidden="true"></span>
+              <span>{{ sec.displayTitle }}</span>
+            </button>
+          }
+        </nav>
+      }
+    </header>
+
+    @if (loading()) {
+      <div class="edition-loading">Cargando secciones de la edición actual...</div>
+    } @else if (sections().length === 0) {
+      <div class="edition-empty">
+        <h2>Aún no hay secciones destacadas configuradas</h2>
+        <p>
+          Activa las secciones visibles en el panel de administrador para mostrarlas en la edición actual.
+        </p>
+        <a routerLink="/contenido" class="nm-btn-primary">Explorar archivo de publicaciones</a>
+      </div>
+    } @else {
+      <div class="edition-sections-stack">
+        @for (sec of sections(); track sec.category.id) {
+          <section
+            [id]="'sec-' + sec.category.slug"
+            class="category-showcase-section"
+            [class.is-special]="sec.theme.isSpecial"
+            [attr.data-section-theme]="sec.theme.key"
+            [style]="sec.themeVars"
+          >
+            <div class="section-head-row">
+              <div class="section-title-cluster">
+                @if (sec.theme.isSpecial) {
+                  <span class="special-kicker-badge">Sección Especial</span>
+                }
+                <h2 class="nm-section-wordmark section-headline-md">
+                  <span>{{ sec.titleParts.lead }}</span>
+                  @if (sec.titleParts.accent) {
+                    <span class="title-accent">{{ ' ' + sec.titleParts.accent }}</span>
+                  }
+                </h2>
+                @if (
+                  sec.category.section_subtitle &&
+                  sec.category.section_subtitle.trim().toLowerCase() !== sec.displayTitle.trim().toLowerCase()
+                ) {
+                  <span class="section-sub-credit">{{ sec.category.section_subtitle | sentenceCase }}</span>
+                }
+              </div>
+
+              <a [routerLink]="['/contenido/categories', sec.category.slug]" class="section-see-all">
+                Ver toda la sección &rarr;
+              </a>
+            </div>
+
+            @if (sec.posts.length > 0) {
+              <div
+                class="category-cards-grid"
+                [class.cols-2]="sec.category.home_layout === 'grid-2' || sec.category.home_layout === 'editorial'"
+              >
+                @for (post of sec.posts; track post.id; let isOdd = $odd) {
+                  <article
+                    class="stitch-card"
+                    [class.surface-white]="!isOdd"
+                    [class.surface-marfil]="isOdd"
+                  >
+                    <a [routerLink]="['/post', post.slug]" class="stitch-card-link">
+                      <div class="stitch-card-media">
+                        <img
+                          [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
+                          [alt]="post.title | stripHtml"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>
+                      <span class="kicker section-kicker">{{ getCategoryDisplayLabel(post.category) }}</span>
+                      <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
+                      <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
+                      <app-post-meta-footer
+                        class="card-meta-bottom"
+                        [post]="post"
+                        [compact]="true"
+                        [divider]="true"
+                      />
+                    </a>
+                  </article>
+                }
+              </div>
+            } @else {
+              <div class="section-empty-card">
+                <p>Próximamente nuevas publicaciones en <strong>{{ sec.displayTitle }}</strong>.</p>
+              </div>
+            }
+          </section>
+        }
+      </div>
+    }
+  </div>
+</div>
