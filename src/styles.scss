@@ -5,8 +5,10 @@
  * ============================================================================ */
 
 :root {
-  /* Paleta oficial Editorial Health System */
+  /* Paleta oficial Editorial Health System + gama editorial por sección */
   --nm-petroleo: #123747;
+  --nm-petroleo-soft: #e8eff2;
+  --nm-petroleo-border: #bdcfd6;
   --nm-verde-petroleo: #0e4d52;
   --nm-verde-petroleo-soft: #e6f1f1;
   --nm-verde-petroleo-border: #b8d4d6;
@@ -20,6 +22,33 @@
   --nm-terracota: #b24e39;
   --nm-terracota-soft: #faf0ed;
   --nm-terracota-border: #e6c4ba;
+  --nm-azul-ciencia: #244c8f;
+  --nm-azul-ciencia-soft: #ebf0fa;
+  --nm-azul-ciencia-border: #c3d2ec;
+  --nm-verde-bosque: #1e6b52;
+  --nm-verde-bosque-soft: #e8f4ef;
+  --nm-verde-bosque-border: #bddcd0;
+  --nm-azul-acero: #2c5e73;
+  --nm-azul-acero-soft: #eaf2f5;
+  --nm-azul-acero-border: #c1d6df;
+  --nm-verde-salvia: #3b6e5c;
+  --nm-verde-salvia-soft: #ecf4f0;
+  --nm-verde-salvia-border: #c4dbd1;
+  --nm-ocre-editorial: #8c5a2b;
+  --nm-ocre-editorial-soft: #f7f1ea;
+  --nm-ocre-editorial-border: #dfccb7;
+  --nm-borgona-clinico: #7d3549;
+  --nm-borgona-clinico-soft: #f6ecef;
+  --nm-borgona-clinico-border: #ddc0c8;
+  --nm-cobre-editorial: #9a4b2e;
+  --nm-cobre-editorial-soft: #f8efe9;
+  --nm-cobre-editorial-border: #e2c5b6;
+  --nm-pizarra-petroleo: #364f6b;
+  --nm-pizarra-petroleo-soft: #edf1f6;
+  --nm-pizarra-petroleo-border: #c5d1df;
+  --nm-marino-editorial: #1b3b5a;
+  --nm-marino-editorial-soft: #e9eff5;
+  --nm-marino-editorial-border: #becdde;
   --nm-error: #ba1a1a;
 
   /* Superficies y bordes (tonal layering + hairline rules) */
