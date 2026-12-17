@@ -190,18 +190,13 @@
 
 .hero-img-wrap {
   position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 540px;
   overflow: hidden;
   cursor: zoom-in;
   background: var(--nm-surface);
   border-radius: var(--nm-radius);
-
-  &.fit-contain {
-    background: var(--nm-marfil-calido);
-    border: 1px solid var(--nm-border);
-    padding: 12px;
-    display: flex;
-    justify-content: center;
-  }
 
   &:hover .expand-badge {
     opacity: 1;
@@ -210,17 +205,12 @@
 
 .hero-img {
   width: 100%;
-  max-height: 540px;
+  height: 100%;
   object-fit: cover;
   object-position: center;
 
-  &.fit-contain {
-    width: auto;
-    max-width: 100%;
-    max-height: 560px;
-    height: auto;
-    object-fit: contain;
-    margin-inline: auto;
+  &.is-portrait {
+    object-position: center 22%;
   }
 }
 
@@ -673,6 +663,11 @@
   .post-title {
     font-size: 28px;
     line-height: 1.28;
+  }
+
+  .hero-img-wrap {
+    aspect-ratio: 4 / 3;
+    max-height: 380px;
   }
 
   .recent-grid {

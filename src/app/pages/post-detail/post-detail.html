@@ -131,12 +131,12 @@
         <!-- Imagen destacada / Galería expandible (solo si no está ya incluida dentro del cuerpo) -->
         @if (showHeroImage()) {
           <figure class="post-hero-figure" data-hook="post-hero-image">
-            <div class="hero-img-wrap" [class.fit-contain]="heroImageFitContain()" (click)="openLightbox(article.cover_image_url)" title="Ampliar imagen">
+            <div class="hero-img-wrap" (click)="openLightbox(article.cover_image_url)" title="Ampliar imagen">
               <img
                 [src]="article.cover_image_url"
                 [alt]="article.title | stripHtml"
                 class="hero-img"
-                [class.fit-contain]="heroImageFitContain()"
+                [class.is-portrait]="heroImagePortrait()"
                 decoding="async"
                 (load)="onHeroImageLoad($event)"
               />

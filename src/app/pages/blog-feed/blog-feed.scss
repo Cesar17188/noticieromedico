@@ -382,7 +382,10 @@
 }
 
 .featured-lead-media {
-  min-height: 360px;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 340px;
   overflow: hidden;
   background: var(--nm-blue-navy);
 
@@ -390,6 +393,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
     transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
   }
 }
@@ -491,6 +495,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
     transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
   }
 }
@@ -599,6 +604,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
   }
 }
 
