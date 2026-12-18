@@ -42,8 +42,6 @@ export class CurrentEditionComponent {
   protected readonly latestEdition = signal<ArchivePeriod | null>(null);
 
   constructor() {
-    void this.blogService.recordPageVisit('/edicion-actual');
-
     effect(() => {
       const siteName = this.settings().site_name;
       const latest = this.latestEdition();

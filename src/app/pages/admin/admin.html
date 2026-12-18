@@ -190,6 +190,46 @@
             </button>
           </section>
 
+          <!-- Barra de telemetría en tiempo real -->
+          <section class="dash-live-strip" aria-label="Actividad en tiempo real">
+            <div class="live-status-group">
+              <span
+                class="live-pulse-dot"
+                [class.connected]="realtimeConnected() || !m.is_estimated_traffic"
+                aria-hidden="true"
+              ></span>
+              <strong class="live-title">
+                {{ realtimeConnected() ? 'Analítica en tiempo real' : 'Monitoreo automático' }}
+              </strong>
+              <div class="live-metrics-chips">
+                <span class="live-chip online">
+                  <strong>{{ m.active_visitors_now | number }}</strong> en línea ahora
+                  @if (m.active_readers_now > 0) {
+                    ({{ m.active_readers_now | number }} leyendo)
+                  }
+                </span>
+                <span class="live-chip">
+                  <strong>{{ m.visits_today | number }}</strong> visitas hoy
+                  ({{ m.unique_visitors_today | number }} únicos)
+                </span>
+              </div>
+            </div>
+
+            <div class="live-sync-actions">
+              @if (lastMetricsSyncAt()) {
+                <span class="live-sync-time">Actualizado {{ lastMetricsSyncAt() }}</span>
+              }
+              <button
+                type="button"
+                class="btn-mini"
+                [disabled]="refreshingDashboardLive()"
+                (click)="refreshDashboardLive()"
+              >
+                {{ refreshingDashboardLive() ? 'Actualizando...' : 'Actualizar ahora' }}
+              </button>
+            </div>
+          </section>
+
           <!-- Tarjetas KPI principales -->
           <section class="kpi-grid" aria-label="Indicadores clave del portal">
             <article class="kpi-card">
@@ -209,7 +249,12 @@
               </div>
               <strong class="kpi-value">{{ m.unique_visitors | number }}</strong>
               <span class="kpi-sub">
-                {{ m.total_views | number }} visualizaciones acumuladas
+                @if (!m.is_estimated_traffic) {
+                  {{ m.unique_visitors_30d | number }} últimos 30 días &middot;
+                  {{ m.total_tracked_visits | number }} visitas reales
+                } @else {
+                  {{ m.total_views | number }} visualizaciones acumuladas
+                }
               </span>
             </article>
 
@@ -222,16 +267,32 @@
               </div>
               <strong class="kpi-value">{{ m.unique_readers | number }}</strong>
               <span class="kpi-sub">
-                Usuarios que abrieron al menos un artículo
+                @if (!m.is_estimated_traffic) {
+                  {{ m.active_readers_now | number }} leyendo ahora &middot;
+                  {{ m.total_views | number }} vistas totales
+                } @else {
+                  Usuarios que abrieron al menos un artículo
+                }
               </span>
             </article>
 
             <article class="kpi-card">
-              <span class="kpi-label">Tiempo medio de lectura</span>
-              <strong class="kpi-value">{{ m.avg_reading_minutes }} min</strong>
+              <div class="kpi-label-row">
+                <span class="kpi-label">Tiempo medio de lectura</span>
+                @if (m.avg_real_read_seconds >= 5) {
+                  <span class="kpi-tag live">Real</span>
+                }
+              </div>
+              <strong class="kpi-value">
+                @if (m.avg_real_read_seconds >= 5) {
+                  {{ formatReadSeconds(m.avg_real_read_seconds) }}
+                } @else {
+                  {{ m.avg_reading_minutes }} min
+                }
+              </strong>
               <span class="kpi-sub">
                 @if (m.avg_real_read_seconds >= 5) {
-                  Sesión real promedio: {{ formatReadSeconds(m.avg_real_read_seconds) }}
+                  Duración real por lectura &middot; {{ m.avg_reading_minutes }} min estimados
                 } @else {
                   Promedio estimado por artículo publicado
                 }

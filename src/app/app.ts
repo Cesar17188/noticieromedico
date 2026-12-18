@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { SiteFooterComponent } from './components/site-footer/site-footer';
 import { SiteHeaderComponent } from './components/site-header/site-header';
+import { AnalyticsService } from './services/analytics.service';
 
 @Component({
   selector: 'app-root',
@@ -10,4 +11,10 @@ import { SiteHeaderComponent } from './components/site-header/site-header';
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
-export class App {}
+export class App {
+  private readonly analytics = inject(AnalyticsService);
+
+  constructor() {
+    this.analytics.init();
+  }
+}

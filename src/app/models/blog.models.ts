@@ -254,6 +254,12 @@ export interface AdminDashboardMetrics {
   total_contacts: number;
   unique_visitors: number;
   unique_readers: number;
+  active_visitors_now: number;
+  active_readers_now: number;
+  visits_today: number;
+  unique_visitors_today: number;
+  unique_visitors_30d: number;
+  total_tracked_visits: number;
   is_estimated_traffic: boolean;
   top_posts: DashboardTopPost[];
   recent_drafts: DashboardDraftItem[];

@@ -2186,6 +2186,65 @@ export class BlogService {
     }
   }
 
+  /**
+   * Suscribe el dashboard de administrador a cambios en tiempo real vía Supabase Realtime
+   * (visitas, posts, comentarios y suscriptores) con debounce de 1.5 s para evitar ráfagas.
+   */
+  subscribeToDashboardRealtime(
+    onChange: () => void,
+    onStatusChange?: (connected: boolean) => void,
+  ): () => void {
+    const client = this.supabase.client;
+    if (!client) {
+      onStatusChange?.(false);
+      return () => {};
+    }
+
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        onChange();
+      }, 1500);
+    };
+
+    const channel = client
+      .channel(`admin-dashboard-live-${Date.now()}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'page_visits' },
+        scheduleRefresh,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'posts' },
+        scheduleRefresh,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'comments' },
+        scheduleRefresh,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'newsletter_subscribers' },
+        scheduleRefresh,
+      )
+      .subscribe((status) => {
+        onStatusChange?.(status === 'SUBSCRIBED');
+      });
+
+    return () => {
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+      onStatusChange?.(false);
+      void client.removeChannel(channel);
+    };
+  }
+
   async getAdminDashboardMetrics(): Promise<AdminDashboardMetrics> {
     if (this.supabase.client) {
       // 1. Camino rápido: RPC agregado en PostgreSQL (~15ms)
@@ -2196,7 +2255,8 @@ export class BlogService {
           const totalViews = Number(raw.total_views) || 0;
           const trackedVisitors = Number(raw.unique_visitors) || 0;
           const trackedReaders = Number(raw.unique_readers) || 0;
-          const isEstimated = trackedVisitors === 0 && totalViews > 0;
+          const totalTrackedVisits = Number(raw.total_tracked_visits) || 0;
+          const isEstimated = trackedVisitors === 0 && totalTrackedVisits === 0 && totalViews > 0;
           return {
             total_posts: Number(raw.total_posts) || 0,
             published_posts: Number(raw.published_posts) || 0,
@@ -2211,6 +2271,12 @@ export class BlogService {
             total_contacts: Number(raw.total_contacts) || 0,
             unique_visitors: isEstimated ? Math.round(totalViews * 0.72) : trackedVisitors,
             unique_readers: isEstimated ? Math.round(totalViews * 0.58) : trackedReaders,
+            active_visitors_now: Number(raw.active_visitors_now) || 0,
+            active_readers_now: Number(raw.active_readers_now) || 0,
+            visits_today: Number(raw.visits_today) || 0,
+            unique_visitors_today: Number(raw.unique_visitors_today) || 0,
+            unique_visitors_30d: Number(raw.unique_visitors_30d) || 0,
+            total_tracked_visits: totalTrackedVisits,
             is_estimated_traffic: isEstimated,
             top_posts: Array.isArray(raw.top_posts) ? raw.top_posts : [],
             recent_drafts: Array.isArray(raw.recent_drafts) ? raw.recent_drafts : [],
@@ -2313,6 +2379,12 @@ export class BlogService {
           total_contacts: (contactsRes.count ?? 0) + (subsRes.count ?? 0),
           unique_visitors: Math.round(totalViews * 0.72),
           unique_readers: Math.round(totalViews * 0.58),
+          active_visitors_now: 0,
+          active_readers_now: 0,
+          visits_today: 0,
+          unique_visitors_today: 0,
+          unique_visitors_30d: 0,
+          total_tracked_visits: 0,
           is_estimated_traffic: true,
           top_posts: ((topRes.data ?? []) as any[]).map((p) => ({
             id: p.id,
@@ -2371,6 +2443,12 @@ export class BlogService {
       total_contacts: 0,
       unique_visitors: Math.round(totalViews * 0.72),
       unique_readers: Math.round(totalViews * 0.58),
+      active_visitors_now: 0,
+      active_readers_now: 0,
+      visits_today: 0,
+      unique_visitors_today: 0,
+      unique_visitors_30d: 0,
+      total_tracked_visits: 0,
       is_estimated_traffic: true,
       top_posts: [...published]
         .sort((a, b) => b.views_count - a.views_count)
@@ -2438,43 +2516,79 @@ export class BlogService {
           if (data.length < pageSize) break;
         }
 
-        // Intentar leer visitas reales en page_visits dentro del mismo rango
+        // Leer visitas reales del período mediante RPC exacta (sin límite de 1000 filas)
+        let loadedViaRpc = false;
         try {
-          const { data: visitsData, error: visitsErr } = await this.supabase.client
-            .from('page_visits')
-            .select('visitor_id, post_id, read_seconds')
-            .gte('visited_at', startIso)
-            .lt('visited_at', endIso)
-            .limit(10000);
-
-          if (!visitsErr && visitsData && visitsData.length > 0) {
-            const visitorSet = new Set<string>();
-            const readerSet = new Set<string>();
-            let readSum = 0;
-            let readCount = 0;
-            for (const v of visitsData as {
-              visitor_id?: string | null;
-              post_id?: string | null;
-              read_seconds?: number | null;
-            }[]) {
-              if (v.visitor_id) {
-                visitorSet.add(v.visitor_id);
-                if (v.post_id) readerSet.add(v.visitor_id);
-              }
-              if (v.post_id && typeof v.read_seconds === 'number' && v.read_seconds >= 5) {
-                readSum += v.read_seconds;
-                readCount++;
-              }
-            }
-            if (visitorSet.size > 0) {
-              uniqueVisitors = visitorSet.size;
-              uniqueReaders = readerSet.size;
-              avgRealReadSeconds = readCount > 0 ? Math.round(readSum / readCount) : 0;
+          const { data: periodStats, error: rpcErr } = await this.supabase.client.rpc(
+            'get_period_analytics',
+            {
+              p_start: startIso,
+              p_end: endIso,
+            },
+          );
+          if (!rpcErr && periodStats) {
+            const raw = periodStats as {
+              total_visits?: number;
+              unique_visitors?: number;
+              unique_readers?: number;
+              avg_real_read_seconds?: number;
+            };
+            const tv = Number(raw.total_visits) || 0;
+            const uv = Number(raw.unique_visitors) || 0;
+            if (tv > 0 || uv > 0) {
+              uniqueVisitors = uv;
+              uniqueReaders = Number(raw.unique_readers) || 0;
+              avgRealReadSeconds = Number(raw.avg_real_read_seconds) || 0;
               isEstimatedTraffic = false;
+              loadedViaRpc = true;
             }
           }
         } catch {
-          // Si page_visits aún no existe, se mantienen las estimaciones
+          // Fallback a lectura directa de page_visits
+        }
+
+        if (!loadedViaRpc) {
+          try {
+            const { data: visitsData, error: visitsErr } = await this.supabase.client
+              .from('page_visits')
+              .select('visitor_id, post_id, read_duration_seconds')
+              .gte('created_at', startIso)
+              .lt('created_at', endIso)
+              .limit(10000);
+
+            if (!visitsErr && visitsData && visitsData.length > 0) {
+              const visitorSet = new Set<string>();
+              const readerSet = new Set<string>();
+              let readSum = 0;
+              let readCount = 0;
+              for (const v of visitsData as {
+                visitor_id?: string | null;
+                post_id?: string | null;
+                read_duration_seconds?: number | null;
+              }[]) {
+                if (v.visitor_id) {
+                  visitorSet.add(v.visitor_id);
+                  if (v.post_id) readerSet.add(v.visitor_id);
+                }
+                if (
+                  v.post_id &&
+                  typeof v.read_duration_seconds === 'number' &&
+                  v.read_duration_seconds >= 5
+                ) {
+                  readSum += v.read_duration_seconds;
+                  readCount++;
+                }
+              }
+              if (visitorSet.size > 0) {
+                uniqueVisitors = visitorSet.size;
+                uniqueReaders = readerSet.size;
+                avgRealReadSeconds = readCount > 0 ? Math.round(readSum / readCount) : 0;
+                isEstimatedTraffic = false;
+              }
+            }
+          } catch {
+            // Si page_visits aún no existe, se mantienen las estimaciones
+          }
         }
       } catch {
         // Fallback local abajo

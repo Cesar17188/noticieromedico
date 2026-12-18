@@ -662,18 +662,28 @@ grant execute on function public.increment_post_likes(uuid, int) to anon, authen
 grant execute on function public.get_my_role() to authenticated, service_role;
 
 -- ============================================================================
--- 10. ANALÍTICA REAL DE VISITANTES ÚNICOS, LECTORES ÚNICOS Y TIEMPO DE LECTURA
+-- 10. ANALÍTICA REAL EN TIEMPO REAL (VISITANTES, LECTORES Y TIEMPO DE LECTURA)
 -- ============================================================================
 create table if not exists public.page_visits (
   id uuid primary key default gen_random_uuid(),
   visitor_id text not null,
+  session_id text,
   path text not null,
   post_id uuid references public.posts(id) on delete set null,
+  referrer text,
+  device_type text,
   read_duration_seconds int not null default 0,
+  last_seen_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
 
+alter table public.page_visits add column if not exists session_id text;
+alter table public.page_visits add column if not exists referrer text;
+alter table public.page_visits add column if not exists device_type text;
+alter table public.page_visits add column if not exists last_seen_at timestamptz not null default now();
+
 create index if not exists idx_page_visits_created_at on public.page_visits (created_at desc);
+create index if not exists idx_page_visits_last_seen_at on public.page_visits (last_seen_at desc);
 create index if not exists idx_page_visits_visitor_id on public.page_visits (visitor_id);
 create index if not exists idx_page_visits_post_id on public.page_visits (post_id);
 
@@ -689,19 +699,46 @@ create policy "Equipo editorial consulta visitas"
   on public.page_visits for select to authenticated
   using (public.get_my_role() in ('admin', 'escritor', 'ayudante'));
 
+drop function if exists public.record_page_visit(text, text, uuid, int);
 create or replace function public.record_page_visit(
   p_visitor_id text,
   p_path text,
   p_post_id uuid default null,
-  p_read_seconds int default 0
+  p_read_seconds int default 0,
+  p_session_id text default null,
+  p_referrer text default null,
+  p_device_type text default null
 )
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v_id uuid;
 begin
-  insert into public.page_visits (visitor_id, path, post_id, read_duration_seconds)
-  values (p_visitor_id, p_path, p_post_id, greatest(0, coalesce(p_read_seconds, 0)))
+  if p_visitor_id is null or char_length(trim(p_visitor_id)) < 6 then
+    return null;
+  end if;
+
+  insert into public.page_visits (
+    visitor_id,
+    session_id,
+    path,
+    post_id,
+    referrer,
+    device_type,
+    read_duration_seconds,
+    last_seen_at
+  )
+  values (
+    left(trim(p_visitor_id), 120),
+    nullif(left(trim(coalesce(p_session_id, '')), 120), ''),
+    left(coalesce(nullif(trim(p_path), ''), '/'), 300),
+    p_post_id,
+    nullif(left(trim(coalesce(p_referrer, '')), 300), ''),
+    nullif(left(trim(coalesce(p_device_type, '')), 30), ''),
+    greatest(0, least(3600, coalesce(p_read_seconds, 0))),
+    now()
+  )
   returning id into v_id;
+
   return v_id;
 end;
 $$;
@@ -712,8 +749,14 @@ create or replace function public.update_visit_read_duration(
 )
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  if p_visit_id is null then
+    return;
+  end if;
+
   update public.page_visits
-  set read_duration_seconds = greatest(read_duration_seconds, least(3600, coalesce(p_read_seconds, 0)))
+  set
+    read_duration_seconds = greatest(read_duration_seconds, least(3600, greatest(0, coalesce(p_read_seconds, 0)))),
+    last_seen_at = now()
   where id = p_visit_id;
 end;
 $$;
@@ -735,6 +778,12 @@ declare
   v_unique_visitors int;
   v_unique_readers int;
   v_avg_real_read_sec numeric;
+  v_active_visitors_now int;
+  v_active_readers_now int;
+  v_visits_today int;
+  v_unique_visitors_today int;
+  v_unique_visitors_30d int;
+  v_total_tracked_visits bigint;
   v_top_posts jsonb;
   v_recent_drafts jsonb;
   v_category_breakdown jsonb;
@@ -762,10 +811,25 @@ begin
   select count(*) into v_total_subscribers from public.newsletter_subscribers;
 
   select
+    count(*),
     count(distinct visitor_id),
     count(distinct visitor_id) filter (where post_id is not null),
-    coalesce(round(avg(read_duration_seconds) filter (where post_id is not null and read_duration_seconds >= 5)::numeric, 0), 0)
-  into v_unique_visitors, v_unique_readers, v_avg_real_read_sec
+    coalesce(round(avg(read_duration_seconds) filter (where post_id is not null and read_duration_seconds >= 5)::numeric, 0), 0),
+    count(distinct visitor_id) filter (where coalesce(last_seen_at, created_at) >= now() - interval '5 minutes'),
+    count(distinct visitor_id) filter (where post_id is not null and coalesce(last_seen_at, created_at) >= now() - interval '5 minutes'),
+    count(*) filter (where created_at >= date_trunc('day', now())),
+    count(distinct visitor_id) filter (where created_at >= date_trunc('day', now())),
+    count(distinct visitor_id) filter (where created_at >= now() - interval '30 days')
+  into
+    v_total_tracked_visits,
+    v_unique_visitors,
+    v_unique_readers,
+    v_avg_real_read_sec,
+    v_active_visitors_now,
+    v_active_readers_now,
+    v_visits_today,
+    v_unique_visitors_today,
+    v_unique_visitors_30d
   from public.page_visits;
 
   select coalesce(jsonb_agg(row_to_json(t)), '[]'::jsonb) into v_top_posts
@@ -815,6 +879,12 @@ begin
     'total_contacts', v_total_contacts + v_total_subscribers,
     'unique_visitors', v_unique_visitors,
     'unique_readers', v_unique_readers,
+    'active_visitors_now', v_active_visitors_now,
+    'active_readers_now', v_active_readers_now,
+    'visits_today', v_visits_today,
+    'unique_visitors_today', v_unique_visitors_today,
+    'unique_visitors_30d', v_unique_visitors_30d,
+    'total_tracked_visits', v_total_tracked_visits,
     'top_posts', v_top_posts,
     'recent_drafts', v_recent_drafts,
     'category_breakdown', v_category_breakdown
@@ -822,8 +892,68 @@ begin
 end;
 $$;
 
+create or replace function public.get_period_analytics(
+  p_start timestamptz,
+  p_end timestamptz
+)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_total_visits bigint;
+  v_unique_visitors int;
+  v_unique_readers int;
+  v_avg_real_read_sec numeric;
+begin
+  if auth.uid() is not null and public.get_my_role() not in ('admin', 'escritor', 'ayudante') then
+    raise exception 'Acceso denegado';
+  end if;
+
+  select
+    count(*),
+    count(distinct visitor_id),
+    count(distinct visitor_id) filter (where post_id is not null),
+    coalesce(round(avg(read_duration_seconds) filter (where post_id is not null and read_duration_seconds >= 5)::numeric, 0), 0)
+  into
+    v_total_visits,
+    v_unique_visitors,
+    v_unique_readers,
+    v_avg_real_read_sec
+  from public.page_visits
+  where created_at >= p_start and created_at < p_end;
+
+  return jsonb_build_object(
+    'total_visits', coalesce(v_total_visits, 0),
+    'unique_visitors', coalesce(v_unique_visitors, 0),
+    'unique_readers', coalesce(v_unique_readers, 0),
+    'avg_real_read_seconds', coalesce(v_avg_real_read_sec, 0)
+  );
+end;
+$$;
+
 grant select, insert on public.page_visits to anon, authenticated;
 grant all privileges on public.page_visits to service_role;
-grant execute on function public.record_page_visit(text, text, uuid, int) to anon, authenticated, service_role;
+grant execute on function public.record_page_visit(text, text, uuid, int, text, text, text) to anon, authenticated, service_role;
 grant execute on function public.update_visit_read_duration(uuid, int) to anon, authenticated, service_role;
 grant execute on function public.get_admin_dashboard_metrics() to authenticated, service_role;
+grant execute on function public.get_period_analytics(timestamptz, timestamptz) to authenticated, service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin
+      alter publication supabase_realtime add table public.page_visits;
+    exception when duplicate_object then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.posts;
+    exception when duplicate_object then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.comments;
+    exception when duplicate_object then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.newsletter_subscribers;
+    exception when duplicate_object then null;
+    end;
+  end if;
+end $$;

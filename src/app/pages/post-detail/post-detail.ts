@@ -14,6 +14,7 @@ import {
   toSpanishSentenceCase,
 } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe, stripHtml } from '../../pipes/strip-html.pipe';
+import { AnalyticsService } from '../../services/analytics.service';
 import { BlogService } from '../../services/blog.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { formatArticleContentHtml } from '../../utils/article-format.util';
@@ -42,6 +43,7 @@ import {
 })
 export class PostDetailComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private readonly analytics = inject(AnalyticsService);
   private readonly blogService = inject(BlogService);
   protected readonly supabase = inject(SupabaseService);
   private readonly titleService = inject(Title);
@@ -49,9 +51,6 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
-
-  private activeVisitId: string | null = null;
-  private visitStartedAt = 0;
 
   protected readonly settings = this.blogService.siteSettings;
   protected readonly post = signal<BlogPost | null>(null);
@@ -145,20 +144,11 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.flushReadDuration();
-  }
-
-  private flushReadDuration(): void {
-    if (this.activeVisitId && this.visitStartedAt > 0) {
-      const elapsedSec = Math.round((Date.now() - this.visitStartedAt) / 1000);
-      void this.blogService.updateVisitReadDuration(this.activeVisitId, elapsedSec);
-    }
-    this.activeVisitId = null;
-    this.visitStartedAt = 0;
+    this.analytics.endCurrentVisit();
   }
 
   private async loadPost(slug: string): Promise<void> {
-    this.flushReadDuration();
+    this.analytics.endCurrentVisit();
     this.loading.set(true);
     this.notFound.set(false);
     this.moreMenuOpen.set(false);
@@ -178,16 +168,14 @@ export class PostDetailComponent implements OnInit, OnDestroy {
     this.post.set(found);
     this.applySeoMetadata(found);
 
-    const [related, recent, postComments, updatedViews, visitId] = await Promise.all([
+    const [related, recent, postComments, updatedViews] = await Promise.all([
       this.blogService.getRelatedPostsByTags(found, 3),
       this.blogService.getRecentPosts(found.slug, 3),
       this.blogService.getComments(found.id),
       this.blogService.incrementViews(found),
-      this.blogService.recordPageVisit(`/post/${found.slug}`, found.id),
+      this.analytics.trackPostVisit(`/post/${found.slug}`, found.id),
     ]);
 
-    this.activeVisitId = visitId;
-    this.visitStartedAt = Date.now();
     this.relatedPosts.set(related);
     this.recentPosts.set(recent);
     this.comments.set(postComments);

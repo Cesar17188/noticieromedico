@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml, Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -55,7 +55,7 @@ type ExportYearMode = 'rolling' | 'calendar';
   templateUrl: './admin.html',
   styleUrl: './admin.scss',
 })
-export class AdminComponent implements OnInit {
+export class AdminComponent implements OnInit, OnDestroy {
   protected readonly supabase = inject(SupabaseService);
   private readonly blogService = inject(BlogService);
   private readonly docImportService = inject(DocumentImportService);
@@ -76,6 +76,11 @@ export class AdminComponent implements OnInit {
   protected readonly activeTab = signal<AdminTab>('dashboard');
   protected readonly dashboard = signal<AdminDashboardMetrics | null>(null);
   protected readonly loadingDashboard = signal(false);
+  protected readonly refreshingDashboardLive = signal(false);
+  protected readonly realtimeConnected = signal(false);
+  protected readonly lastMetricsSyncAt = signal('');
+  private unsubscribeDashboardRealtime: (() => void) | null = null;
+  private livePollTimer: ReturnType<typeof setInterval> | null = null;
   protected readonly categories = signal<Category[]>([]);
   protected readonly posts = signal<BlogPost[]>([]);
   protected readonly totalPosts = signal(0);
@@ -367,6 +372,7 @@ export class AdminComponent implements OnInit {
     this.titleService.setTitle('Módulo de Administrador | Noticiero Médico Ecuador');
     await this.supabase.ready;
     await this.refreshAll();
+    this.startDashboardRealtime();
 
     // Si llega desde el menú "Editar en Administrador" de un post (?edit=slug)
     const editSlug = this.route.snapshot.queryParamMap.get('edit');
@@ -376,6 +382,71 @@ export class AdminComponent implements OnInit {
         await this.startEditPost(target);
       }
     }
+  }
+
+  ngOnDestroy(): void {
+    this.stopDashboardRealtime();
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+      this.searchDebounceTimer = null;
+    }
+  }
+
+  private startDashboardRealtime(): void {
+    this.stopDashboardRealtime();
+    this.unsubscribeDashboardRealtime = this.blogService.subscribeToDashboardRealtime(
+      () => {
+        if (this.activeTab() === 'dashboard' && this.canEdit) {
+          void this.refreshDashboardLive();
+        }
+      },
+      (connected) => this.realtimeConnected.set(connected),
+    );
+
+    // Refresco periódico suave cada 30 s para actualizar contadores de ventana móvil (5 min / hoy)
+    this.livePollTimer = setInterval(() => {
+      if (
+        this.activeTab() === 'dashboard' &&
+        this.canEdit &&
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible'
+      ) {
+        void this.refreshDashboardLive();
+      }
+    }, 30_000);
+  }
+
+  private stopDashboardRealtime(): void {
+    if (this.unsubscribeDashboardRealtime) {
+      this.unsubscribeDashboardRealtime();
+      this.unsubscribeDashboardRealtime = null;
+    }
+    if (this.livePollTimer) {
+      clearInterval(this.livePollTimer);
+      this.livePollTimer = null;
+    }
+  }
+
+  protected async refreshDashboardLive(): Promise<void> {
+    if (this.refreshingDashboardLive()) return;
+    this.refreshingDashboardLive.set(true);
+    try {
+      const metrics = await this.blogService.getAdminDashboardMetrics();
+      this.dashboard.set(metrics);
+      this.stampMetricsSyncTime();
+    } finally {
+      this.refreshingDashboardLive.set(false);
+    }
+  }
+
+  private stampMetricsSyncTime(): void {
+    this.lastMetricsSyncAt.set(
+      new Date().toLocaleTimeString('es-EC', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }),
+    );
   }
 
   protected async retrySupabaseConnection(): Promise<void> {
@@ -422,6 +493,7 @@ export class AdminComponent implements OnInit {
           this.blogService.getEvidencePosts(),
         ]);
       this.dashboard.set(metrics);
+      this.stampMetricsSyncTime();
       this.categories.set(cats);
       this.posts.set(page.items);
       this.totalPosts.set(page.total);

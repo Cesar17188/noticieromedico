@@ -108,8 +108,6 @@ export class HomeComponent {
   });
 
   constructor() {
-    void this.blogService.recordPageVisit('/');
-
     effect(() => {
       const s = this.settings();
       this.titleService.setTitle(`${s.site_name} | ${s.tagline}`);
