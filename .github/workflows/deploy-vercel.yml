@@ -1,0 +1,47 @@
+name: Deploy Noticiero Médico to Vercel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: vercel-production-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  deploy-production:
+    name: Build & Deploy (Production)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check Angular templates
+        run: npx ngc -p tsconfig.app.json --noEmit
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@69.5.0
+
+      - name: Pull Vercel Environment Information
+        run: vercel pull --yes --environment=production
+
+      - name: Build Project Artifacts
+        run: vercel build --prod
+
+      - name: Deploy Project Artifacts to Vercel
+        run: vercel deploy --prebuilt --prod --yes
