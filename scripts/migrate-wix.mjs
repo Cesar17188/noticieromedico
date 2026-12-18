@@ -14,12 +14,16 @@
  *   node --env-file=.env scripts/migrate-wix.mjs --step=posts --limit=10
  *   node --env-file=.env scripts/migrate-wix.mjs --step=posts
  *   node --env-file=.env scripts/migrate-wix.mjs --step=contacts
+ *   node --env-file=.env scripts/migrate-wix.mjs --step=sync
+ *   node --env-file=.env scripts/migrate-wix.mjs --step=sync-latest --since=2026-11-25
+ *   node --env-file=.env scripts/migrate-wix.mjs --step=sync-metrics
  *   node --env-file=.env scripts/migrate-wix.mjs --step=all
  *
  * Opciones adicionales:
- *   --limit=N       Limita el número de posts a migrar (ideal para prueba piloto)
- *   --offset=N      Salta los primeros N posts (para reanudar lotes grandes)
- *   --skip-media    Mantiene las URLs de Wix sin subir imágenes al bucket blog-media
+ *   --limit=N          Limita el número de posts a migrar (ideal para prueba piloto)
+ *   --offset=N         Salta los primeros N posts (para reanudar lotes grandes)
+ *   --since=YYYY-MM-DD Re-sincroniza posts publicados desde esta fecha (además de todos los faltantes)
+ *   --skip-media       Mantiene las URLs de Wix sin subir imágenes al bucket blog-media
  */
 
 import { createClient } from '@supabase/supabase-js';
@@ -50,6 +54,7 @@ const args = Object.fromEntries(
 const STEP = args.step || 'all';
 const LIMIT = args.limit ? parseInt(args.limit, 10) : null;
 const OFFSET = args.offset ? parseInt(args.offset, 10) : 0;
+const SINCE = args.since ? String(args.since).trim() : null;
 const SKIP_MEDIA = args['skip-media'] === 'true';
 
 const WIX_HEADERS = {
@@ -831,6 +836,372 @@ async function migrateContacts() {
 }
 
 // ============================================================================
+// SINCRONIZACIÓN INCREMENTAL (NUEVAS CATEGORÍAS + POSTS NUEVOS + MÉTRICAS)
+// ============================================================================
+async function fetchAllSupabasePostsLight() {
+  const rows = [];
+  const pageSize = 1000;
+  for (let page = 0; page < 10; page++) {
+    const { data, error } = await supabase
+      .from('posts')
+      .select('id, wix_id, slug, views_count, likes_count, reading_time_minutes, published_at')
+      .range(page * pageSize, page * pageSize + pageSize - 1);
+    if (error) throw new Error(`Error leyendo posts existentes en Supabase: ${error.message}`);
+    if (!data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < pageSize) break;
+  }
+  return rows;
+}
+
+/**
+ * Inserta ÚNICAMENTE categorías nuevas de Wix que aún no existen en Supabase,
+ * sin sobrescribir orden, visibilidad en inicio, límites ni destacados del admin.
+ */
+async function syncNewCategoriesOnly() {
+  console.log('\n📂 [SYNC] Verificando categorías nuevas en Wix (preservando ajustes del admin)...');
+  let offset = 0;
+  const pageSize = 50;
+  const allCats = [];
+
+  while (true) {
+    const res = await wixPost('/blog/v3/categories/query', {
+      query: { paging: { limit: pageSize, offset } },
+    });
+    const batch = res.categories || [];
+    allCats.push(...batch);
+    if (batch.length < pageSize) break;
+    offset += pageSize;
+  }
+
+  const { data: existingCats } = await supabase
+    .from('categories')
+    .select('id, wix_id, slug, display_order');
+  const existingByWix = new Set((existingCats || []).filter((c) => c.wix_id).map((c) => c.wix_id));
+  const existingBySlug = new Set((existingCats || []).map((c) => String(c.slug || '').toLowerCase()));
+  let maxOrder = (existingCats || []).reduce((m, c) => Math.max(m, Number(c.display_order) || 0), 0);
+
+  let inserted = 0;
+  let linkedWixId = 0;
+
+  for (const c of allCats) {
+    const name = (c.label || c.title || 'Sin categoría').trim();
+    const slug = (c.slug || slugify(name)).toLowerCase();
+
+    if (existingByWix.has(c.id)) continue;
+
+    if (existingBySlug.has(slug)) {
+      // Solo enlazar wix_id si ya existía por slug sin tocar ajustes visuales
+      const match = (existingCats || []).find((ec) => String(ec.slug || '').toLowerCase() === slug);
+      if (match && !match.wix_id) {
+        await supabase.from('categories').update({ wix_id: c.id }).eq('id', match.id);
+        linkedWixId++;
+      }
+      continue;
+    }
+
+    const lower = name.toLowerCase();
+    const isSpecial =
+      lower.includes('especial') || lower.includes('diabetes') || lower.includes('hipertensi');
+    maxOrder++;
+
+    const { error } = await supabase.from('categories').insert({
+      wix_id: c.id,
+      name,
+      slug,
+      description: c.description || null,
+      display_order: maxOrder,
+      is_primary_nav: false,
+      is_special: isSpecial,
+      show_on_home: false,
+      home_layout: isSpecial ? 'special' : 'grid-3',
+      home_posts_limit: 3,
+      seo_title: c.title || name,
+      seo_description: c.description || null,
+    });
+    if (!error) {
+      inserted++;
+      console.log(`   ➕ Nueva categoría sincronizada: "${name}" (${slug})`);
+    }
+  }
+
+  console.log(
+    `✅ Categorías verificadas: ${inserted} nuevas insertadas, ${linkedWixId} enlazadas por slug (sin modificar ajustes existentes).`,
+  );
+}
+
+/**
+ * Trae desde Wix únicamente las entradas nuevas que faltan en Supabase (y opcionalmente
+ * las publicadas desde --since=YYYY-MM-DD), reflejando sus imágenes en blog-media.
+ */
+async function syncLatestPosts() {
+  const sinceTs = SINCE ? new Date(SINCE).getTime() : null;
+  console.log(
+    `\n📰 [SYNC] Importando entradas nuevas desde Wix... (since=${SINCE ?? 'solo faltantes'}, skipMedia=${SKIP_MEDIA})`,
+  );
+
+  const [existingPosts, { data: cats }, { data: authors }, tagMap] = await Promise.all([
+    fetchAllSupabasePostsLight(),
+    supabase.from('categories').select('id, wix_id, slug'),
+    supabase.from('authors').select('id, wix_member_id, slug'),
+    fetchAllWixTagsMap(),
+  ]);
+
+  const existingWixIds = new Set(existingPosts.filter((p) => p.wix_id).map((p) => p.wix_id));
+  const catByWixId = new Map((cats || []).filter((c) => c.wix_id).map((c) => [c.wix_id, c.id]));
+  const authorByWixId = new Map(
+    (authors || []).filter((a) => a.wix_member_id).map((a) => [a.wix_member_id, a.id]),
+  );
+  const defaultAuthorId = (authors || []).find((a) => a.slug === 'noticiero-medico')?.id ?? null;
+
+  console.log(
+    `   En Supabase: ${existingPosts.length} posts (${existingWixIds.size} con wix_id). Revisando nuevos en Wix...`,
+  );
+
+  let currentOffset = 0;
+  const pageSize = 50;
+  let consecutiveCleanPages = 0;
+  let insertedOrUpdated = 0;
+  let failed = 0;
+  const syncedTitles = [];
+
+  while (true) {
+    const res = await wixPost('/blog/v3/posts/query', {
+      query: {
+        paging: { limit: pageSize, offset: currentOffset },
+        sort: [{ fieldName: 'firstPublishedDate', order: 'DESC' }],
+      },
+      fieldsets: ['RICH_CONTENT', 'CONTENT_TEXT', 'URL', 'METRICS', 'SEO'],
+    });
+
+    const batch = res.posts || [];
+    if (batch.length === 0) break;
+
+    let pageTouched = 0;
+    let oldestInPageTs = Number.POSITIVE_INFINITY;
+
+    for (const p of batch) {
+      const pubTs = p.firstPublishedDate ? new Date(p.firstPublishedDate).getTime() : 0;
+      if (pubTs && pubTs < oldestInPageTs) oldestInPageTs = pubTs;
+
+      const isMissing = !existingWixIds.has(p.id);
+      const isInSinceWindow = Boolean(sinceTs && pubTs >= sinceTs);
+      if (!isMissing && !isInSinceWindow) continue;
+
+      pageTouched++;
+      try {
+        let contentHtml = '';
+        let contentMd = p.contentText || '';
+
+        if (p.richContent?.nodes?.length) {
+          const rendered = await renderNodes(p.richContent.nodes);
+          contentHtml = rendered.html;
+          if (rendered.md.trim()) contentMd = rendered.md;
+        }
+
+        if (!contentHtml.trim()) {
+          const fallbackParagraphs = (p.contentText || p.excerpt || '')
+            .split(/\n+/)
+            .filter(Boolean)
+            .map((line) => `<p>${escapeHtml(line)}</p>`)
+            .join('\n');
+          contentHtml = fallbackParagraphs || '<p></p>';
+        }
+
+        const rawCover =
+          p.media?.wixMedia?.image?.url ||
+          p.media?.wixMedia?.image?.id ||
+          p.coverMedia?.image?.url ||
+          p.coverMedia?.image?.id ||
+          null;
+        const coverUrl =
+          (await mirrorImageToSupabase(rawCover, 'covers')) || '/images/posts/og-hero.jpg';
+
+        const firstCatWixId = (p.categoryIds || [])[0];
+        const categoryId = firstCatWixId ? (catByWixId.get(firstCatWixId) ?? null) : null;
+        const authorId = (p.memberId && authorByWixId.get(p.memberId)) || defaultAuthorId;
+
+        const tagNames = new Set();
+        for (const tid of p.tagIds || []) {
+          const lbl = tagMap.get(tid);
+          if (lbl) tagNames.add(lbl);
+        }
+        for (const h of p.hashtags || []) {
+          if (h) tagNames.add(String(h).replace(/^#/, '').trim().toLowerCase());
+        }
+
+        const seo = extractSeoFromWix(p.seoData);
+        const slug = (p.slug || slugify(p.title || p.id)).trim();
+        const excerpt = (p.excerpt || p.contentText || p.title || '').slice(0, 320).trim();
+
+        const payload = {
+          wix_id: p.id,
+          title: (p.title || 'Sin título').trim(),
+          slug,
+          excerpt,
+          content_html: contentHtml,
+          content_markdown: contentMd,
+          wix_rich_content: p.richContent || null,
+          cover_image_url: coverUrl,
+          author_id: authorId,
+          category_id: categoryId,
+          tags: [...tagNames],
+          reading_time_minutes: Math.max(1, Number(p.minutesToRead) || 3),
+          views_count: Number(p.metrics?.views) || 0,
+          likes_count: Number(p.metrics?.likes) || 0,
+          is_featured: Boolean(p.featured || p.pinned),
+          is_published: true,
+          seo_title: seo.seoTitle,
+          seo_description: seo.seoDesc,
+          seo_keywords: seo.seoKeywords,
+          seo_canonical_url: seo.seoCanonical,
+          seo_no_index: seo.seoNoIndex,
+          published_at: p.firstPublishedDate || new Date().toISOString(),
+          updated_at: p.lastPublishedDate || p.firstPublishedDate || new Date().toISOString(),
+        };
+
+        const { error } = await supabase.from('posts').upsert(payload, { onConflict: 'wix_id' });
+        if (error) {
+          if (error.code === '23505' && error.message.includes('slug')) {
+            payload.slug = `${slug}-${p.id.slice(0, 6)}`;
+            const retry = await supabase.from('posts').upsert(payload, { onConflict: 'wix_id' });
+            if (retry.error) throw new Error(retry.error.message);
+          } else {
+            throw new Error(error.message);
+          }
+        }
+        existingWixIds.add(p.id);
+        insertedOrUpdated++;
+        syncedTitles.push(`${p.firstPublishedDate?.slice(0, 10) || 'sin-fecha'} | ${payload.title}`);
+      } catch (err) {
+        failed++;
+        console.error(`   ❌ Error sincronizando post [${p.id}] "${p.title}": ${err.message}`);
+      }
+    }
+
+    if (pageTouched === 0) {
+      consecutiveCleanPages++;
+      if (!sinceTs || oldestInPageTs < sinceTs) {
+        if (consecutiveCleanPages >= 2) break;
+      }
+    } else {
+      consecutiveCleanPages = 0;
+    }
+
+    if (batch.length < pageSize) break;
+    currentOffset += batch.length;
+  }
+
+  console.log(`✅ Entradas nuevas/recientes sincronizadas: ${insertedOrUpdated} ok, ${failed} con error.`);
+  if (syncedTitles.length > 0) {
+    console.log('   Detalle de entradas sincronizadas:');
+    for (const line of syncedTitles.slice(0, 40)) {
+      console.log(`    • ${line}`);
+    }
+    if (syncedTitles.length > 40) {
+      console.log(`    ... y ${syncedTitles.length - 40} más.`);
+    }
+  }
+}
+
+/**
+ * Actualiza masivamente las métricas (vistas, me gusta, tiempo de lectura) de TODAS
+ * las entradas en Supabase consultando Wix en modo ligero (sin descargar richContent).
+ */
+async function syncMetrics() {
+  console.log('\n📊 [SYNC] Actualizando vistas, me gusta y tiempo de lectura desde Wix...');
+  const existingPosts = await fetchAllSupabasePostsLight();
+  const byWixId = new Map(existingPosts.filter((p) => p.wix_id).map((p) => [p.wix_id, p]));
+
+  let offset = 0;
+  const pageSize = 100;
+  let scanned = 0;
+  const pendingUpdates = [];
+
+  while (true) {
+    const res = await wixPost('/blog/v3/posts/query', {
+      query: {
+        paging: { limit: pageSize, offset },
+        sort: [{ fieldName: 'firstPublishedDate', order: 'DESC' }],
+      },
+      fieldsets: ['METRICS'],
+    });
+    const batch = res.posts || [];
+    if (batch.length === 0) break;
+
+    for (const p of batch) {
+      scanned++;
+      const current = byWixId.get(p.id);
+      if (!current) continue;
+
+      const wixViews = Math.max(0, Number(p.metrics?.views) || 0);
+      const wixLikes = Math.max(0, Number(p.metrics?.likes) || 0);
+      const wixMinutes = Math.max(1, Number(p.minutesToRead) || Number(current.reading_time_minutes) || 3);
+
+      const nextViews = Math.max(Number(current.views_count) || 0, wixViews);
+      const nextLikes = Math.max(Number(current.likes_count) || 0, wixLikes);
+
+      if (
+        nextViews !== (Number(current.views_count) || 0) ||
+        nextLikes !== (Number(current.likes_count) || 0) ||
+        wixMinutes !== (Number(current.reading_time_minutes) || 0)
+      ) {
+        pendingUpdates.push({
+          id: current.id,
+          views_count: nextViews,
+          likes_count: nextLikes,
+          reading_time_minutes: wixMinutes,
+          deltaViews: nextViews - (Number(current.views_count) || 0),
+        });
+      }
+    }
+
+    if (batch.length < pageSize) break;
+    offset += batch.length;
+  }
+
+  console.log(
+    `   Escaneados ${scanned} posts en Wix. Entradas con métricas por actualizar: ${pendingUpdates.length}.`,
+  );
+
+  let updated = 0;
+  let errors = 0;
+  let totalViewsAdded = 0;
+  const concurrency = 15;
+
+  for (let i = 0; i < pendingUpdates.length; i += concurrency) {
+    const chunk = pendingUpdates.slice(i, i + concurrency);
+    const results = await Promise.all(
+      chunk.map((item) =>
+        supabase
+          .from('posts')
+          .update({
+            views_count: item.views_count,
+            likes_count: item.likes_count,
+            reading_time_minutes: item.reading_time_minutes,
+          })
+          .eq('id', item.id),
+      ),
+    );
+    for (let j = 0; j < results.length; j++) {
+      if (results[j].error) {
+        errors++;
+      } else {
+        updated++;
+        totalViewsAdded += chunk[j].deltaViews;
+      }
+    }
+    if ((i + concurrency) % 150 === 0 || i + concurrency >= pendingUpdates.length) {
+      console.log(`   Progreso métricas: ${Math.min(i + concurrency, pendingUpdates.length)}/${pendingUpdates.length}`);
+    }
+  }
+
+  console.log(
+    `✅ Métricas actualizadas: ${updated} entradas actualizadas (+${totalViewsAdded} vistas sincronizadas), ${errors} errores.`,
+  );
+}
+
+// ============================================================================
 // EJECUCIÓN PRINCIPAL
 // ============================================================================
 (async () => {
@@ -854,6 +1225,13 @@ async function migrateContacts() {
   if (STEP === 'authors' || STEP === 'all') await migrateAuthors();
   if (STEP === 'posts' || STEP === 'all') await migratePosts();
   if (STEP === 'contacts' || STEP === 'all') await migrateContacts();
+  if (STEP === 'sync-latest' || STEP === 'sync') {
+    await syncNewCategoriesOnly();
+    await syncLatestPosts();
+  }
+  if (STEP === 'sync-metrics' || STEP === 'sync') {
+    await syncMetrics();
+  }
 
   const secs = ((Date.now() - start) / 1000).toFixed(1);
   console.log(`\n🎉 Proceso ETL terminado en ${secs}s.`);

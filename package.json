@@ -12,6 +12,8 @@
     "etl:posts:test": "node --env-file=.env scripts/migrate-wix.mjs --step=posts --limit=10",
     "etl:posts": "node --env-file=.env scripts/migrate-wix.mjs --step=posts",
     "etl:contacts": "node --env-file=.env scripts/migrate-wix.mjs --step=contacts",
+    "etl:sync": "node --env-file=.env scripts/migrate-wix.mjs --step=sync",
+    "etl:sync:metrics": "node --env-file=.env scripts/migrate-wix.mjs --step=sync-metrics",
     "etl:all": "node --env-file=.env scripts/migrate-wix.mjs --step=all"
   },
   "private": true,
