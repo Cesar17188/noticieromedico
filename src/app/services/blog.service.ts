@@ -8,11 +8,14 @@ import {
   Category,
   ContactMessageInput,
   DEFAULT_SITE_SETTINGS,
+  DashboardPeriodExportData,
+  ExportPostRow,
   HomeSectionLayout,
   PostComment,
   SaveCategoryInput,
   SavePostInput,
   SiteVisualSettings,
+  TopRankingsExportData,
   UserProfile,
 } from '../models/blog.models';
 import { stripHtml } from '../pipes/strip-html.pipe';
@@ -2306,6 +2309,312 @@ export class BlogService {
       category_breakdown: [...catCounts.values()]
         .sort((a, b) => b.post_count - a.post_count)
         .slice(0, 6),
+    };
+  }
+
+  /**
+   * Obtiene los datos detallados y agregados del dashboard para un rango de fechas
+   * [startIso, endIso] (día, semana, mes o año hasta 1 año hacia atrás) listo para CSV/Excel.
+   */
+  async getDashboardPeriodExportData(
+    startIso: string,
+    endIso: string,
+  ): Promise<DashboardPeriodExportData> {
+    const rows: ExportPostRow[] = [];
+    let uniqueVisitors = 0;
+    let uniqueReaders = 0;
+    let avgRealReadSeconds = 0;
+    let isEstimatedTraffic = true;
+
+    if (this.supabase.client) {
+      try {
+        const exportSelect = `
+          id, title, slug, is_published, published_at, views_count, likes_count, reading_time_minutes,
+          author:authors(full_name),
+          category:categories(name, slug),
+          comments(count)
+        `;
+
+        const pageSize = 1000;
+        for (let page = 0; page < 5; page++) {
+          const { data, error } = await this.supabase.client
+            .from('posts')
+            .select(exportSelect)
+            .gte('published_at', startIso)
+            .lt('published_at', endIso)
+            .order('published_at', { ascending: false })
+            .range(page * pageSize, page * pageSize + pageSize - 1);
+
+          if (error || !data) break;
+          for (const raw of data as any[]) {
+            rows.push(this.mapRawExportPost(raw));
+          }
+          if (data.length < pageSize) break;
+        }
+
+        // Intentar leer visitas reales en page_visits dentro del mismo rango
+        try {
+          const { data: visitsData, error: visitsErr } = await this.supabase.client
+            .from('page_visits')
+            .select('visitor_id, post_id, read_seconds')
+            .gte('visited_at', startIso)
+            .lt('visited_at', endIso)
+            .limit(10000);
+
+          if (!visitsErr && visitsData && visitsData.length > 0) {
+            const visitorSet = new Set<string>();
+            const readerSet = new Set<string>();
+            let readSum = 0;
+            let readCount = 0;
+            for (const v of visitsData as {
+              visitor_id?: string | null;
+              post_id?: string | null;
+              read_seconds?: number | null;
+            }[]) {
+              if (v.visitor_id) {
+                visitorSet.add(v.visitor_id);
+                if (v.post_id) readerSet.add(v.visitor_id);
+              }
+              if (v.post_id && typeof v.read_seconds === 'number' && v.read_seconds >= 5) {
+                readSum += v.read_seconds;
+                readCount++;
+              }
+            }
+            if (visitorSet.size > 0) {
+              uniqueVisitors = visitorSet.size;
+              uniqueReaders = readerSet.size;
+              avgRealReadSeconds = readCount > 0 ? Math.round(readSum / readCount) : 0;
+              isEstimatedTraffic = false;
+            }
+          }
+        } catch {
+          // Si page_visits aún no existe, se mantienen las estimaciones
+        }
+      } catch {
+        // Fallback local abajo
+      }
+    }
+
+    if (!this.supabase.client) {
+      const startMs = new Date(startIso).getTime();
+      const endMs = new Date(endIso).getTime();
+      for (const p of this.localPosts) {
+        const ts = new Date(p.published_at).getTime();
+        if (ts >= startMs && ts < endMs) {
+          rows.push({
+            id: p.id,
+            title: stripHtml(p.title),
+            slug: p.slug,
+            category_name: p.category.name,
+            category_slug: p.category.slug,
+            author_name: p.author.full_name,
+            is_published: p.is_published,
+            published_at: p.published_at,
+            views_count: Number(p.views_count) || 0,
+            likes_count: Number(p.likes_count) || 0,
+            comments_count: this.localComments.filter((c) => c.post_id === p.id).length,
+            reading_time_minutes: Number(p.reading_time_minutes) || 3,
+          });
+        }
+      }
+      rows.sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+    }
+
+    const published = rows.filter((r) => r.is_published);
+    const drafts = rows.filter((r) => !r.is_published);
+    const totalViews = rows.reduce((s, r) => s + r.views_count, 0);
+    const totalLikes = rows.reduce((s, r) => s + r.likes_count, 0);
+    const totalComments = rows.reduce((s, r) => s + r.comments_count, 0);
+    const avgRead =
+      rows.length > 0
+        ? Number((rows.reduce((s, r) => s + r.reading_time_minutes, 0) / rows.length).toFixed(2))
+        : 0;
+
+    if (isEstimatedTraffic) {
+      uniqueVisitors = Math.round(totalViews * 0.72);
+      uniqueReaders = Math.round(totalViews * 0.58);
+    }
+
+    const sectionMap = new Map<
+      string,
+      {
+        section_name: string;
+        posts_count: number;
+        total_views: number;
+        total_likes: number;
+        total_comments: number;
+        read_sum: number;
+      }
+    >();
+
+    for (const r of rows) {
+      const key = r.category_name || 'General';
+      const cur = sectionMap.get(key);
+      if (cur) {
+        cur.posts_count += 1;
+        cur.total_views += r.views_count;
+        cur.total_likes += r.likes_count;
+        cur.total_comments += r.comments_count;
+        cur.read_sum += r.reading_time_minutes;
+      } else {
+        sectionMap.set(key, {
+          section_name: key,
+          posts_count: 1,
+          total_views: r.views_count,
+          total_likes: r.likes_count,
+          total_comments: r.comments_count,
+          read_sum: r.reading_time_minutes,
+        });
+      }
+    }
+
+    const sectionSummary = [...sectionMap.values()]
+      .map((s) => ({
+        section_name: s.section_name,
+        posts_count: s.posts_count,
+        total_views: s.total_views,
+        avg_views: s.posts_count > 0 ? Math.round(s.total_views / s.posts_count) : 0,
+        total_likes: s.total_likes,
+        total_comments: s.total_comments,
+        avg_reading_minutes: s.posts_count > 0 ? Number((s.read_sum / s.posts_count).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.total_views - a.total_views);
+
+    return {
+      startIso,
+      endIso,
+      posts: rows,
+      total_posts: rows.length,
+      published_posts: published.length,
+      draft_posts: drafts.length,
+      total_views: totalViews,
+      total_likes: totalLikes,
+      total_comments: totalComments,
+      avg_reading_minutes: avgRead,
+      unique_visitors: uniqueVisitors,
+      unique_readers: uniqueReaders,
+      avg_real_read_seconds: avgRealReadSeconds,
+      is_estimated_traffic: isEstimatedTraffic,
+      section_summary: sectionSummary,
+    };
+  }
+
+  /**
+   * Obtiene el Top 10 de noticias más vistas del último año y el Top 3 de noticias
+   * más vistas de cada sección del portal para exportación en CSV / Excel.
+   */
+  async getTopRankingsExportData(): Promise<TopRankingsExportData> {
+    const now = new Date();
+    const yearStart = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+    const yearStartIso = yearStart.toISOString();
+    const yearEndIso = now.toISOString();
+
+    const categories = await this.getCategories();
+    const allPublished: ExportPostRow[] = [];
+
+    if (this.supabase.client) {
+      try {
+        const exportSelect = `
+          id, title, slug, is_published, published_at, views_count, likes_count, reading_time_minutes,
+          author:authors(full_name),
+          category:categories(name, slug),
+          comments(count)
+        `;
+        const pageSize = 1000;
+        for (let page = 0; page < 5; page++) {
+          const { data, error } = await this.supabase.client
+            .from('posts')
+            .select(exportSelect)
+            .eq('is_published', true)
+            .order('views_count', { ascending: false })
+            .range(page * pageSize, page * pageSize + pageSize - 1);
+
+          if (error || !data) break;
+          for (const raw of data as any[]) {
+            allPublished.push(this.mapRawExportPost(raw));
+          }
+          if (data.length < pageSize) break;
+        }
+      } catch {
+        // Fallback local abajo
+      }
+    }
+
+    if (allPublished.length === 0 && !this.supabase.client) {
+      for (const p of this.localPosts.filter((x) => x.is_published)) {
+        allPublished.push({
+          id: p.id,
+          title: stripHtml(p.title),
+          slug: p.slug,
+          category_name: p.category.name,
+          category_slug: p.category.slug,
+          author_name: p.author.full_name,
+          is_published: p.is_published,
+          published_at: p.published_at,
+          views_count: Number(p.views_count) || 0,
+          likes_count: Number(p.likes_count) || 0,
+          comments_count: this.localComments.filter((c) => c.post_id === p.id).length,
+          reading_time_minutes: Number(p.reading_time_minutes) || 3,
+        });
+      }
+    }
+
+    const yearStartMs = yearStart.getTime();
+    const withinYear = allPublished
+      .filter((p) => new Date(p.published_at).getTime() >= yearStartMs)
+      .sort((a, b) => b.views_count - a.views_count);
+
+    const top10Year = (withinYear.length > 0 ? withinYear : [...allPublished].sort((a, b) => b.views_count - a.views_count)).slice(0, 10);
+
+    // Agrupar por sección y tomar las 3 más vistas de cada sección
+    const bySlug = new Map<string, { section_name: string; section_slug: string; posts: ExportPostRow[] }>();
+    for (const p of allPublished) {
+      const slug = p.category_slug || 'sin-seccion';
+      const entry = bySlug.get(slug);
+      if (entry) {
+        entry.posts.push(p);
+      } else {
+        bySlug.set(slug, {
+          section_name: p.category_name || 'Sin sección',
+          section_slug: slug,
+          posts: [p],
+        });
+      }
+    }
+
+    const catOrder = new Map(categories.map((c, idx) => [c.slug, idx]));
+    const top3BySection = [...bySlug.values()]
+      .sort((a, b) => (catOrder.get(a.section_slug) ?? 999) - (catOrder.get(b.section_slug) ?? 999))
+      .map((group) => ({
+        section_name: group.section_name,
+        section_slug: group.section_slug,
+        posts: [...group.posts]
+          .sort((a, b) => b.views_count - a.views_count)
+          .slice(0, 3),
+      }));
+
+    return {
+      yearStartIso,
+      yearEndIso,
+      top10Year,
+      top3BySection,
+    };
+  }
+
+  private mapRawExportPost(raw: any): ExportPostRow {
+    return {
+      id: raw.id,
+      title: stripHtml(raw.title || ''),
+      slug: raw.slug || '',
+      category_name: raw.category?.name || 'Sin sección',
+      category_slug: raw.category?.slug || 'sin-seccion',
+      author_name: raw.author?.full_name || 'Noticiero Médico',
+      is_published: Boolean(raw.is_published),
+      published_at: raw.published_at || '',
+      views_count: Number(raw.views_count) || 0,
+      likes_count: Number(raw.likes_count) || 0,
+      comments_count: Number(raw.comments?.[0]?.count) || 0,
+      reading_time_minutes: Number(raw.reading_time_minutes) || 3,
     };
   }
 

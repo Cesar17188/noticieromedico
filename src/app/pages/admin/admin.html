@@ -253,6 +253,172 @@
             </article>
           </section>
 
+          <!-- Centro de Descargas y Reportes (CSV / Excel) -->
+          <section class="panel-card dash-export-section" aria-label="Descarga de datos y reportes">
+            <div class="export-cards-grid">
+              <!-- Bloque 1: Descargar datos del dashboard por período (Día / Semana / Mes / Año hasta 1 año atrás) -->
+              <div class="export-box">
+                <div class="export-box-head">
+                  <div>
+                    <span class="export-kicker">Exportación por período (hasta 1 año atrás)</span>
+                    <h2>Descargar datos del dashboard</h2>
+                  </div>
+                  <span class="export-range-pill">{{ activeExportRange().label }}</span>
+                </div>
+
+                <div class="export-granularity-tabs" role="tablist" aria-label="Filtro de tiempo">
+                  <button
+                    type="button"
+                    class="gran-btn"
+                    [class.active]="exportGranularity() === 'day'"
+                    (click)="exportGranularity.set('day')"
+                  >
+                    Día
+                  </button>
+                  <button
+                    type="button"
+                    class="gran-btn"
+                    [class.active]="exportGranularity() === 'week'"
+                    (click)="exportGranularity.set('week')"
+                  >
+                    Semana
+                  </button>
+                  <button
+                    type="button"
+                    class="gran-btn"
+                    [class.active]="exportGranularity() === 'month'"
+                    (click)="exportGranularity.set('month')"
+                  >
+                    Mes
+                  </button>
+                  <button
+                    type="button"
+                    class="gran-btn"
+                    [class.active]="exportGranularity() === 'year'"
+                    (click)="exportGranularity.set('year')"
+                  >
+                    Año
+                  </button>
+                </div>
+
+                <div class="export-period-picker">
+                  @switch (exportGranularity()) {
+                    @case ('day') {
+                      <label class="picker-inline-label">
+                        <span>Selecciona un día (último año):</span>
+                        <input
+                          type="date"
+                          [min]="exportMinDate"
+                          [max]="exportMaxDate"
+                          [ngModel]="exportSelectedDay()"
+                          (ngModelChange)="exportSelectedDay.set($event)"
+                        />
+                      </label>
+                    }
+                    @case ('week') {
+                      <label class="picker-inline-label">
+                        <span>Selecciona la semana (últimas 52 semanas):</span>
+                        <select
+                          [ngModel]="exportSelectedWeekOffset()"
+                          (ngModelChange)="exportSelectedWeekOffset.set(+$event)"
+                        >
+                          @for (w of exportWeekOptions; track w.offset) {
+                            <option [value]="w.offset">{{ w.label }}</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                    @case ('month') {
+                      <label class="picker-inline-label">
+                        <span>Selecciona el mes (últimos 12 meses):</span>
+                        <select
+                          [ngModel]="exportSelectedMonthOffset()"
+                          (ngModelChange)="exportSelectedMonthOffset.set(+$event)"
+                        >
+                          @for (mo of exportMonthOptions; track mo.offset) {
+                            <option [value]="mo.offset">{{ mo.label }}</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                    @case ('year') {
+                      <label class="picker-inline-label">
+                        <span>Alcance anual:</span>
+                        <select
+                          [ngModel]="exportYearMode()"
+                          (ngModelChange)="exportYearMode.set($event)"
+                        >
+                          <option value="rolling">Último año completo (365 días hacia atrás)</option>
+                          <option value="calendar">Año calendario actual</option>
+                        </select>
+                      </label>
+                    }
+                  }
+                </div>
+
+                <div class="export-btn-row">
+                  <button
+                    type="button"
+                    class="nm-btn-primary"
+                    [disabled]="exportingPeriod()"
+                    (click)="onDownloadPeriodReport('xlsx')"
+                  >
+                    {{ exportingPeriod() ? 'Generando...' : 'Descargar Excel (.xlsx)' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="nm-btn-outline"
+                    [disabled]="exportingPeriod()"
+                    (click)="onDownloadPeriodReport('csv')"
+                  >
+                    {{ exportingPeriod() ? 'Generando...' : 'Descargar CSV (.csv)' }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Bloque 2: Top 10 más vistas del año + Top 3 más vistas por cada sección -->
+              <div class="export-box rankings-box">
+                <div class="export-box-head">
+                  <div>
+                    <span class="export-kicker">Reporte de audiencia destacada</span>
+                    <h2>Top 10 del año y Top 3 por sección</h2>
+                  </div>
+                </div>
+
+                <p class="export-box-desc">
+                  Descarga en un solo archivo las <strong>10 noticias más vistas del último año</strong>
+                  y las <strong>3 noticias más vistas de cada sección</strong> (en Excel se generan 2
+                  hojas separadas listas para análisis).
+                </p>
+
+                <div class="export-btn-row">
+                  <button
+                    type="button"
+                    class="nm-btn-primary"
+                    [disabled]="exportingRankings()"
+                    (click)="onDownloadTopRankings('xlsx')"
+                  >
+                    {{ exportingRankings() ? 'Generando...' : 'Descargar Top 10 y Top 3 (Excel)' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="nm-btn-outline"
+                    [disabled]="exportingRankings()"
+                    (click)="onDownloadTopRankings('csv')"
+                  >
+                    {{ exportingRankings() ? 'Generando...' : 'Descargar Top 10 y Top 3 (CSV)' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            @if (exportFeedback(); as efb) {
+              <div class="feedback-banner export-feedback" [class.error]="!efb.ok">
+                {{ efb.message }}
+              </div>
+            }
+          </section>
+
           @if (m.is_estimated_traffic && supabase.isConfigured) {
             <div class="dash-info-tip">
               <strong>Analítica en tiempo real lista para activar:</strong>

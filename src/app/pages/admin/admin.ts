@@ -30,8 +30,15 @@ import {
 } from '../../services/suggested-image.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { formatArticleContentHtml } from '../../utils/article-format.util';
+import {
+  SpreadsheetSheet,
+  downloadCsvSheets,
+  downloadXlsxSheets,
+} from '../../utils/export-spreadsheet.util';
 
 type AdminTab = 'dashboard' | 'posts' | 'categories' | 'intro' | 'visual' | 'team';
+type ExportGranularity = 'day' | 'week' | 'month' | 'year';
+type ExportYearMode = 'rolling' | 'calendar';
 
 @Component({
   selector: 'app-admin',
@@ -84,6 +91,91 @@ export class AdminComponent implements OnInit {
   protected readonly maxCategoryCount = computed(() => {
     const list = this.dashboard()?.category_breakdown ?? [];
     return Math.max(1, ...list.map((c) => c.post_count));
+  });
+
+  // =========================================================================
+  // EXPORTACIÓN DE DATOS DEL DASHBOARD Y RANKINGS (CSV / EXCEL .XLSX)
+  // =========================================================================
+  protected readonly exportMaxDate = this.formatIsoDateLocal(new Date());
+  protected readonly exportMinDate = this.formatIsoDateLocal(this.getOneYearAgoDate());
+  protected readonly exportGranularity = signal<ExportGranularity>('month');
+  protected readonly exportSelectedDay = signal<string>(this.exportMaxDate);
+  protected readonly exportSelectedWeekOffset = signal<number>(0);
+  protected readonly exportSelectedMonthOffset = signal<number>(0);
+  protected readonly exportYearMode = signal<ExportYearMode>('rolling');
+  protected readonly exportingPeriod = signal(false);
+  protected readonly exportingRankings = signal(false);
+  protected readonly exportFeedback = signal<{ ok: boolean; message: string } | null>(null);
+
+  protected readonly exportWeekOptions = this.buildLast52WeeksOptions();
+  protected readonly exportMonthOptions = this.buildLast12MonthsOptions();
+
+  protected readonly activeExportRange = computed(() => {
+    const gran = this.exportGranularity();
+    const now = new Date();
+    const minBound = this.getOneYearAgoDate();
+
+    if (gran === 'day') {
+      let picked = this.exportSelectedDay() || this.exportMaxDate;
+      if (picked < this.exportMinDate) picked = this.exportMinDate;
+      if (picked > this.exportMaxDate) picked = this.exportMaxDate;
+      const [y, m, d] = picked.split('-').map(Number);
+      const start = new Date(y, (m || 1) - 1, d || 1, 0, 0, 0, 0);
+      const end = new Date(y, (m || 1) - 1, d || 1, 23, 59, 59, 999);
+      return {
+        startIso: start.toISOString(),
+        endIso: end.toISOString(),
+        label: `Día: ${this.formatEsShortDate(start)}`,
+        slug: `dia-${picked}`,
+      };
+    }
+
+    if (gran === 'week') {
+      const idx = Math.max(0, Math.min(this.exportWeekOptions.length - 1, this.exportSelectedWeekOffset()));
+      const opt = this.exportWeekOptions[idx] ?? this.exportWeekOptions[0];
+      const clampedStart = opt.startDate < minBound ? minBound : opt.startDate;
+      const clampedEnd = opt.endDate > now ? now : opt.endDate;
+      return {
+        startIso: clampedStart.toISOString(),
+        endIso: clampedEnd.toISOString(),
+        label: `Semana: ${this.formatEsShortDate(clampedStart)} – ${this.formatEsShortDate(clampedEnd)}`,
+        slug: `semana-${this.formatIsoDateLocal(clampedStart)}_${this.formatIsoDateLocal(clampedEnd)}`,
+      };
+    }
+
+    if (gran === 'month') {
+      const idx = Math.max(0, Math.min(this.exportMonthOptions.length - 1, this.exportSelectedMonthOffset()));
+      const opt = this.exportMonthOptions[idx] ?? this.exportMonthOptions[0];
+      const start = new Date(opt.year, opt.month, 1, 0, 0, 0, 0);
+      const monthEnd = new Date(opt.year, opt.month + 1, 0, 23, 59, 59, 999);
+      const clampedStart = start < minBound ? minBound : start;
+      const clampedEnd = monthEnd > now ? now : monthEnd;
+      return {
+        startIso: clampedStart.toISOString(),
+        endIso: clampedEnd.toISOString(),
+        label: `Mes: ${opt.label}`,
+        slug: `mes-${opt.year}-${String(opt.month + 1).padStart(2, '0')}`,
+      };
+    }
+
+    // Año (hasta 1 año atrás o año calendario actual)
+    const yearMode = this.exportYearMode();
+    if (yearMode === 'calendar') {
+      const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+      return {
+        startIso: start.toISOString(),
+        endIso: now.toISOString(),
+        label: `Año ${now.getFullYear()} (${this.formatEsShortDate(start)} – ${this.formatEsShortDate(now)})`,
+        slug: `anio-${now.getFullYear()}`,
+      };
+    }
+
+    return {
+      startIso: minBound.toISOString(),
+      endIso: now.toISOString(),
+      label: `Último año (${this.formatEsShortDate(minBound)} – ${this.formatEsShortDate(now)})`,
+      slug: `ultimo-anio-${this.exportMaxDate}`,
+    };
   });
   protected readonly roleFeedback = signal<{ ok: boolean; message: string } | null>(null);
   protected readonly roleOptions: { value: AppRole; label: string }[] = [
@@ -374,6 +466,312 @@ export class AdminComponent implements OnInit {
     const mins = Math.floor(seconds / 60);
     const secs = Math.round(seconds % 60);
     return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+  }
+
+  // =========================================================================
+  // EXPORTACIÓN CSV / EXCEL (.XLSX) DESDE EL DASHBOARD
+  // =========================================================================
+  protected async onDownloadPeriodReport(format: 'csv' | 'xlsx'): Promise<void> {
+    if (this.exportingPeriod()) return;
+    this.exportingPeriod.set(true);
+    this.exportFeedback.set(null);
+
+    try {
+      const range = this.activeExportRange();
+      const data = await this.blogService.getDashboardPeriodExportData(
+        range.startIso,
+        range.endIso,
+      );
+      const generatedAt = this.formatIsoToEsDateTime(new Date().toISOString());
+
+      const summarySheet: SpreadsheetSheet = {
+        name: 'Resumen',
+        headers: ['Indicador', 'Valor', 'Detalle'],
+        rows: [
+          ['Período seleccionado', range.label, `${this.formatIsoToEsDateTime(range.startIso)} a ${this.formatIsoToEsDateTime(range.endIso)}`],
+          ['Generado el', generatedAt, 'Noticiero Médico Ecuador'],
+          ['Total noticias en el período', data.total_posts, `${data.published_posts} publicadas / ${data.draft_posts} borradores`],
+          ['Noticias publicadas', data.published_posts, 'Entradas visibles en el portal'],
+          ['Borradores', data.draft_posts, 'Entradas pendientes de publicación'],
+          ['Visualizaciones totales', data.total_views, 'Suma de vistas de entradas del período'],
+          ['Visitantes únicos', data.unique_visitors, data.is_estimated_traffic ? 'Estimado' : 'Registro en vivo'],
+          ['Lectores únicos', data.unique_readers, data.is_estimated_traffic ? 'Estimado' : 'Registro en vivo'],
+          ['Me gusta totales', data.total_likes, 'Interacciones en artículos del período'],
+          ['Comentarios totales', data.total_comments, 'Comentarios aprobados'],
+          ['Tiempo medio de lectura (min)', data.avg_reading_minutes, data.avg_real_read_seconds >= 5 ? `Sesión real promedio: ${this.formatReadSeconds(data.avg_real_read_seconds)}` : 'Promedio estimado'],
+        ],
+      };
+
+      const postsSheet: SpreadsheetSheet = {
+        name: 'Publicaciones',
+        headers: [
+          'Título',
+          'Sección',
+          'Estado',
+          'Fecha de publicación',
+          'Autor',
+          'Visualizaciones',
+          'Me gusta',
+          'Comentarios',
+          'Tiempo lectura (min)',
+          'Enlace',
+        ],
+        rows: data.posts.map((p) => [
+          p.title,
+          p.category_name,
+          p.is_published ? 'Publicada' : 'Borrador',
+          this.formatIsoToEsDateTime(p.published_at),
+          p.author_name,
+          p.views_count,
+          p.likes_count,
+          p.comments_count,
+          p.reading_time_minutes,
+          p.slug ? `/noticia/${p.slug}` : '',
+        ]),
+      };
+
+      const sectionSheet: SpreadsheetSheet = {
+        name: 'Por Sección',
+        headers: [
+          'Sección',
+          'Noticias',
+          'Visualizaciones totales',
+          'Promedio vistas / noticia',
+          'Me gusta',
+          'Comentarios',
+          'Tiempo medio lectura (min)',
+        ],
+        rows: data.section_summary.map((s) => [
+          s.section_name,
+          s.posts_count,
+          s.total_views,
+          s.avg_views,
+          s.total_likes,
+          s.total_comments,
+          s.avg_reading_minutes,
+        ]),
+      };
+
+      const filename = `noticiero-medico-dashboard-${range.slug}`;
+      const sheets = [summarySheet, postsSheet, sectionSheet];
+
+      if (format === 'xlsx') {
+        downloadXlsxSheets(filename, sheets);
+      } else {
+        downloadCsvSheets(filename, sheets);
+      }
+
+      this.exportFeedback.set({
+        ok: true,
+        message: `Reporte ${format.toUpperCase()} descargado (${range.label} · ${data.total_posts} entradas).`,
+      });
+    } catch (err: any) {
+      this.exportFeedback.set({
+        ok: false,
+        message: err?.message || 'No se pudo generar el archivo de exportación.',
+      });
+    } finally {
+      this.exportingPeriod.set(false);
+    }
+  }
+
+  protected async onDownloadTopRankings(format: 'csv' | 'xlsx'): Promise<void> {
+    if (this.exportingRankings()) return;
+    this.exportingRankings.set(true);
+    this.exportFeedback.set(null);
+
+    try {
+      const rankings = await this.blogService.getTopRankingsExportData();
+      const top10Sheet: SpreadsheetSheet = {
+        name: 'Top 10 Más Vistas Año',
+        headers: [
+          'Posición',
+          'Título',
+          'Sección',
+          'Fecha de publicación',
+          'Autor',
+          'Visualizaciones',
+          'Me gusta',
+          'Comentarios',
+          'Tiempo lectura (min)',
+          'Enlace',
+        ],
+        rows: rankings.top10Year.map((p, idx) => [
+          idx + 1,
+          p.title,
+          p.category_name,
+          this.formatIsoToEsDateTime(p.published_at),
+          p.author_name,
+          p.views_count,
+          p.likes_count,
+          p.comments_count,
+          p.reading_time_minutes,
+          p.slug ? `/noticia/${p.slug}` : '',
+        ]),
+      };
+
+      const top3Rows: (string | number)[][] = [];
+      for (const group of rankings.top3BySection) {
+        group.posts.forEach((p, idx) => {
+          top3Rows.push([
+            group.section_name,
+            idx + 1,
+            p.title,
+            this.formatIsoToEsDateTime(p.published_at),
+            p.author_name,
+            p.views_count,
+            p.likes_count,
+            p.comments_count,
+            p.reading_time_minutes,
+            p.slug ? `/noticia/${p.slug}` : '',
+          ]);
+        });
+      }
+
+      const top3Sheet: SpreadsheetSheet = {
+        name: 'Top 3 por Sección',
+        headers: [
+          'Sección',
+          'Puesto en sección',
+          'Título',
+          'Fecha de publicación',
+          'Autor',
+          'Visualizaciones',
+          'Me gusta',
+          'Comentarios',
+          'Tiempo lectura (min)',
+          'Enlace',
+        ],
+        rows: top3Rows,
+      };
+
+      const filename = `noticiero-medico-top10-anio-y-top3-secciones-${this.exportMaxDate}`;
+      const sheets = [top10Sheet, top3Sheet];
+
+      if (format === 'xlsx') {
+        downloadXlsxSheets(filename, sheets);
+      } else {
+        downloadCsvSheets(filename, sheets);
+      }
+
+      this.exportFeedback.set({
+        ok: true,
+        message: `Rankings ${format.toUpperCase()} descargados (${rankings.top10Year.length} en Top del año · ${rankings.top3BySection.length} secciones).`,
+      });
+    } catch (err: any) {
+      this.exportFeedback.set({
+        ok: false,
+        message: err?.message || 'No se pudo generar el reporte de noticias más vistas.',
+      });
+    } finally {
+      this.exportingRankings.set(false);
+    }
+  }
+
+  private getOneYearAgoDate(): Date {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - 1);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+
+  private formatIsoDateLocal(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  private formatEsShortDate(d: Date): string {
+    return d.toLocaleDateString('es-EC', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+
+  private formatIsoToEsDateTime(iso: string): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('es-EC', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  }
+
+  private buildLast52WeeksOptions(): {
+    offset: number;
+    label: string;
+    startDate: Date;
+    endDate: Date;
+  }[] {
+    const now = new Date();
+    const dayOfWeek = (now.getDay() + 6) % 7; // Lunes = 0
+    const currentMonday = new Date(now);
+    currentMonday.setDate(now.getDate() - dayOfWeek);
+    currentMonday.setHours(0, 0, 0, 0);
+
+    const options: { offset: number; label: string; startDate: Date; endDate: Date }[] = [];
+    for (let offset = 0; offset < 52; offset++) {
+      const start = new Date(currentMonday);
+      start.setDate(currentMonday.getDate() - offset * 7);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(23, 59, 59, 999);
+      const displayEnd = end > now ? now : end;
+
+      const prefix =
+        offset === 0
+          ? 'Semana actual'
+          : offset === 1
+            ? 'Semana pasada'
+            : `Hace ${offset} semanas`;
+      options.push({
+        offset,
+        label: `${prefix} (${this.formatEsShortDate(start)} – ${this.formatEsShortDate(displayEnd)})`,
+        startDate: start,
+        endDate: displayEnd,
+      });
+    }
+    return options;
+  }
+
+  private buildLast12MonthsOptions(): {
+    offset: number;
+    label: string;
+    year: number;
+    month: number;
+  }[] {
+    const now = new Date();
+    const monthsEs = [
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
+    ];
+    const options: { offset: number; label: string; year: number; month: number }[] = [];
+    for (let offset = 0; offset < 12; offset++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      options.push({
+        offset,
+        label: `${monthsEs[m]} ${y}`,
+        year: y,
+        month: m,
+      });
+    }
+    return options;
   }
 
   protected onToggleHeroPost(post: BlogPost): void {

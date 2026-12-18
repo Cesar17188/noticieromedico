@@ -260,6 +260,58 @@ export interface AdminDashboardMetrics {
   category_breakdown: DashboardCategoryStat[];
 }
 
+export interface ExportPostRow {
+  id: string;
+  title: string;
+  slug: string;
+  category_name: string;
+  category_slug: string;
+  author_name: string;
+  is_published: boolean;
+  published_at: string;
+  views_count: number;
+  likes_count: number;
+  comments_count: number;
+  reading_time_minutes: number;
+}
+
+export interface DashboardPeriodExportData {
+  startIso: string;
+  endIso: string;
+  posts: ExportPostRow[];
+  total_posts: number;
+  published_posts: number;
+  draft_posts: number;
+  total_views: number;
+  total_likes: number;
+  total_comments: number;
+  avg_reading_minutes: number;
+  unique_visitors: number;
+  unique_readers: number;
+  avg_real_read_seconds: number;
+  is_estimated_traffic: boolean;
+  section_summary: {
+    section_name: string;
+    posts_count: number;
+    total_views: number;
+    avg_views: number;
+    total_likes: number;
+    total_comments: number;
+    avg_reading_minutes: number;
+  }[];
+}
+
+export interface TopRankingsExportData {
+  yearStartIso: string;
+  yearEndIso: string;
+  top10Year: ExportPostRow[];
+  top3BySection: {
+    section_name: string;
+    section_slug: string;
+    posts: ExportPostRow[];
+  }[];
+}
+
 export interface SavePostInput {
   id?: string;
   title: string;
