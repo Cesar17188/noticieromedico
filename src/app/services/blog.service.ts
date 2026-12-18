@@ -1193,6 +1193,92 @@ export class BlogService {
     return ordered.slice(0, limit);
   }
 
+  /**
+   * Devuelve las N entradas más vistas del último año (365 días) para una sección dada.
+   * Si la sección tiene menos de `limit` publicaciones dentro del último año, completa los
+   * espacios faltantes con las más vistas del histórico de esa misma sección sin repetir entradas.
+   */
+  async getTopViewedPostsByCategoryInYear(category: Category, limit = 3): Promise<BlogPost[]> {
+    const safeLimit = Math.max(1, limit);
+    const yearCutoffDate = new Date();
+    yearCutoffDate.setFullYear(yearCutoffDate.getFullYear() - 1);
+    const yearStartIso = yearCutoffDate.toISOString();
+
+    if (this.supabase.client) {
+      try {
+        const collected: BlogPost[] = [];
+        const seen = new Set<string>();
+
+        const pushUnique = (rows: SupabasePostRow[] | null | undefined) => {
+          for (const row of rows ?? []) {
+            if (!seen.has(row.id) && collected.length < safeLimit) {
+              seen.add(row.id);
+              collected.push(this.mapSupabasePost(row));
+            }
+          }
+        };
+
+        const { data: topYear, error: errYear } = await this.supabase.client
+          .from('posts')
+          .select(POST_SUMMARY_SELECT)
+          .eq('category_id', category.id)
+          .eq('is_published', true)
+          .gte('published_at', yearStartIso)
+          .order('views_count', { ascending: false })
+          .order('published_at', { ascending: false })
+          .limit(safeLimit);
+
+        if (!errYear && topYear) {
+          this.supabase.reportConnected();
+          pushUnique(topYear as unknown as SupabasePostRow[]);
+        }
+
+        // Respaldo: si hay menos de `safeLimit` entradas en el último año, completar con las más vistas de la sección
+        if (collected.length < safeLimit) {
+          const { data: topAll } = await this.supabase.client
+            .from('posts')
+            .select(POST_SUMMARY_SELECT)
+            .eq('category_id', category.id)
+            .eq('is_published', true)
+            .order('views_count', { ascending: false })
+            .order('published_at', { ascending: false })
+            .limit(safeLimit + 3);
+          pushUnique(topAll as unknown as SupabasePostRow[]);
+        }
+
+        return collected.slice(0, safeLimit);
+      } catch (err: any) {
+        this.supabase.reportConnectionError(
+          err?.message || `Error consultando más vistas del año para ${category.name}`,
+        );
+      }
+    }
+
+    const cutoffMs = yearCutoffDate.getTime();
+    const allInCategory = this.filterLocalPosts({ categorySlug: category.slug });
+    const inYear = allInCategory
+      .filter((p) => new Date(p.published_at).getTime() >= cutoffMs)
+      .sort(
+        (a, b) =>
+          b.views_count - a.views_count ||
+          new Date(b.published_at).getTime() - new Date(a.published_at).getTime(),
+      );
+
+    const result: BlogPost[] = [...inYear.slice(0, safeLimit)];
+    if (result.length < safeLimit) {
+      const used = new Set(result.map((p) => p.id));
+      const rest = allInCategory
+        .filter((p) => !used.has(p.id))
+        .sort(
+          (a, b) =>
+            b.views_count - a.views_count ||
+            new Date(b.published_at).getTime() - new Date(a.published_at).getTime(),
+        );
+      result.push(...rest.slice(0, safeLimit - result.length));
+    }
+    return result.slice(0, safeLimit);
+  }
+
   async getPostBySlug(slug: string): Promise<BlogPost | null> {
     if (this.supabase.client) {
       try {

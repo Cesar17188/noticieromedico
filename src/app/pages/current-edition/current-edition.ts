@@ -75,7 +75,7 @@ export class CurrentEditionComponent {
           const displayTitle = resolveSectionDisplayTitle(category);
           return {
             category,
-            posts: await this.blogService.getPostsForHomeSection(category, { latestOnly: true }),
+            posts: await this.blogService.getTopViewedPostsByCategoryInYear(category, 3),
             theme,
             themeVars: buildSectionThemeVars(category),
             displayTitle,

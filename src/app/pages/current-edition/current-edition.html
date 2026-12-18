@@ -11,7 +11,7 @@
             <span class="title-accent">{{ ' Actual' }}</span>
           </h1>
           <p class="edition-subtitle">
-            Selección completa de todas las secciones destacadas y publicaciones vigentes de Noticiero Médico.
+            Las 3 entradas más vistas del último año en cada sección destacada de Noticiero Médico.
           </p>
         </div>
 
@@ -84,10 +84,7 @@
             </div>
 
             @if (sec.posts.length > 0) {
-              <div
-                class="category-cards-grid"
-                [class.cols-2]="sec.category.home_layout === 'grid-2' || sec.category.home_layout === 'editorial'"
-              >
+              <div class="category-cards-grid">
                 @for (post of sec.posts; track post.id; let isOdd = $odd) {
                   <article
                     class="stitch-card"
