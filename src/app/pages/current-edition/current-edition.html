@@ -97,6 +97,9 @@
                     <a [routerLink]="['/post', post.slug]" class="stitch-card-link">
                       <div class="stitch-card-media">
                         <img
+                          appSmartImage
+                          [smartCategory]="post.category.slug"
+                          [smartHint]="post.title | stripHtml"
                           [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
                           [alt]="post.title | stripHtml"
                           loading="lazy"

@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SmartImageDirective } from '../../directives/smart-image.directive';
 import { BlogPost } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
@@ -13,7 +14,7 @@ export type PostCardVariant = 'overlay' | 'editorial' | 'recent' | 'featured';
 @Component({
   selector: 'app-post-card',
   standalone: true,
-  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe, SentenceCasePipe],
+  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe, SentenceCasePipe, SmartImageDirective],
   templateUrl: './post-card.html',
   styleUrl: './post-card.scss',
 })

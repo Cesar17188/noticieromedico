@@ -1100,11 +1100,16 @@ export class BlogService {
   }
 
   /**
-   * Devuelve SOLO las entradas necesarias para una sección del inicio (ultra rápido).
+   * Devuelve las entradas para una sección visible (Edición Actual / portada).
+   * Ordena estrictamente por fecha de publicación más reciente (`published_at DESC`)
+   * para que cada sección muestre siempre las noticias recientes y no destacados antiguos de Wix.
    */
-  async getPostsForHomeSection(category: Category): Promise<BlogPost[]> {
+  async getPostsForHomeSection(
+    category: Category,
+    options?: { latestOnly?: boolean },
+  ): Promise<BlogPost[]> {
     const limit = Math.max(1, category.home_posts_limit || 3);
-    const pinnedIds = category.featured_post_ids ?? [];
+    const pinnedIds = options?.latestOnly ? [] : (category.featured_post_ids ?? []);
 
     if (this.supabase.client) {
       try {
@@ -1122,7 +1127,6 @@ export class BlogService {
           .select(POST_SUMMARY_SELECT)
           .eq('category_id', category.id)
           .eq('is_published', true)
-          .order('is_featured', { ascending: false })
           .order('published_at', { ascending: false })
           .limit(limit + pinnedIds.length);
 

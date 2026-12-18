@@ -1,11 +1,12 @@
 import { DecimalPipe, DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, Meta, SafeHtml, Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
 import { PostCardComponent } from '../../components/post-card/post-card';
+import { SmartImageDirective } from '../../directives/smart-image.directive';
 import { BlogPost, PostComment } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
 import {
@@ -16,6 +17,7 @@ import { StripHtmlPipe, stripHtml } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { formatArticleContentHtml } from '../../utils/article-format.util';
+import { enhanceProsePersonImages } from '../../utils/person-framing.util';
 import {
   buildSectionThemeVars,
   resolveSectionDisplayTitle,
@@ -33,6 +35,7 @@ import {
     StripHtmlPipe,
     BlogCategoryNavComponent,
     PostCardComponent,
+    SmartImageDirective,
   ],
   templateUrl: './post-detail.html',
   styleUrl: './post-detail.scss',
@@ -63,6 +66,18 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   protected readonly lightboxOpen = signal(false);
   protected readonly lightboxSrc = signal('');
   protected readonly heroImagePortrait = signal(false);
+  protected readonly postBodyEl = viewChild<ElementRef<HTMLElement>>('postBody');
+
+  constructor() {
+    effect(() => {
+      const article = this.post();
+      const bodyRef = this.postBodyEl();
+      if (!article || !bodyRef) return;
+      setTimeout(() => {
+        enhanceProsePersonImages(bodyRef.nativeElement, article.category.slug);
+      }, 0);
+    });
+  }
 
   // Estado del formulario de comentarios
   protected readonly commentAuthor = signal('');

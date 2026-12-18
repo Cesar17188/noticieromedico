@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
 import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
+import { SmartImageDirective } from '../../directives/smart-image.directive';
 import { ArchivePeriod, BlogPost, Category } from '../../models/blog.models';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
@@ -57,6 +58,7 @@ const LOAD_MORE_SIZE = 12;
     RouterLink,
     BlogCategoryNavComponent,
     PostMetaFooterComponent,
+    SmartImageDirective,
     StripHtmlPipe,
     SentenceCasePipe,
   ],

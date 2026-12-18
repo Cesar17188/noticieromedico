@@ -230,6 +230,9 @@
                     <a [routerLink]="['/post', post.slug]" class="compact-archive-link">
                       <div class="compact-archive-media">
                         <img
+                          appSmartImage
+                          [smartCategory]="post.category.slug"
+                          [smartHint]="post.title | stripHtml"
                           [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
                           [alt]="post.title | stripHtml"
                           loading="lazy"
@@ -292,6 +295,9 @@
             <a [routerLink]="['/post', lead.slug]" class="featured-lead-link">
               <div class="featured-lead-media">
                 <img
+                  appSmartImage
+                  [smartCategory]="lead.category.slug"
+                  [smartHint]="lead.title | stripHtml"
                   [src]="lead.cover_image_url || '/images/posts/og-hero.jpg'"
                   [alt]="lead.title | stripHtml"
                   decoding="async"
@@ -319,6 +325,9 @@
                 <a [routerLink]="['/post', post.slug]" class="featured-large-link">
                   <div class="featured-large-media">
                     <img
+                      appSmartImage
+                      [smartCategory]="post.category.slug"
+                      [smartHint]="post.title | stripHtml"
                       [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
                       [alt]="post.title | stripHtml"
                       loading="lazy"
@@ -360,6 +369,9 @@
                       <a [routerLink]="['/post', post.slug]" class="compact-archive-link">
                         <div class="compact-archive-media">
                           <img
+                            appSmartImage
+                            [smartCategory]="post.category.slug"
+                            [smartHint]="post.title | stripHtml"
                             [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
                             [alt]="post.title | stripHtml"
                             loading="lazy"

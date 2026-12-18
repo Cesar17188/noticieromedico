@@ -11,8 +11,12 @@
             <a [routerLink]="['/post', lead.slug]" class="hero-lead-link">
               <div class="hero-lead-media">
                 <img
+                  appSmartImage
+                  [smartCategory]="lead.category.slug"
+                  [smartHint]="lead.title | stripHtml"
                   [src]="lead.cover_image_url || '/images/posts/og-hero.jpg'"
                   [alt]="lead.title | stripHtml"
+                  decoding="async"
                 />
               </div>
 
@@ -79,8 +83,12 @@
                 <a [routerLink]="['/post', secPost.slug]" class="secondary-hero-link">
                   <div class="secondary-hero-media">
                     <img
+                      appSmartImage
+                      [smartCategory]="secPost.category.slug"
+                      [smartHint]="secPost.title | stripHtml"
                       [src]="secPost.cover_image_url || '/images/posts/og-hero.jpg'"
                       [alt]="secPost.title | stripHtml"
+                      decoding="async"
                     />
                   </div>
                   <span class="kicker" [style.color]="getCategoryAccentColor(secPost.category)">
@@ -135,8 +143,12 @@
               <a [routerLink]="['/post', ev1.slug]" class="stitch-card-link">
                 <div class="stitch-card-media">
                   <img
+                    appSmartImage
+                    [smartCategory]="ev1.category.slug"
+                    [smartHint]="ev1.title | stripHtml"
                     [src]="ev1.cover_image_url || '/images/posts/og-hero.jpg'"
                     [alt]="ev1.title | stripHtml"
+                    decoding="async"
                   />
                 </div>
                 <span class="kicker" [style.color]="getCategoryAccentColor(ev1.category)">
@@ -153,8 +165,12 @@
               <a [routerLink]="['/post', ev2.slug]" class="stitch-card-link">
                 <div class="stitch-card-media">
                   <img
+                    appSmartImage
+                    [smartCategory]="ev2.category.slug"
+                    [smartHint]="ev2.title | stripHtml"
                     [src]="ev2.cover_image_url || '/images/posts/og-hero.jpg'"
                     [alt]="ev2.title | stripHtml"
+                    decoding="async"
                   />
                 </div>
                 <span class="kicker" [style.color]="getCategoryAccentColor(ev2.category)">
@@ -171,8 +187,12 @@
               <a [routerLink]="['/post', ed.slug]" class="editorial-petroleo-link">
                 <div class="stitch-card-media editorial-petroleo-media">
                   <img
+                    appSmartImage
+                    [smartCategory]="ed.category.slug"
+                    [smartHint]="ed.title | stripHtml"
                     [src]="ed.cover_image_url || '/images/posts/og-hero.jpg'"
                     [alt]="ed.title | stripHtml"
+                    decoding="async"
                   />
                 </div>
                 <span class="editorial-theme-badge">{{ getCategoryDisplayLabel(ed.category) }}</span>

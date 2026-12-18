@@ -3,6 +3,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
+import { SmartImageDirective } from '../../directives/smart-image.directive';
 import { BlogPost, Category } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
@@ -16,7 +17,7 @@ import {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe, SentenceCasePipe, PostMetaFooterComponent],
+  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe, SentenceCasePipe, PostMetaFooterComponent, SmartImageDirective],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

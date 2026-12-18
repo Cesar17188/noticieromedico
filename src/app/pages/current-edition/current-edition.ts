@@ -2,6 +2,7 @@ import { Component, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
+import { SmartImageDirective } from '../../directives/smart-image.directive';
 import { ArchivePeriod, BlogPost, Category } from '../../models/blog.models';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
@@ -27,7 +28,7 @@ interface EditionSectionView {
 @Component({
   selector: 'app-current-edition',
   standalone: true,
-  imports: [RouterLink, StripHtmlPipe, SentenceCasePipe, PostMetaFooterComponent],
+  imports: [RouterLink, StripHtmlPipe, SentenceCasePipe, PostMetaFooterComponent, SmartImageDirective],
   templateUrl: './current-edition.html',
   styleUrl: './current-edition.scss',
 })
@@ -61,7 +62,7 @@ export class CurrentEditionComponent {
     this.loading.set(true);
     try {
       const [categories, periods] = await Promise.all([
-        this.blogService.getCategories(),
+        this.blogService.getCategories(true),
         this.blogService.getArchivePeriods(),
       ]);
 
@@ -74,7 +75,7 @@ export class CurrentEditionComponent {
           const displayTitle = resolveSectionDisplayTitle(category);
           return {
             category,
-            posts: await this.blogService.getPostsForHomeSection(category),
+            posts: await this.blogService.getPostsForHomeSection(category, { latestOnly: true }),
             theme,
             themeVars: buildSectionThemeVars(category),
             displayTitle,

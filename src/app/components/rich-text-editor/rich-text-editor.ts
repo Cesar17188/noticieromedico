@@ -148,6 +148,7 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
   protected readonly imagePopoverOpen = signal(false);
   protected readonly imageUrl = signal('');
   protected readonly imageCaption = signal('');
+  protected readonly imageHasPerson = signal(false);
   protected readonly uploadingImg = signal(false);
 
   private savedRange: Range | null = null;
@@ -1148,14 +1149,19 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     if (!src) return;
     this.flushPendingHistory();
     const caption = this.imageCaption().trim();
+    const isPerson = this.imageHasPerson();
+    const figClass = isPerson ? ' class="has-person-closeup"' : '';
+    const imgAttrs = isPerson ? ' class="nm-person-closeup" data-person="true"' : '';
+    const altText = caption || (isPerson ? 'Retrato del artículo' : 'Imagen del artículo');
     const figureHtml = caption
-      ? `<figure><img src="${src}" alt="${caption}" /><figcaption>${caption}</figcaption></figure><p><br></p>`
-      : `<figure><img src="${src}" alt="Imagen del artículo" /></figure><p><br></p>`;
+      ? `<figure${figClass}><img src="${src}" alt="${altText}"${imgAttrs} /><figcaption>${caption}</figcaption></figure><p><br></p>`
+      : `<figure${figClass}><img src="${src}" alt="${altText}"${imgAttrs} /></figure><p><br></p>`;
 
     this.restoreSelection();
     document.execCommand('insertHTML', false, figureHtml);
     this.imageUrl.set('');
     this.imageCaption.set('');
+    this.imageHasPerson.set(false);
     this.imagePopoverOpen.set(false);
     this.emitCurrentSurface(true);
   }

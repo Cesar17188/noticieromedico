@@ -62,9 +62,13 @@
   <article class="card-recent" data-hook="recent-post-list-item">
     <a [routerLink]="['/post', post().slug]" class="recent-thumb-wrap">
       <img
+        appSmartImage
+        [smartCategory]="post().category.slug"
+        [smartHint]="post().title | stripHtml"
         [src]="post().cover_image_url"
         [alt]="post().title | stripHtml"
         loading="lazy"
+        decoding="async"
         class="recent-thumb"
       />
     </a>
@@ -125,9 +129,13 @@
   <article class="card-editorial" data-hook="post-list-item">
     <a [routerLink]="['/post', post().slug]" class="editorial-media">
       <img
+        appSmartImage
+        [smartCategory]="post().category.slug"
+        [smartHint]="post().title | stripHtml"
         [src]="post().cover_image_url"
         [alt]="post().title | stripHtml"
         loading="lazy"
+        decoding="async"
         class="editorial-img"
       />
     </a>

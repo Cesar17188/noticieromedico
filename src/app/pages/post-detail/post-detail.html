@@ -133,6 +133,9 @@
           <figure class="post-hero-figure" data-hook="post-hero-image">
             <div class="hero-img-wrap" (click)="openLightbox(article.cover_image_url)" title="Ampliar imagen">
               <img
+                appSmartImage
+                [smartCategory]="article.category.slug"
+                [smartHint]="(article.title | stripHtml) + ' ' + (article.cover_image_caption || '')"
                 [src]="article.cover_image_url"
                 [alt]="article.title | stripHtml"
                 class="hero-img"
@@ -157,6 +160,7 @@
 
         <!-- Cuerpo enriquecido del artículo (tipografía Wix Ricos + ajustes personalizados) -->
         <section
+          #postBody
           class="post-body nm-prose"
           data-hook="post-description"
           [innerHTML]="safeContentHtml()"

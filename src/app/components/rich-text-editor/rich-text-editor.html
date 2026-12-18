@@ -521,6 +521,10 @@
           <span>Pie de foto (opcional)</span>
           <input type="text" placeholder="Descripción o fuente de la figura" [ngModel]="imageCaption()" (ngModelChange)="imageCaption.set($event)" />
         </label>
+        <label class="inline-check">
+          <input type="checkbox" [ngModel]="imageHasPerson()" (ngModelChange)="imageHasPerson.set($event)" />
+          <span>Contiene persona (encuadre 1:1 primer plano)</span>
+        </label>
       </div>
       <div class="popover-actions">
         <button type="button" class="nm-btn-primary btn-sm" [disabled]="uploadingImg() || !imageUrl().trim()" (click)="insertImage()">
