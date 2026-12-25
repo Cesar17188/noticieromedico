@@ -73,6 +73,7 @@ export class BlogFeedComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly posts = signal<BlogPost[]>([]);
+  protected readonly topSpecialPosts = signal<BlogPost[]>([]);
   protected readonly totalPosts = signal(0);
   protected readonly categories = signal<Category[]>([]);
   protected readonly popularTags = signal<{ name: string; count: number }[]>([]);
@@ -154,6 +155,14 @@ export class BlogFeedComponent implements OnInit {
     return `Año ${y}`;
   });
 
+  protected readonly featuredBandHeading = computed<string>(() => {
+    const period = this.activePeriodLabel();
+    if (this.activeCategorySlug() === 'especiales' && !this.searchQuery()) {
+      return period ? `Más Vistas en Especiales (${period})` : 'Más Vistas en Especiales';
+    }
+    return period ? `Principales de ${period}` : 'Principales del Mes';
+  });
+
   protected readonly sectionDisplayTitle = computed<string>(() => {
     const cat = this.activeCategory();
     if (cat) {
@@ -225,9 +234,17 @@ export class BlogFeedComponent implements OnInit {
     return buildSectionThemeVars(category);
   }
 
-  // Ordena priorizando entradas fijadas como destacadas en /admin (si existen en esta sección)
+  // En Especiales prioriza las 3 noticias más vistas de todas las categorías especiales;
+  // en el resto de secciones prioriza entradas fijadas como destacadas en /admin (si existen)
   protected readonly orderedPosts = computed<BlogPost[]>(() => {
     const all = this.posts();
+    if (this.activeCategorySlug() === 'especiales' && !this.searchQuery()) {
+      const topSpecials = this.topSpecialPosts();
+      if (topSpecials.length > 0) {
+        const topIds = new Set(topSpecials.map((p) => p.id));
+        return [...topSpecials, ...all.filter((p) => !topIds.has(p.id))];
+      }
+    }
     const pinnedIds = this.activeCategory()?.featured_post_ids ?? [];
     if (pinnedIds.length === 0 || this.searchQuery() || this.activeYear()) {
       return all;
@@ -350,15 +367,27 @@ export class BlogFeedComponent implements OnInit {
 
     const initialLimit = opts.categorySlug ? SECTION_INITIAL_PAGE_SIZE : UNIFORM_INITIAL_PAGE_SIZE;
 
-    const page = await this.blogService.getPostsPage({
-      categorySlug: opts.categorySlug,
-      tag: opts.tag,
-      query: opts.query,
-      year: effectiveYear ?? undefined,
-      month: effectiveMonth ?? undefined,
-      limit: initialLimit,
-      offset: 0,
-    });
+    const topSpecialPromise =
+      opts.categorySlug === 'especiales' && !opts.query
+        ? this.blogService.getTopViewedPostsForSpecialCategories(3, {
+            year: effectiveYear ?? undefined,
+            month: effectiveMonth ?? undefined,
+          })
+        : Promise.resolve<BlogPost[]>([]);
+
+    const [page, topSpecials] = await Promise.all([
+      this.blogService.getPostsPage({
+        categorySlug: opts.categorySlug,
+        tag: opts.tag,
+        query: opts.query,
+        year: effectiveYear ?? undefined,
+        month: effectiveMonth ?? undefined,
+        limit: initialLimit,
+        offset: 0,
+      }),
+      topSpecialPromise,
+    ]);
+    this.topSpecialPosts.set(topSpecials);
     this.posts.set(page.items);
     this.totalPosts.set(page.total);
     this.loading.set(false);

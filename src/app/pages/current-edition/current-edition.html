@@ -61,9 +61,6 @@
           >
             <div class="section-head-row">
               <div class="section-title-cluster">
-                @if (sec.theme.isSpecial) {
-                  <span class="special-kicker-badge">Sección Especial</span>
-                }
                 <h2 class="nm-section-wordmark section-headline-md">
                   <span>{{ sec.titleParts.lead }}</span>
                   @if (sec.titleParts.accent) {
@@ -71,6 +68,7 @@
                   }
                 </h2>
                 @if (
+                  !sec.theme.isSpecial &&
                   sec.category.section_subtitle &&
                   sec.category.section_subtitle.trim().toLowerCase() !== sec.displayTitle.trim().toLowerCase()
                 ) {

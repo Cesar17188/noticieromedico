@@ -802,20 +802,20 @@ export class BlogService {
 
         if (filter?.categorySlug) {
           const cats = await this.getCategories();
-          const matched = cats.find((c) => c.slug === filter.categorySlug);
-          if (matched) {
-            query = query.eq('category_id', matched.id);
-          } else if (filter.categorySlug === 'especiales') {
-            const specialIds = cats
-              .filter((c) => c.is_special || c.home_layout === 'special')
-              .map((c) => c.id);
+          if (filter.categorySlug === 'especiales') {
+            const specialIds = this.getSpecialCategoryIds(cats);
             if (specialIds.length > 0) {
               query = query.in('category_id', specialIds);
             } else {
               return { items: [], total: 0 };
             }
           } else {
-            return { items: [], total: 0 };
+            const matched = cats.find((c) => c.slug === filter.categorySlug);
+            if (matched) {
+              query = query.eq('category_id', matched.id);
+            } else {
+              return { items: [], total: 0 };
+            }
           }
         }
 
@@ -906,16 +906,20 @@ export class BlogService {
         let categoryIds: string[] | null = null;
         if (categorySlug) {
           const cats = await this.getCategories();
-          const matched = cats.find((c) => c.slug === categorySlug);
-          if (matched) {
-            categoryIds = [matched.id];
-          } else if (categorySlug === 'especiales') {
-            categoryIds = cats
-              .filter((c) => c.is_special || c.home_layout === 'special')
-              .map((c) => c.id);
+          if (categorySlug === 'especiales') {
+            categoryIds = this.getSpecialCategoryIds(cats);
+            if (categoryIds.length === 0) {
+              this.cachedArchivePeriods.set(cacheKey, []);
+              return [];
+            }
           } else {
-            this.cachedArchivePeriods.set(cacheKey, []);
-            return [];
+            const matched = cats.find((c) => c.slug === categorySlug);
+            if (matched) {
+              categoryIds = [matched.id];
+            } else {
+              this.cachedArchivePeriods.set(cacheKey, []);
+              return [];
+            }
           }
         }
 
@@ -1005,20 +1009,20 @@ export class BlogService {
 
         if (filter?.categorySlug) {
           const cats = await this.getCategories();
-          const matched = cats.find((c) => c.slug === filter.categorySlug);
-          if (matched) {
-            query = query.eq('category_id', matched.id);
-          } else if (filter.categorySlug === 'especiales') {
-            const specialIds = cats
-              .filter((c) => c.is_special || c.home_layout === 'special')
-              .map((c) => c.id);
+          if (filter.categorySlug === 'especiales') {
+            const specialIds = this.getSpecialCategoryIds(cats);
             if (specialIds.length > 0) {
               query = query.in('category_id', specialIds);
             } else {
               return { items: [], total: 0 };
             }
           } else {
-            return { items: [], total: 0 };
+            const matched = cats.find((c) => c.slug === filter.categorySlug);
+            if (matched) {
+              query = query.eq('category_id', matched.id);
+            } else {
+              return { items: [], total: 0 };
+            }
           }
         }
 
@@ -1074,7 +1078,11 @@ export class BlogService {
       list = list.filter((p) => !p.is_published);
     }
     if (filter?.categorySlug) {
-      list = list.filter((p) => p.category.slug === filter.categorySlug);
+      if (filter.categorySlug === 'especiales') {
+        list = list.filter((p) => this.isSpecialCategory(p.category));
+      } else {
+        list = list.filter((p) => p.category.slug === filter.categorySlug);
+      }
     }
     if (filter?.query?.trim()) {
       const q = filter.query.trim().toLowerCase();
@@ -1277,6 +1285,148 @@ export class BlogService {
       result.push(...rest.slice(0, safeLimit - result.length));
     }
     return result.slice(0, safeLimit);
+  }
+
+  /**
+   * Determina si una categoría forma parte del grupo de Especiales
+   * (marcada como especial en /admin, layout 'special', o la categoría 'especiales').
+   */
+  isSpecialCategory(
+    cat?: Partial<Pick<Category, 'slug' | 'name' | 'is_special' | 'home_layout'>> | null,
+  ): boolean {
+    if (!cat) return false;
+    const slugNorm = (cat.slug || '').trim().toLowerCase();
+    const nameNorm = (cat.name || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    return Boolean(
+      cat.is_special ||
+        cat.home_layout === 'special' ||
+        slugNorm === 'especiales' ||
+        nameNorm === 'especiales',
+    );
+  }
+
+  private getSpecialCategoryIds(categories: Category[]): string[] {
+    return categories.filter((c) => this.isSpecialCategory(c)).map((c) => c.id);
+  }
+
+  /**
+   * Devuelve las N noticias más vistas entre TODAS las categorías marcadas como Especiales
+   * (incluyendo Obesidad, Diabetes, Endocrinología, Especiales y cualquier otra marcada en /admin).
+   * - Si se especifica `year` (y opcionalmente `month`), filtra dentro de ese período.
+   * - Si `withinYear` es true, prioriza los últimos 365 días y completa con histórico si faltan.
+   * - Sin filtro temporal, devuelve las más vistas globales de todas las categorías especiales.
+   */
+  async getTopViewedPostsForSpecialCategories(
+    limit = 3,
+    options?: { withinYear?: boolean; year?: number; month?: number },
+  ): Promise<BlogPost[]> {
+    const safeLimit = Math.max(1, limit);
+    const cats = await this.getCategories();
+    const specialIds = this.getSpecialCategoryIds(cats);
+    if (specialIds.length === 0) return [];
+
+    let rangeStartIso: string | null = null;
+    let rangeEndIso: string | null = null;
+
+    if (options?.year && Number.isFinite(options.year)) {
+      const y = Math.trunc(options.year);
+      if (options.month && options.month >= 1 && options.month <= 12) {
+        const m = Math.trunc(options.month);
+        rangeStartIso = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0)).toISOString();
+        rangeEndIso = new Date(Date.UTC(y, m, 1, 0, 0, 0)).toISOString();
+      } else {
+        rangeStartIso = new Date(Date.UTC(y, 0, 1, 0, 0, 0)).toISOString();
+        rangeEndIso = new Date(Date.UTC(y + 1, 0, 1, 0, 0, 0)).toISOString();
+      }
+    } else if (options?.withinYear) {
+      const yearCutoff = new Date();
+      yearCutoff.setFullYear(yearCutoff.getFullYear() - 1);
+      rangeStartIso = yearCutoff.toISOString();
+    }
+
+    if (this.supabase.client) {
+      try {
+        const collected: BlogPost[] = [];
+        const seen = new Set<string>();
+
+        const pushUnique = (rows: SupabasePostRow[] | null | undefined) => {
+          for (const row of rows ?? []) {
+            if (!seen.has(row.id) && collected.length < safeLimit) {
+              seen.add(row.id);
+              collected.push(this.mapSupabasePost(row));
+            }
+          }
+        };
+
+        let primaryQuery = this.supabase.client
+          .from('posts')
+          .select(POST_SUMMARY_SELECT)
+          .in('category_id', specialIds)
+          .eq('is_published', true)
+          .order('views_count', { ascending: false })
+          .order('published_at', { ascending: false })
+          .limit(safeLimit);
+
+        if (rangeStartIso) primaryQuery = primaryQuery.gte('published_at', rangeStartIso);
+        if (rangeEndIso) primaryQuery = primaryQuery.lt('published_at', rangeEndIso);
+
+        const { data: primaryRows, error: primaryErr } = await primaryQuery;
+        if (!primaryErr && primaryRows) {
+          this.supabase.reportConnected();
+          pushUnique(primaryRows as unknown as SupabasePostRow[]);
+        }
+
+        // Si se pidió último año y hubo menos de `safeLimit`, completar con las más vistas históricas de Especiales
+        if (options?.withinYear && !options?.year && collected.length < safeLimit) {
+          const { data: fallbackRows } = await this.supabase.client
+            .from('posts')
+            .select(POST_SUMMARY_SELECT)
+            .in('category_id', specialIds)
+            .eq('is_published', true)
+            .order('views_count', { ascending: false })
+            .order('published_at', { ascending: false })
+            .limit(safeLimit + 3);
+          pushUnique(fallbackRows as unknown as SupabasePostRow[]);
+        }
+
+        return collected.slice(0, safeLimit);
+      } catch (err: any) {
+        this.supabase.reportConnectionError(
+          err?.message || 'Error consultando las noticias más vistas de Especiales',
+        );
+      }
+    }
+
+    // Fallback local
+    const allSpecial = this.filterLocalPosts({
+      categorySlug: 'especiales',
+      year: options?.year,
+      month: options?.month,
+    });
+
+    const sortByViews = (a: BlogPost, b: BlogPost) =>
+      b.views_count - a.views_count ||
+      new Date(b.published_at).getTime() - new Date(a.published_at).getTime();
+
+    if (rangeStartIso && options?.withinYear && !options?.year) {
+      const cutoffMs = new Date(rangeStartIso).getTime();
+      const inYear = allSpecial
+        .filter((p) => new Date(p.published_at).getTime() >= cutoffMs)
+        .sort(sortByViews);
+      const out = [...inYear.slice(0, safeLimit)];
+      if (out.length < safeLimit) {
+        const used = new Set(out.map((p) => p.id));
+        const rest = allSpecial.filter((p) => !used.has(p.id)).sort(sortByViews);
+        out.push(...rest.slice(0, safeLimit - out.length));
+      }
+      return out.slice(0, safeLimit);
+    }
+
+    return [...allSpecial].sort(sortByViews).slice(0, safeLimit);
   }
 
   async getPostBySlug(slug: string): Promise<BlogPost | null> {
@@ -2865,7 +3015,11 @@ export class BlogService {
       list = list.filter((p) => !p.is_published);
     }
     if (filter?.categorySlug) {
-      list = list.filter((p) => p.category.slug === filter.categorySlug);
+      if (filter.categorySlug === 'especiales') {
+        list = list.filter((p) => this.isSpecialCategory(p.category));
+      } else {
+        list = list.filter((p) => p.category.slug === filter.categorySlug);
+      }
     }
 
     if (filter?.tag) {

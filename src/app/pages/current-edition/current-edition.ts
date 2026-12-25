@@ -67,13 +67,52 @@ export class CurrentEditionComponent {
       this.latestEdition.set(periods[0] ?? null);
 
       const featuredCategories = categories.filter((c) => c.show_on_home);
+
+      // Consolidar las categorías marcadas como Especiales en una única sección "Especiales"
+      // ubicada en la posición de la primera especial visible, mostrando las 3 más vistas de todas ellas.
+      let specialInserted = false;
+      const editionTargets: { category: Category; aggregateSpecials: boolean }[] = [];
+
+      for (const cat of featuredCategories) {
+        if (this.blogService.isSpecialCategory(cat)) {
+          if (!specialInserted) {
+            specialInserted = true;
+            const existingSpecialRoot = categories.find((c) => c.slug === 'especiales');
+            const consolidatedCategory: Category = existingSpecialRoot
+              ? {
+                  ...existingSpecialRoot,
+                  name: 'Especiales',
+                  slug: 'especiales',
+                  is_special: true,
+                  home_layout: 'special',
+                  section_subtitle: undefined,
+                }
+              : {
+                  ...cat,
+                  id: 'virtual-especiales',
+                  name: 'Especiales',
+                  slug: 'especiales',
+                  is_special: true,
+                  home_layout: 'special',
+                  section_subtitle: undefined,
+                };
+            editionTargets.push({ category: consolidatedCategory, aggregateSpecials: true });
+          }
+        } else {
+          editionTargets.push({ category: cat, aggregateSpecials: false });
+        }
+      }
+
       const loaded = await Promise.all(
-        featuredCategories.map(async (category) => {
+        editionTargets.map(async ({ category, aggregateSpecials }) => {
           const theme = resolveSectionTheme(category);
           const displayTitle = resolveSectionDisplayTitle(category);
+          const posts = aggregateSpecials
+            ? await this.blogService.getTopViewedPostsForSpecialCategories(3, { withinYear: true })
+            : await this.blogService.getTopViewedPostsByCategoryInYear(category, 3);
           return {
             category,
-            posts: await this.blogService.getTopViewedPostsByCategoryInYear(category, 3),
+            posts,
             theme,
             themeVars: buildSectionThemeVars(category),
             displayTitle,

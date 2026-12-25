@@ -14,14 +14,11 @@
       @if (isSpecialSection()) {
         <!-- Recuadro del índex con el tema específico para Especiales -->
         <header class="feed-context-header is-special-box">
-          <div class="special-box-top">
-            <span class="special-kicker-badge">Sección Especial</span>
-            @if (activeCategorySlug() === 'especiales' && activeSpecialTopicLabel(); as topic) {
-              <span class="special-topic-pill">Tema destacado: {{ topic }}</span>
-            } @else if (activeCategorySlug() !== 'especiales') {
+          @if (activeCategorySlug() !== 'especiales') {
+            <div class="special-box-top">
               <span class="special-topic-pill">Especiales</span>
-            }
-          </div>
+            </div>
+          }
 
           <h1 class="nm-section-wordmark section-page-title">
             <span>{{ sectionTitleParts().lead }}</span>
@@ -280,13 +277,7 @@
       <!-- BLOQUE 1: LAS 3 NOTICIAS PRINCIPALES DEL MES (FORMATO GRANDE EN CADA SECCIÓN) -->
       <section class="section-featured-band" aria-label="Principales del mes">
         <div class="band-heading-row">
-          <h2 class="band-heading">
-            @if (activePeriodLabel(); as period) {
-              Principales de {{ period }}
-            } @else {
-              Principales del Mes
-            }
-          </h2>
+          <h2 class="band-heading">{{ featuredBandHeading() }}</h2>
           <span class="band-count">{{ totalPosts() }} publicaciones</span>
         </div>
 
