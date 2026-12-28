@@ -50,6 +50,44 @@
         <a routerLink="/contenido" class="nm-btn-primary">Explorar archivo de publicaciones</a>
       </div>
     } @else {
+      @if (spotlightPost(); as lead) {
+        <section
+          class="edition-spotlight-band"
+          [style]="getCategoryThemeVars(lead.category)"
+          aria-label="Publicación destacada"
+        >
+          <article class="edition-spotlight-card">
+            <a [routerLink]="['/post', lead.slug]" class="edition-spotlight-link">
+              <div class="edition-spotlight-media">
+                <img
+                  appSmartImage
+                  [smartCategory]="lead.category.slug"
+                  [smartHint]="lead.title | stripHtml"
+                  [src]="lead.cover_image_url || '/images/posts/og-hero.jpg'"
+                  [alt]="lead.title | stripHtml"
+                  decoding="async"
+                />
+              </div>
+
+              <div class="edition-spotlight-body">
+                <span class="kicker section-kicker">{{ getCategoryDisplayLabel(lead.category) }}</span>
+                <h2 class="edition-spotlight-title interactive-title">
+                  {{ lead.title | stripHtml | sentenceCase }}
+                </h2>
+                @if (lead.excerpt) {
+                  <p class="card-body-md clamp-3">{{ lead.excerpt }}</p>
+                }
+                <app-post-meta-footer
+                  class="card-meta-bottom"
+                  [post]="lead"
+                  [divider]="true"
+                />
+              </div>
+            </a>
+          </article>
+        </section>
+      }
+
       <div class="edition-sections-stack">
         @for (sec of sections(); track sec.category.id) {
           <section

@@ -38,6 +38,7 @@ export class CurrentEditionComponent {
 
   protected readonly settings = this.blogService.siteSettings;
   protected readonly loading = signal(true);
+  protected readonly spotlightPost = signal<BlogPost | null>(null);
   protected readonly sections = signal<EditionSectionView[]>([]);
   protected readonly latestEdition = signal<ArchivePeriod | null>(null);
 
@@ -59,12 +60,18 @@ export class CurrentEditionComponent {
   private async loadCurrentEditionSections(): Promise<void> {
     this.loading.set(true);
     try {
-      const [categories, periods] = await Promise.all([
+      const [categories, periods, spotlight] = await Promise.all([
         this.blogService.getCategories(true),
         this.blogService.getArchivePeriods(),
+        this.blogService.findPublishedPostByTitleQuery([
+          '17.900 Visualizaciones en 2026',
+          'Universo Digital de la Medicina',
+          '17.900',
+        ]),
       ]);
 
       this.latestEdition.set(periods[0] ?? null);
+      this.spotlightPost.set(spotlight);
 
       const featuredCategories = categories.filter((c) => c.show_on_home);
 
@@ -107,9 +114,17 @@ export class CurrentEditionComponent {
         editionTargets.map(async ({ category, aggregateSpecials }) => {
           const theme = resolveSectionTheme(category);
           const displayTitle = resolveSectionDisplayTitle(category);
-          const posts = aggregateSpecials
+          let posts = aggregateSpecials
             ? await this.blogService.getTopViewedPostsForSpecialCategories(3, { withinYear: true })
-            : await this.blogService.getTopViewedPostsByCategoryInYear(category, 3);
+            : await this.blogService.getTopViewedPostsByCategoryInYear(
+                category,
+                spotlight && spotlight.category.id === category.id ? 4 : 3,
+              );
+          if (spotlight && !aggregateSpecials && posts.length > 3) {
+            posts = posts.filter((p) => p.id !== spotlight.id).slice(0, 3);
+          } else {
+            posts = posts.slice(0, 3);
+          }
           return {
             category,
             posts,
@@ -129,6 +144,10 @@ export class CurrentEditionComponent {
 
   protected getCategoryDisplayLabel(category?: Partial<Category> | null): string {
     return resolveSectionDisplayTitle(category);
+  }
+
+  protected getCategoryThemeVars(category?: Partial<Category> | null): Record<string, string> {
+    return buildSectionThemeVars(category);
   }
 
   protected scrollToSection(slug: string): void {

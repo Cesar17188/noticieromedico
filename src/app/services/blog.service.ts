@@ -1429,6 +1429,52 @@ export class BlogService {
     return [...allSpecial].sort(sortByViews).slice(0, safeLimit);
   }
 
+  /**
+   * Busca una entrada publicada por fragmentos distintivos de su título (insensible a mayúsculas/HTML).
+   */
+  async findPublishedPostByTitleQuery(fragments: string[]): Promise<BlogPost | null> {
+    const cleanFragments = fragments.map((f) => f.trim()).filter(Boolean);
+    if (cleanFragments.length === 0) return null;
+
+    if (this.supabase.client) {
+      for (const fragment of cleanFragments) {
+        try {
+          const pattern = `%${fragment.replace(/\s+/g, '%')}%`;
+          const { data, error } = await this.supabase.client
+            .from('posts')
+            .select(POST_SUMMARY_SELECT)
+            .eq('is_published', true)
+            .ilike('title', pattern)
+            .order('published_at', { ascending: false })
+            .limit(1);
+
+          if (!error && data && data.length > 0) {
+            this.supabase.reportConnected();
+            return this.mapSupabasePost((data as unknown as SupabasePostRow[])[0]);
+          }
+        } catch {
+          // Intentar con el siguiente fragmento
+        }
+      }
+    }
+
+    const norm = (s: string) =>
+      stripHtml(s)
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+    for (const fragment of cleanFragments) {
+      const target = norm(fragment);
+      const match = this.localPosts.find(
+        (p) => p.is_published && norm(p.title).includes(target),
+      );
+      if (match) return match;
+    }
+
+    return null;
+  }
+
   async getPostBySlug(slug: string): Promise<BlogPost | null> {
     if (this.supabase.client) {
       try {
