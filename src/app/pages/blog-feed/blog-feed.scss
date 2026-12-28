@@ -732,6 +732,19 @@
     font-size: 28px;
   }
 
+  .featured-lead-media {
+    min-height: 0;
+    height: auto;
+    aspect-ratio: auto;
+    background: var(--nm-bg);
+
+    img {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+    }
+  }
+
   .featured-lead-body {
     padding: 20px;
   }

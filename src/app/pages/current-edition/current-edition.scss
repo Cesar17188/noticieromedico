@@ -207,6 +207,20 @@
   }
 }
 
+@media (max-width: 768px) {
+  .edition-spotlight-media {
+    aspect-ratio: auto;
+    max-height: none;
+    background: var(--nm-bg);
+
+    img {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+    }
+  }
+}
+
 /* ========== SECCIONES DESTACADAS (idénticas a las configuradas en /admin) ========== */
 .category-showcase-section {
   scroll-margin-top: 24px;

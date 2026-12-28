@@ -693,6 +693,18 @@
     letter-spacing: -0.25px;
   }
 
+  .hero-lead-media {
+    aspect-ratio: auto;
+    max-height: none;
+    background: var(--nm-bg);
+
+    img {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+    }
+  }
+
   .section-headline-md {
     font-size: 28px;
   }

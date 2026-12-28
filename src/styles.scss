@@ -722,12 +722,15 @@ select {
       grid-template-columns: 1fr;
     }
 
-    figure:not(.nm-img-figure) img,
+    figure:not(.nm-img-figure):not(.has-person-closeup) img,
     > img,
     p > img,
-    .nm-doc-figure:not(.nm-img-figure) img {
-      aspect-ratio: 4 / 3;
-      max-height: 360px;
+    .nm-doc-figure:not(.nm-img-figure):not(.has-person-closeup) img {
+      width: 100%;
+      height: auto;
+      aspect-ratio: auto;
+      max-height: none;
+      object-fit: contain;
     }
 
     figure.nm-img-figure {
