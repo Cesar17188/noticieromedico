@@ -526,11 +526,180 @@
           <span>Contiene persona (encuadre 1:1 primer plano)</span>
         </label>
       </div>
+
+      <div class="popover-image-layout">
+        <div class="img-control-group">
+          <span class="img-control-label">Tamaño de imagen</span>
+          <div class="img-seg-group" role="group" aria-label="Tamaño predefinido">
+            @for (preset of imageSizePresetList; track preset.key) {
+              <button
+                type="button"
+                class="img-seg-btn"
+                [class.active]="imageSizePreset() === preset.key"
+                (click)="setInsertImageSizePreset(preset.key)"
+              >
+                {{ preset.label }} <small>({{ preset.rangeLabel }})</small>
+              </button>
+            }
+          </div>
+          <div class="img-range-wrap">
+            <input
+              type="range"
+              [min]="insertImageSizeConfig().min"
+              [max]="insertImageSizeConfig().max"
+              step="10"
+              [ngModel]="imageWidthPx()"
+              (ngModelChange)="setInsertImageWidthPx($event)"
+            />
+            <input
+              type="number"
+              class="img-px-input"
+              [min]="insertImageSizeConfig().min"
+              [max]="insertImageSizeConfig().max"
+              [ngModel]="imageWidthPx()"
+              (ngModelChange)="setInsertImageWidthPx($event)"
+            />
+            <span class="img-px-unit">px</span>
+          </div>
+        </div>
+
+        <div class="img-control-group">
+          <span class="img-control-label">Posición</span>
+          <div class="img-seg-group" role="group" aria-label="Posición de la imagen">
+            <button
+              type="button"
+              class="img-seg-btn"
+              [class.active]="imageAlign() === 'left'"
+              (click)="imageAlign.set('left')"
+            >
+              Izquierda
+            </button>
+            <button
+              type="button"
+              class="img-seg-btn"
+              [class.active]="imageAlign() === 'center'"
+              (click)="imageAlign.set('center')"
+            >
+              Centro
+            </button>
+            <button
+              type="button"
+              class="img-seg-btn"
+              [class.active]="imageAlign() === 'right'"
+              (click)="imageAlign.set('right')"
+            >
+              Derecha
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="popover-actions">
         <button type="button" class="nm-btn-primary btn-sm" [disabled]="uploadingImg() || !imageUrl().trim()" (click)="insertImage()">
           {{ uploadingImg() ? 'Subiendo...' : 'Insertar imagen' }}
         </button>
         <button type="button" class="btn-cancel" (click)="closePopovers()">Cancelar</button>
+      </div>
+    </div>
+  }
+
+  <!-- Barra contextual para editar tamaño y posición de la imagen seleccionada -->
+  @if (selectedImageActive() && !htmlMode()) {
+    <div class="rte-image-bar" role="region" aria-label="Ajustes de imagen seleccionada">
+      <div class="rte-image-bar-head">
+        <strong>Imagen seleccionada</strong>
+        <span class="img-bar-hint">Haz clic en cualquier imagen del texto para ajustar su tamaño o posición</span>
+        <div class="img-bar-head-actions">
+          <button
+            type="button"
+            class="img-bar-danger-btn"
+            (click)="removeSelectedImage()"
+          >
+            Eliminar imagen
+          </button>
+          <button type="button" class="btn-cancel btn-xs" (click)="clearSelectedImage()">
+            Listo
+          </button>
+        </div>
+      </div>
+
+      <div class="rte-image-bar-controls">
+        <div class="img-control-group">
+          <span class="img-control-label">Tamaño</span>
+          <div class="img-seg-group" role="group" aria-label="Cambiar tamaño de imagen">
+            @for (preset of imageSizePresetList; track preset.key) {
+              <button
+                type="button"
+                class="img-seg-btn"
+                [class.active]="selectedImageSizePreset() === preset.key"
+                (click)="setSelectedImageSizePreset(preset.key)"
+              >
+                {{ preset.label }} <small>({{ preset.rangeLabel }})</small>
+              </button>
+            }
+          </div>
+          <div class="img-range-wrap">
+            <input
+              type="range"
+              [min]="selectedImageSizeConfig().min"
+              [max]="selectedImageSizeConfig().max"
+              step="10"
+              [ngModel]="selectedImageWidthPx()"
+              (ngModelChange)="setSelectedImageWidthPx($event, false)"
+              (change)="setSelectedImageWidthPx(selectedImageWidthPx(), true)"
+            />
+            <input
+              type="number"
+              class="img-px-input"
+              [min]="selectedImageSizeConfig().min"
+              [max]="selectedImageSizeConfig().max"
+              [ngModel]="selectedImageWidthPx()"
+              (ngModelChange)="setSelectedImageWidthPx($event, true)"
+            />
+            <span class="img-px-unit">px</span>
+          </div>
+        </div>
+
+        <div class="img-control-group">
+          <span class="img-control-label">Posición</span>
+          <div class="img-seg-group" role="group" aria-label="Cambiar posición de imagen">
+            <button
+              type="button"
+              class="img-seg-btn"
+              [class.active]="selectedImageAlign() === 'left'"
+              (click)="setSelectedImageAlign('left')"
+            >
+              Izquierda
+            </button>
+            <button
+              type="button"
+              class="img-seg-btn"
+              [class.active]="selectedImageAlign() === 'center'"
+              (click)="setSelectedImageAlign('center')"
+            >
+              Centro
+            </button>
+            <button
+              type="button"
+              class="img-seg-btn"
+              [class.active]="selectedImageAlign() === 'right'"
+              (click)="setSelectedImageAlign('right')"
+            >
+              Derecha
+            </button>
+          </div>
+        </div>
+
+        <label class="img-control-group img-caption-group">
+          <span class="img-control-label">Pie de foto</span>
+          <input
+            type="text"
+            class="img-caption-input"
+            placeholder="Descripción o fuente (opcional)"
+            [ngModel]="selectedImageCaption()"
+            (ngModelChange)="setSelectedImageCaption($event)"
+          />
+        </label>
       </div>
     </div>
   }
@@ -545,6 +714,7 @@
       contenteditable="true"
       [attr.data-placeholder]="placeholder()"
       [style]="editorStyle"
+      (click)="onSurfaceClick($event)"
       (input)="onSurfaceInput()"
       (paste)="onSurfacePaste()"
       (keydown)="onSurfaceKeydown($event)"

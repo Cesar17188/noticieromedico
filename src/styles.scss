@@ -350,6 +350,55 @@ select {
       color: var(--nm-text-muted);
       line-height: 1.45;
     }
+
+    /* Imágenes con tamaño (pequeño/mediano/grande) y posición (izquierda/centro/derecha) configurados desde el editor */
+    &.nm-img-figure {
+      display: block;
+      max-width: 100%;
+      margin-top: 1.5em;
+      margin-bottom: 1.5em;
+
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: auto;
+        max-height: none;
+        object-fit: cover;
+      }
+
+      &.nm-img-align-left {
+        margin-left: 0;
+        margin-right: auto;
+        text-align: left;
+
+        img {
+          margin-left: 0;
+          margin-right: auto;
+        }
+      }
+
+      &.nm-img-align-center {
+        margin-left: auto;
+        margin-right: auto;
+        text-align: center;
+
+        img {
+          margin-inline: auto;
+        }
+      }
+
+      &.nm-img-align-right {
+        margin-left: auto;
+        margin-right: 0;
+        text-align: right;
+
+        img {
+          margin-left: auto;
+          margin-right: 0;
+        }
+      }
+    }
   }
 
   /* Imágenes sueltas fuera de tablas: recorte automático sin distorsión */
@@ -673,12 +722,16 @@ select {
       grid-template-columns: 1fr;
     }
 
-    figure img,
+    figure:not(.nm-img-figure) img,
     > img,
     p > img,
-    .nm-doc-figure img {
+    .nm-doc-figure:not(.nm-img-figure) img {
       aspect-ratio: 4 / 3;
       max-height: 360px;
+    }
+
+    figure.nm-img-figure {
+      max-width: 100% !important;
     }
 
     table {
@@ -785,8 +838,8 @@ img.nm-person-closeup {
 }
 
 /* Dentro del cuerpo del artículo: retratos y personas en 1:1 enfocados en el rostro */
-.nm-prose figure.has-person-closeup,
-.nm-prose .nm-doc-figure.has-person-closeup {
+.nm-prose figure.has-person-closeup:not(.nm-img-figure),
+.nm-prose .nm-doc-figure.has-person-closeup:not(.nm-img-figure) {
   max-width: 440px;
   margin-inline: auto;
 
@@ -795,6 +848,19 @@ img.nm-person-closeup {
     height: auto;
     aspect-ratio: 1 / 1;
     max-height: 440px;
+    object-fit: cover;
+    object-position: var(--focal-x, 50%) var(--focal-y, 15%);
+  }
+}
+
+.nm-prose figure.nm-img-figure.has-person-closeup {
+  max-width: 100%;
+
+  img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-height: none;
     object-fit: cover;
     object-position: var(--focal-x, 50%) var(--focal-y, 15%);
   }

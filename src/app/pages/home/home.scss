@@ -407,6 +407,10 @@
   gap: 24px;
 }
 
+.evidence-head-row {
+  justify-content: flex-end;
+}
+
 .evidence-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

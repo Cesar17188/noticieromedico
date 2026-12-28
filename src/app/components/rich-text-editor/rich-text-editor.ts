@@ -23,6 +23,24 @@ import {
 
 const MAX_HISTORY = 100;
 
+export type ImageSizePreset = 'sm' | 'md' | 'lg';
+export type ImageAlignOption = 'left' | 'center' | 'right';
+
+export interface ImageSizePresetConfig {
+  key: ImageSizePreset;
+  label: string;
+  rangeLabel: string;
+  min: number;
+  max: number;
+  defaultPx: number;
+}
+
+const IMAGE_SIZE_PRESETS: Record<ImageSizePreset, ImageSizePresetConfig> = {
+  sm: { key: 'sm', label: 'Pequeño', rangeLabel: '150–250 px', min: 150, max: 250, defaultPx: 220 },
+  md: { key: 'md', label: 'Mediano', rangeLabel: '400–500 px', min: 400, max: 500, defaultPx: 460 },
+  lg: { key: 'lg', label: 'Grande', rangeLabel: '800–1200 px', min: 800, max: 1200, defaultPx: 960 },
+};
+
 @Component({
   selector: 'app-rich-text-editor',
   standalone: true,
@@ -145,11 +163,35 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
   protected readonly linkLabel = signal('');
 
   // Popover de imagen
+  protected readonly imageSizePresetList: ImageSizePresetConfig[] = [
+    IMAGE_SIZE_PRESETS.sm,
+    IMAGE_SIZE_PRESETS.md,
+    IMAGE_SIZE_PRESETS.lg,
+  ];
   protected readonly imagePopoverOpen = signal(false);
   protected readonly imageUrl = signal('');
   protected readonly imageCaption = signal('');
   protected readonly imageHasPerson = signal(false);
+  protected readonly imageSizePreset = signal<ImageSizePreset>('md');
+  protected readonly imageWidthPx = signal<number>(IMAGE_SIZE_PRESETS.md.defaultPx);
+  protected readonly imageAlign = signal<ImageAlignOption>('center');
   protected readonly uploadingImg = signal(false);
+
+  protected readonly insertImageSizeConfig = computed<ImageSizePresetConfig>(
+    () => IMAGE_SIZE_PRESETS[this.imageSizePreset()],
+  );
+
+  // Barra contextual al hacer clic en cualquier imagen dentro del editor
+  protected readonly selectedImageActive = signal(false);
+  protected readonly selectedImageSizePreset = signal<ImageSizePreset>('md');
+  protected readonly selectedImageWidthPx = signal<number>(IMAGE_SIZE_PRESETS.md.defaultPx);
+  protected readonly selectedImageAlign = signal<ImageAlignOption>('center');
+  protected readonly selectedImageCaption = signal('');
+  private selectedImageEl: HTMLImageElement | null = null;
+
+  protected readonly selectedImageSizeConfig = computed<ImageSizePresetConfig>(
+    () => IMAGE_SIZE_PRESETS[this.selectedImageSizePreset()],
+  );
 
   private savedRange: Range | null = null;
   private lastEmitted = '';
@@ -516,6 +558,7 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   private applyHistorySnapshot(html: string): void {
+    this.clearSelectedImage();
     this.rawHtml.set(html);
     this.lastEmitted = html;
     const surface = this.editorEl()?.nativeElement;
@@ -668,10 +711,18 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     this.inspectActiveFormatting();
   }
 
+  private getCleanSurfaceHtml(surface: HTMLElement): string {
+    const clone = surface.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('[data-rte-selected]').forEach((el) => {
+      el.removeAttribute('data-rte-selected');
+    });
+    return clone.innerHTML.replace(/\u200B/g, '');
+  }
+
   private emitCurrentSurface(recordImmediately: boolean): void {
     const surface = this.editorEl()?.nativeElement;
     if (!surface) return;
-    const html = surface.innerHTML.replace(/\u200B/g, '');
+    const html = this.getCleanSurfaceHtml(surface);
     this.rawHtml.set(html);
     this.lastEmitted = html;
     if (recordImmediately) {
@@ -693,6 +744,7 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
 
   protected toggleHtmlMode(): void {
     this.flushPendingHistory();
+    this.clearSelectedImage();
     const nextMode = !this.htmlMode();
     this.closePopovers();
     this.htmlMode.set(nextMode);
@@ -1119,13 +1171,29 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     this.emitCurrentSurface(true);
   }
 
-  /* ========== IMÁGENES EN CUERPO ========== */
+  /* ========== IMÁGENES EN CUERPO (TAMAÑO Y POSICIÓN) ========== */
 
   protected toggleImagePopover(): void {
     this.saveSelection();
     const next = !this.imagePopoverOpen();
     this.closePopovers();
     this.imagePopoverOpen.set(next);
+  }
+
+  protected setInsertImageSizePreset(preset: ImageSizePreset): void {
+    const cfg = IMAGE_SIZE_PRESETS[preset];
+    this.imageSizePreset.set(preset);
+    const current = this.imageWidthPx();
+    if (current < cfg.min || current > cfg.max) {
+      this.imageWidthPx.set(cfg.defaultPx);
+    }
+  }
+
+  protected setInsertImageWidthPx(raw: number | string): void {
+    const cfg = IMAGE_SIZE_PRESETS[this.imageSizePreset()];
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return;
+    this.imageWidthPx.set(Math.max(cfg.min, Math.min(cfg.max, Math.round(num))));
   }
 
   protected async onInlineImageFile(event: Event): Promise<void> {
@@ -1148,22 +1216,267 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     const src = this.imageUrl().trim();
     if (!src) return;
     this.flushPendingHistory();
+
     const caption = this.imageCaption().trim();
     const isPerson = this.imageHasPerson();
-    const figClass = isPerson ? ' class="has-person-closeup"' : '';
+    const preset = this.imageSizePreset();
+    const cfg = IMAGE_SIZE_PRESETS[preset];
+    const widthPx = Math.max(cfg.min, Math.min(cfg.max, Math.round(this.imageWidthPx() || cfg.defaultPx)));
+    const align = this.imageAlign();
+
+    const figClasses = [
+      'nm-img-figure',
+      `nm-img-size-${preset}`,
+      `nm-img-align-${align}`,
+      isPerson ? 'has-person-closeup' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     const imgAttrs = isPerson ? ' class="nm-person-closeup" data-person="true"' : '';
-    const altText = caption || (isPerson ? 'Retrato del artículo' : 'Imagen del artículo');
-    const figureHtml = caption
-      ? `<figure${figClass}><img src="${src}" alt="${altText}"${imgAttrs} /><figcaption>${caption}</figcaption></figure><p><br></p>`
-      : `<figure${figClass}><img src="${src}" alt="${altText}"${imgAttrs} /></figure><p><br></p>`;
+    const altText = this.escapeHtmlAttr(
+      caption || (isPerson ? 'Retrato del artículo' : 'Imagen del artículo'),
+    );
+    const safeSrc = this.escapeHtmlAttr(src);
+    const safeCaption = caption ? this.escapeHtmlText(caption) : '';
+
+    const figureHtml = safeCaption
+      ? `<figure class="${figClasses}" data-img-size="${preset}" data-img-width="${widthPx}" data-img-align="${align}" style="width: ${widthPx}px; max-width: 100%;"><img src="${safeSrc}" alt="${altText}"${imgAttrs} /><figcaption>${safeCaption}</figcaption></figure><p><br></p>`
+      : `<figure class="${figClasses}" data-img-size="${preset}" data-img-width="${widthPx}" data-img-align="${align}" style="width: ${widthPx}px; max-width: 100%;"><img src="${safeSrc}" alt="${altText}"${imgAttrs} /></figure><p><br></p>`;
 
     this.restoreSelection();
     document.execCommand('insertHTML', false, figureHtml);
     this.imageUrl.set('');
     this.imageCaption.set('');
     this.imageHasPerson.set(false);
+    this.imageSizePreset.set('md');
+    this.imageWidthPx.set(IMAGE_SIZE_PRESETS.md.defaultPx);
+    this.imageAlign.set('center');
     this.imagePopoverOpen.set(false);
     this.emitCurrentSurface(true);
+  }
+
+  protected onSurfaceClick(event: MouseEvent): void {
+    if (this.mode() !== 'full' || this.htmlMode()) return;
+    const surface = this.editorEl()?.nativeElement;
+    if (!surface) return;
+
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+
+    const img =
+      target.tagName === 'IMG'
+        ? (target as HTMLImageElement)
+        : (target.closest('figure')?.querySelector('img') as HTMLImageElement | null);
+
+    if (img && surface.contains(img) && !img.closest('table')) {
+      this.selectImageElement(img);
+    } else if (this.selectedImageActive()) {
+      this.clearSelectedImage();
+    }
+  }
+
+  private selectImageElement(img: HTMLImageElement): void {
+    const surface = this.editorEl()?.nativeElement;
+    if (!surface) return;
+
+    // Limpiar resaltado previo
+    surface.querySelectorAll('[data-rte-selected]').forEach((el) => {
+      el.removeAttribute('data-rte-selected');
+    });
+
+    this.selectedImageEl = img;
+    const figure = img.closest('figure');
+    const host = figure && surface.contains(figure) ? figure : img;
+    host.setAttribute('data-rte-selected', 'true');
+
+    // Leer tamaño y posición actuales de la imagen
+    const rawSize = host.getAttribute('data-img-size') as ImageSizePreset | null;
+    const rawWidthAttr = Number(host.getAttribute('data-img-width'));
+    const inlineWidth = parseInt(host.style.width || '', 10);
+    const renderedWidth = Math.round(host.getBoundingClientRect().width || img.naturalWidth || 460);
+    const detectedWidth =
+      (Number.isFinite(rawWidthAttr) && rawWidthAttr > 0 ? rawWidthAttr : 0) ||
+      (Number.isFinite(inlineWidth) && inlineWidth > 0 ? inlineWidth : 0) ||
+      renderedWidth;
+
+    const preset: ImageSizePreset =
+      rawSize && rawSize in IMAGE_SIZE_PRESETS
+        ? rawSize
+        : this.inferSizePresetFromWidth(detectedWidth);
+    const cfg = IMAGE_SIZE_PRESETS[preset];
+    const clampedWidth = Math.max(cfg.min, Math.min(cfg.max, detectedWidth));
+
+    const rawAlign = host.getAttribute('data-img-align') as ImageAlignOption | null;
+    let align: ImageAlignOption = 'center';
+    if (rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right') {
+      align = rawAlign;
+    } else if (host.classList.contains('nm-img-align-left')) {
+      align = 'left';
+    } else if (host.classList.contains('nm-img-align-right')) {
+      align = 'right';
+    }
+
+    const captionText = figure?.querySelector('figcaption')?.textContent?.trim() ?? '';
+
+    this.selectedImageSizePreset.set(preset);
+    this.selectedImageWidthPx.set(clampedWidth);
+    this.selectedImageAlign.set(align);
+    this.selectedImageCaption.set(captionText);
+    this.selectedImageActive.set(true);
+  }
+
+  protected clearSelectedImage(): void {
+    const surface = this.editorEl()?.nativeElement;
+    surface?.querySelectorAll('[data-rte-selected]').forEach((el) => {
+      el.removeAttribute('data-rte-selected');
+    });
+    this.selectedImageEl = null;
+    this.selectedImageActive.set(false);
+  }
+
+  protected setSelectedImageSizePreset(preset: ImageSizePreset): void {
+    const cfg = IMAGE_SIZE_PRESETS[preset];
+    this.selectedImageSizePreset.set(preset);
+    const current = this.selectedImageWidthPx();
+    const nextWidth = current >= cfg.min && current <= cfg.max ? current : cfg.defaultPx;
+    this.selectedImageWidthPx.set(nextWidth);
+    this.applySelectedImageLayout(preset, nextWidth, this.selectedImageAlign(), true);
+  }
+
+  protected setSelectedImageWidthPx(raw: number | string, commitHistory = true): void {
+    const cfg = IMAGE_SIZE_PRESETS[this.selectedImageSizePreset()];
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return;
+    const clamped = Math.max(cfg.min, Math.min(cfg.max, Math.round(num)));
+    this.selectedImageWidthPx.set(clamped);
+    this.applySelectedImageLayout(
+      this.selectedImageSizePreset(),
+      clamped,
+      this.selectedImageAlign(),
+      commitHistory,
+    );
+  }
+
+  protected setSelectedImageAlign(align: ImageAlignOption): void {
+    this.selectedImageAlign.set(align);
+    this.applySelectedImageLayout(
+      this.selectedImageSizePreset(),
+      this.selectedImageWidthPx(),
+      align,
+      true,
+    );
+  }
+
+  protected setSelectedImageCaption(caption: string): void {
+    this.selectedImageCaption.set(caption);
+    const surface = this.editorEl()?.nativeElement;
+    if (!surface || !this.selectedImageEl || !surface.contains(this.selectedImageEl)) return;
+
+    const figure = this.ensureSelectedImageFigure(surface);
+    if (!figure) return;
+
+    const clean = caption.trim();
+    let figcap = figure.querySelector('figcaption');
+    if (clean) {
+      if (!figcap) {
+        figcap = document.createElement('figcaption');
+        figure.appendChild(figcap);
+      }
+      figcap.textContent = clean;
+      this.selectedImageEl.alt = clean;
+    } else if (figcap) {
+      figcap.remove();
+    }
+    this.emitCurrentSurface(false);
+  }
+
+  protected removeSelectedImage(): void {
+    const surface = this.editorEl()?.nativeElement;
+    if (!surface || !this.selectedImageEl || !surface.contains(this.selectedImageEl)) {
+      this.clearSelectedImage();
+      return;
+    }
+    this.flushPendingHistory();
+    const figure = this.selectedImageEl.closest('figure');
+    if (figure && surface.contains(figure)) {
+      figure.remove();
+    } else {
+      this.selectedImageEl.remove();
+    }
+    this.clearSelectedImage();
+    this.emitCurrentSurface(true);
+  }
+
+  private ensureSelectedImageFigure(surface: HTMLElement): HTMLElement | null {
+    const img = this.selectedImageEl;
+    if (!img || !surface.contains(img)) return null;
+    const existing = img.closest('figure');
+    if (existing && surface.contains(existing)) {
+      return existing;
+    }
+    const figure = document.createElement('figure');
+    img.parentNode?.insertBefore(figure, img);
+    figure.appendChild(img);
+    img.removeAttribute('data-rte-selected');
+    figure.setAttribute('data-rte-selected', 'true');
+    return figure;
+  }
+
+  private applySelectedImageLayout(
+    preset: ImageSizePreset,
+    widthPx: number,
+    align: ImageAlignOption,
+    recordImmediately: boolean,
+  ): void {
+    const surface = this.editorEl()?.nativeElement;
+    if (!surface || !this.selectedImageEl || !surface.contains(this.selectedImageEl)) return;
+
+    if (recordImmediately) {
+      this.flushPendingHistory();
+    }
+
+    const figure = this.ensureSelectedImageFigure(surface);
+    if (!figure) return;
+
+    figure.classList.add('nm-img-figure');
+    figure.classList.remove(
+      'nm-img-size-sm',
+      'nm-img-size-md',
+      'nm-img-size-lg',
+      'nm-img-align-left',
+      'nm-img-align-center',
+      'nm-img-align-right',
+    );
+    figure.classList.add(`nm-img-size-${preset}`, `nm-img-align-${align}`);
+    figure.setAttribute('data-img-size', preset);
+    figure.setAttribute('data-img-width', String(widthPx));
+    figure.setAttribute('data-img-align', align);
+    figure.style.width = `${widthPx}px`;
+    figure.style.maxWidth = '100%';
+    figure.setAttribute('data-rte-selected', 'true');
+
+    this.emitCurrentSurface(recordImmediately);
+  }
+
+  private inferSizePresetFromWidth(widthPx: number): ImageSizePreset {
+    if (widthPx <= 320) return 'sm';
+    if (widthPx >= 660) return 'lg';
+    return 'md';
+  }
+
+  private escapeHtmlAttr(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  private escapeHtmlText(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
   }
 
   protected closePopovers(): void {
