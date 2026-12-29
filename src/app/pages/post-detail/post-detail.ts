@@ -191,7 +191,14 @@ export class PostDetailComponent implements OnInit, OnDestroy {
     const seoTitle = post.seo_title?.trim() || `${plainTitle} | ${siteName}`;
     const seoDesc = post.seo_description?.trim() || post.excerpt;
     const seoKeywords = post.seo_keywords?.trim() || post.tags.join(', ');
-    const ogImage = post.seo_og_image_url?.trim() || post.cover_image_url;
+    const rawOgImage = post.seo_og_image_url?.trim() || post.cover_image_url?.trim() || '';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.noticieromedico.com';
+    const ogImage = rawOgImage
+      ? /^https?:\/\//i.test(rawOgImage)
+        ? rawOgImage
+        : `${origin}${rawOgImage.startsWith('/') ? rawOgImage : `/${rawOgImage}`}`
+      : `${origin}/images/posts/og-hero.jpg`;
+    const shareUrl = this.currentUrl || `${origin}/post/${encodeURIComponent(post.slug)}`;
 
     this.titleService.setTitle(seoTitle);
     this.metaService.updateTag({ name: 'description', content: seoDesc });
@@ -200,12 +207,18 @@ export class PostDetailComponent implements OnInit, OnDestroy {
       name: 'robots',
       content: post.seo_no_index ? 'noindex, nofollow' : 'index, follow',
     });
+    this.metaService.updateTag({ property: 'og:site_name', content: siteName });
+    this.metaService.updateTag({ property: 'og:url', content: shareUrl });
     this.metaService.updateTag({ property: 'og:title', content: seoTitle });
     this.metaService.updateTag({ property: 'og:description', content: seoDesc });
     this.metaService.updateTag({ property: 'og:type', content: 'article' });
-    if (ogImage) {
-      this.metaService.updateTag({ property: 'og:image', content: ogImage });
-    }
+    this.metaService.updateTag({ property: 'og:image', content: ogImage });
+    this.metaService.updateTag({ property: 'og:image:secure_url', content: ogImage });
+    this.metaService.updateTag({ property: 'og:image:alt', content: plainTitle });
+    this.metaService.updateTag({ name: 'twitter:card', content: 'summary_large_image' });
+    this.metaService.updateTag({ name: 'twitter:title', content: seoTitle });
+    this.metaService.updateTag({ name: 'twitter:description', content: seoDesc });
+    this.metaService.updateTag({ name: 'twitter:image', content: ogImage });
 
     // URL canónica
     let canonical = this.document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;

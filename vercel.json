@@ -6,7 +6,18 @@
   "outputDirectory": "dist/noticiero-medico/browser",
   "rewrites": [
     {
-      "source": "/((?!sitemap\\.xml|robots\\.txt).*)",
+      "source": "/post/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|WhatsApp|whatsapp|Twitterbot|LinkedInBot|TelegramBot|Slackbot|Discordbot|Pinterest|SkypeUriPreview|Embedly|Quora Link Preview|Applebot|Meta-ExternalAgent).*"
+        }
+      ],
+      "destination": "/api/og-post?slug=:slug"
+    },
+    {
+      "source": "/((?!api/|sitemap\\.xml|robots\\.txt).*)",
       "destination": "/index.html"
     }
   ],
