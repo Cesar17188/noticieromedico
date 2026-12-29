@@ -34,6 +34,9 @@ jobs:
       - name: Type-check Angular templates
         run: npx ngc -p tsconfig.app.json --noEmit
 
+      - name: Generate sitemap.xml from Supabase
+        run: npm run sitemap:generate
+
       - name: Install Vercel CLI
         run: npm install --global vercel@69.5.0
 

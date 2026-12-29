@@ -30,8 +30,8 @@ export class HomeComponent {
 
   // Enlaces oficiales de redes sociales de Noticiero Médico (actualizar con URLs definitivas)
   protected readonly officialSocialLinks = {
-    linkedin: 'https://www.linkedin.com',
-    facebook: 'https://www.facebook.com',
+    linkedin: 'https://www.linkedin.com/company/noticiero-m%C3%A9dico-ecuador/posts/?viewAsMember=true',
+    facebook: 'https://www.facebook.com/NoticieroMedico?locale=es_LA',
     instagram: 'https://www.instagram.com',
   };
   protected readonly latestPosts = signal<BlogPost[]>([]);

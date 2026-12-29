@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /perfil
+Disallow: /iniciar-sesion
+
+Sitemap: https://www.noticieromedico.com/sitemap.xml
