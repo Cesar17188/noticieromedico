@@ -33,6 +33,7 @@ export class HomeComponent {
     linkedin: 'https://www.linkedin.com/company/noticiero-m%C3%A9dico-ecuador/posts/?viewAsMember=true',
     facebook: 'https://www.facebook.com/NoticieroMedico?locale=es_LA',
     instagram: 'https://www.instagram.com',
+    email: 'mailto:noticieromedico@gmail.com',
   };
   protected readonly latestPosts = signal<BlogPost[]>([]);
   protected readonly pinnedHeroPost = signal<BlogPost | null>(null);

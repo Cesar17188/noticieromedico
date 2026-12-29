@@ -1,5 +1,5 @@
 import { DecimalPipe, DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, Meta, SafeHtml, Title } from '@angular/platform-browser';
@@ -244,37 +244,72 @@ export class PostDetailComponent implements OnInit, OnDestroy {
     this.blogService.toggleSave(p.id);
   }
 
+  @HostListener('document:click')
+  protected onDocumentClick(): void {
+    if (this.moreMenuOpen()) {
+      this.moreMenuOpen.set(false);
+    }
+  }
+
   protected toggleMoreMenu(): void {
     this.moreMenuOpen.update((v) => !v);
   }
 
   protected get currentUrl(): string {
-    return typeof window !== 'undefined' ? window.location.href : '';
+    if (typeof window === 'undefined') return '';
+    const slug = this.post()?.slug?.trim();
+    if (slug) {
+      return `${window.location.origin}/post/${encodeURIComponent(slug)}`;
+    }
+    return window.location.href;
+  }
+
+  protected getShareUrl(network: 'facebook' | 'x' | 'linkedin' | 'whatsapp'): string {
+    const shareUrl = this.currentUrl;
+    const title = toSpanishSentenceCase(stripHtml(this.post()?.title ?? ''));
+    const encodedUrl = encodeURIComponent(shareUrl);
+    const encodedTitle = encodeURIComponent(title);
+
+    switch (network) {
+      case 'whatsapp':
+        return `https://api.whatsapp.com/send?text=${encodeURIComponent(`${title} — ${shareUrl}`)}`;
+      case 'facebook':
+        return `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodedTitle}`;
+      case 'linkedin':
+        return `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`;
+      case 'x':
+        return `https://x.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`;
+    }
   }
 
   protected shareTo(network: 'facebook' | 'x' | 'linkedin' | 'whatsapp'): void {
-    const p = this.post();
-    if (!p) return;
-    const url = encodeURIComponent(this.currentUrl);
-    const text = encodeURIComponent(stripHtml(p.title));
-    const urls: Record<string, string> = {
-      facebook: `https://www.facebook.com/sharer/sharer.php?u=${url}`,
-      x: `https://twitter.com/intent/tweet?url=${url}&text=${text}`,
-      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
-      whatsapp: `https://wa.me/?text=${text}%20${url}`,
-    };
-    window.open(urls[network], '_blank', 'noopener,noreferrer,width=640,height=520');
+    const targetUrl = this.getShareUrl(network);
+    if (!targetUrl) return;
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
     this.moreMenuOpen.set(false);
   }
 
   protected async copyLink(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(this.currentUrl);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(this.currentUrl);
+      } else {
+        const tmp = this.document.createElement('textarea');
+        tmp.value = this.currentUrl;
+        tmp.style.position = 'fixed';
+        tmp.style.opacity = '0';
+        this.document.body.appendChild(tmp);
+        tmp.select();
+        this.document.execCommand('copy');
+        tmp.remove();
+      }
       this.linkCopied.set(true);
-      this.moreMenuOpen.set(false);
-      setTimeout(() => this.linkCopied.set(false), 2600);
+      setTimeout(() => {
+        this.linkCopied.set(false);
+        this.moreMenuOpen.set(false);
+      }, 1100);
     } catch {
-      // Fallback
+      this.moreMenuOpen.set(false);
     }
   }
 
