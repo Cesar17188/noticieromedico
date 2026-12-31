@@ -689,6 +689,19 @@
   transition: color var(--nm-transition);
 }
 
+.editorial-petroleo-excerpt {
+  margin: 0;
+  font-family: var(--nm-font-sans);
+  font-size: 13.5px;
+  line-height: 19.5px;
+  color: rgba(255, 255, 255, 0.86);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .editorial-petroleo-meta {
   font-family: var(--nm-font-sans);
   font-size: 12px;

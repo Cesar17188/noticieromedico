@@ -166,6 +166,9 @@
                         <span class="editorial-theme-badge">{{ catLabel }}</span>
                       }
                       <h2 class="editorial-petroleo-title">{{ ed.title | stripHtml | sentenceCase }}</h2>
+                      @if (ed.excerpt) {
+                        <p class="editorial-petroleo-excerpt">{{ ed.excerpt | stripHtml }}</p>
+                      }
                       <app-post-meta-footer
                         class="card-meta-bottom"
                         [post]="ed"
