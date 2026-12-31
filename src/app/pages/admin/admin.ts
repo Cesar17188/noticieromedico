@@ -475,23 +475,26 @@ export class AdminComponent implements OnInit, OnDestroy {
     this.loadingPosts.set(true);
     this.loadingDashboard.set(true);
     try {
-      const [metrics, cats, page, tags, settings, heroPost, heroSecondary, evidencePosts] =
-        await Promise.all([
-          this.blogService.getAdminDashboardMetrics(),
-          this.blogService.getCategories(),
-          this.blogService.getAdminPostsPage({
-            query: this.postSearch() || undefined,
-            categorySlug: this.postCategoryFilter() || undefined,
-            status: this.postStatusFilter(),
-            limit: 25,
-            offset: 0,
-          }),
-          this.blogService.getPopularTags(24),
-          this.blogService.loadSiteSettings(),
-          this.blogService.getHeroPost(),
-          this.blogService.getHeroSecondaryPost(),
-          this.blogService.getEvidencePosts(),
-        ]);
+      const [metrics, cats, page, tags, settings] = await Promise.all([
+        this.blogService.getAdminDashboardMetrics(),
+        this.blogService.getCategories(),
+        this.blogService.getAdminPostsPage({
+          query: this.postSearch() || undefined,
+          categorySlug: this.postCategoryFilter() || undefined,
+          status: this.postStatusFilter(),
+          limit: 25,
+          offset: 0,
+        }),
+        this.blogService.getPopularTags(24),
+        this.blogService.loadSiteSettings(),
+      ]);
+
+      const [heroPost, heroSecondary, evidencePosts] = await Promise.all([
+        this.blogService.getHeroPost(),
+        this.blogService.getHeroSecondaryPost(),
+        this.blogService.getEvidencePosts(),
+      ]);
+
       this.dashboard.set(metrics);
       this.stampMetricsSyncTime();
       this.categories.set(cats);
@@ -846,57 +849,73 @@ export class AdminComponent implements OnInit, OnDestroy {
     return options;
   }
 
-  protected onToggleHeroPost(post: BlogPost): void {
+  protected async onToggleHeroPost(post: BlogPost): Promise<void> {
     if (!post.is_published) return;
     const isCurrentlyHero = this.heroPostId() === post.id;
     const nextId = isCurrentlyHero ? null : post.id;
 
-    this.blogService.setHeroPostId(nextId);
     this.heroPostSummary.set(nextId ? post : null);
     if (nextId && this.heroSecondarySummary()?.id === nextId) {
       this.heroSecondarySummary.set(null);
     }
+    if (nextId) {
+      this.evidenceSummaries.update((list) => list.filter((p) => p.id !== nextId));
+    }
+
+    const res = await this.blogService.setHeroPostId(nextId);
     this.heroFeedback.set({
-      ok: true,
-      message: nextId
-        ? `«${stripHtml(post.title)}» seleccionada como única noticia principal del Hero.`
-        : 'Se quitó la selección manual de la noticia principal del Hero.',
+      ok: res.ok,
+      message: res.ok
+        ? nextId
+          ? `«${stripHtml(post.title)}» guardada como única noticia principal del Hero para todo el sitio.`
+          : 'Se quitó la selección manual de la noticia principal del Hero.'
+        : `Guardada solo localmente (error en servidor: ${res.error}).`,
     });
   }
 
-  protected onClearHeroPost(): void {
-    this.blogService.setHeroPostId(null);
+  protected async onClearHeroPost(): Promise<void> {
     this.heroPostSummary.set(null);
+    const res = await this.blogService.setHeroPostId(null);
     this.heroFeedback.set({
-      ok: true,
-      message: 'Se quitó la selección manual de la noticia principal del Hero.',
+      ok: res.ok,
+      message: res.ok
+        ? 'Se quitó la selección manual de la noticia principal del Hero.'
+        : `No se pudo sincronizar con Supabase: ${res.error}`,
     });
   }
 
-  protected onToggleHeroSecondaryPost(post: BlogPost): void {
+  protected async onToggleHeroSecondaryPost(post: BlogPost): Promise<void> {
     if (!post.is_published) return;
     const isCurrentlySecondary = this.heroSecondaryPostId() === post.id;
     const nextId = isCurrentlySecondary ? null : post.id;
 
-    this.blogService.setHeroSecondaryPostId(nextId);
     this.heroSecondarySummary.set(nextId ? post : null);
     if (nextId && this.heroPostSummary()?.id === nextId) {
       this.heroPostSummary.set(null);
     }
+    if (nextId) {
+      this.evidenceSummaries.update((list) => list.filter((p) => p.id !== nextId));
+    }
+
+    const res = await this.blogService.setHeroSecondaryPostId(nextId);
     this.heroFeedback.set({
-      ok: true,
-      message: nextId
-        ? `«${stripHtml(post.title)}» seleccionada como única noticia secundaria del Hero.`
-        : 'Se quitó la selección manual de la noticia secundaria del Hero.',
+      ok: res.ok,
+      message: res.ok
+        ? nextId
+          ? `«${stripHtml(post.title)}» guardada como única noticia secundaria del Hero para todo el sitio.`
+          : 'Se quitó la selección manual de la noticia secundaria del Hero.'
+        : `Guardada solo localmente (error en servidor: ${res.error}).`,
     });
   }
 
-  protected onClearHeroSecondaryPost(): void {
-    this.blogService.setHeroSecondaryPostId(null);
+  protected async onClearHeroSecondaryPost(): Promise<void> {
     this.heroSecondarySummary.set(null);
+    const res = await this.blogService.setHeroSecondaryPostId(null);
     this.heroFeedback.set({
-      ok: true,
-      message: 'Se quitó la selección manual de la noticia secundaria del Hero.',
+      ok: res.ok,
+      message: res.ok
+        ? 'Se quitó la selección manual de la noticia secundaria del Hero.'
+        : `No se pudo sincronizar con Supabase: ${res.error}`,
     });
   }
 
@@ -905,9 +924,14 @@ export class AdminComponent implements OnInit, OnDestroy {
     return idx >= 0 ? idx + 1 : 0;
   }
 
-  protected onToggleEvidencePost(post: BlogPost): void {
+  protected async onToggleEvidencePost(post: BlogPost): Promise<void> {
     if (!post.is_published) return;
-    const { selected, ids } = this.blogService.toggleEvidencePostId(post.id);
+    const res = await this.blogService.toggleEvidencePostId(post.id);
+    const { selected, ids } = res;
+    if (selected) {
+      if (this.heroPostSummary()?.id === post.id) this.heroPostSummary.set(null);
+      if (this.heroSecondarySummary()?.id === post.id) this.heroSecondarySummary.set(null);
+    }
     const currentById = new Map<string, BlogPost>(
       [...this.evidenceSummaries(), post].map((p) => [p.id, p]),
     );
@@ -915,19 +939,23 @@ export class AdminComponent implements OnInit, OnDestroy {
       ids.map((id) => currentById.get(id)).filter((p): p is BlogPost => Boolean(p)),
     );
     this.heroFeedback.set({
-      ok: true,
-      message: selected
-        ? `«${stripHtml(post.title)}» agregada a Evidencia en 3 minutos (${ids.length}/2).`
-        : `«${stripHtml(post.title)}» retirada de Evidencia en 3 minutos.`,
+      ok: res.ok,
+      message: res.ok
+        ? selected
+          ? `«${stripHtml(post.title)}» guardada en Evidencia ${ids.indexOf(post.id) + 1} (${ids.length}/2) para todo el sitio.`
+          : `«${stripHtml(post.title)}» retirada de Evidencias.`
+        : `Guardada solo localmente (error en servidor: ${res.error}).`,
     });
   }
 
-  protected onRemoveEvidencePost(postId: string): void {
-    this.blogService.removeEvidencePostId(postId);
+  protected async onRemoveEvidencePost(postId: string): Promise<void> {
     this.evidenceSummaries.update((list) => list.filter((p) => p.id !== postId));
+    const res = await this.blogService.removeEvidencePostId(postId);
     this.heroFeedback.set({
-      ok: true,
-      message: 'Entrada retirada de Evidencia en 3 minutos.',
+      ok: res.ok,
+      message: res.ok
+        ? 'Entrada retirada de Evidencias.'
+        : `No se pudo sincronizar con Supabase: ${res.error}`,
     });
   }
 

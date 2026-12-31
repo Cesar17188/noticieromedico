@@ -198,6 +198,7 @@ export class BlogService {
           .maybeSingle();
         if (!error && data) {
           this.supabase.reportConnected();
+          this.syncHomeSlotsFromRawSettings(data as Record<string, unknown>);
           const merged = this.normalizeSiteSettings(data as Partial<SiteVisualSettings>);
           this._siteSettings.set(merged);
           this.applyThemeTokens(merged);
@@ -222,9 +223,14 @@ export class BlogService {
     const clean: SiteVisualSettings = { ...DEFAULT_SITE_SETTINGS, ...settings, id: 'default' };
 
     if (this.supabase.client) {
+      const payload = {
+        ...clean,
+        monthly_intro_body: this.buildMonthlyIntroPayload(clean.monthly_intro_body),
+        updated_at: new Date().toISOString(),
+      };
       const { error } = await this.supabase.client
         .from('site_settings')
-        .upsert({ ...clean, updated_at: new Date().toISOString() });
+        .upsert(payload);
       if (error) {
         return { ok: false, error: error.message };
       }
@@ -236,27 +242,131 @@ export class BlogService {
     return { ok: true };
   }
 
+  private buildMonthlyIntroPayload(columns: string[]): {
+    columns: string[];
+    home_slots: {
+      hero_post_id: string | null;
+      hero_secondary_post_id: string | null;
+      evidence_post_ids: string[];
+    };
+  } {
+    return {
+      columns: Array.isArray(columns) ? columns : [...DEFAULT_SITE_SETTINGS.monthly_intro_body],
+      home_slots: {
+        hero_post_id: this._heroPostId(),
+        hero_secondary_post_id: this._heroSecondaryPostId(),
+        evidence_post_ids: this._evidencePostIds().slice(0, 2),
+      },
+    };
+  }
+
+  private syncHomeSlotsFromRawSettings(raw: Record<string, unknown>): void {
+    const rawBody = raw?.['monthly_intro_body'];
+    if (!rawBody || Array.isArray(rawBody) || typeof rawBody !== 'object') return;
+    const slots = (rawBody as { home_slots?: unknown }).home_slots;
+    if (!slots || typeof slots !== 'object') return;
+
+    const s = slots as {
+      hero_post_id?: unknown;
+      hero_secondary_post_id?: unknown;
+      evidence_post_ids?: unknown;
+    };
+
+    if ('hero_post_id' in s) {
+      const heroId = typeof s.hero_post_id === 'string' && s.hero_post_id.trim() ? s.hero_post_id.trim() : null;
+      this._heroPostId.set(heroId);
+      this.writeStoredKey(HERO_POST_ID_KEY, heroId);
+    }
+    if ('hero_secondary_post_id' in s) {
+      const secId =
+        typeof s.hero_secondary_post_id === 'string' && s.hero_secondary_post_id.trim()
+          ? s.hero_secondary_post_id.trim()
+          : null;
+      this._heroSecondaryPostId.set(secId);
+      this.writeStoredKey(HERO_SECONDARY_POST_ID_KEY, secId);
+    }
+    if (Array.isArray(s.evidence_post_ids)) {
+      const evIds = s.evidence_post_ids
+        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+        .slice(0, 2);
+      this._evidencePostIds.set(evIds);
+      this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, evIds);
+    }
+  }
+
+  private async persistHomeSlotsToSupabase(): Promise<{ ok: boolean; error?: string }> {
+    if (!this.supabase.client) return { ok: true };
+    try {
+      const payload = this.buildMonthlyIntroPayload(this._siteSettings().monthly_intro_body);
+      const { data, error } = await this.supabase.client
+        .from('site_settings')
+        .update({
+          monthly_intro_body: payload,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', 'default')
+        .select('id')
+        .maybeSingle();
+
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+
+      if (!data) {
+        // Si la fila 'default' no existía o no se actualizó, intentar upsert explícito
+        const { data: upserted, error: upsertErr } = await this.supabase.client
+          .from('site_settings')
+          .upsert({
+            ...this._siteSettings(),
+            id: 'default',
+            monthly_intro_body: payload,
+            updated_at: new Date().toISOString(),
+          })
+          .select('id')
+          .maybeSingle();
+
+        if (upsertErr) {
+          return { ok: false, error: upsertErr.message };
+        }
+        if (!upserted) {
+          return {
+            ok: false,
+            error: 'No se pudo actualizar site_settings (verifica que tu usuario tenga rol admin).',
+          };
+        }
+      }
+
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'No se pudo guardar la selección de portada.' };
+    }
+  }
+
   /**
-   * Define la única entrada principal del Hero de la portada (sin modificar la base de datos).
-   * Al elegir una nueva entrada, reemplaza automáticamente la anterior.
+   * Define la única entrada principal del Hero de la portada y sincroniza en Supabase
+   * para todos los visitantes del portal.
    */
-  setHeroPostId(postId: string | null): void {
+  async setHeroPostId(postId: string | null): Promise<{ ok: boolean; error?: string }> {
     const cleanId = postId?.trim() || null;
     this._heroPostId.set(cleanId);
     this.writeStoredKey(HERO_POST_ID_KEY, cleanId);
-    // Evitar que la misma entrada sea principal y secundaria al mismo tiempo
     if (cleanId && this._heroSecondaryPostId() === cleanId) {
       this._heroSecondaryPostId.set(null);
       this.writeStoredKey(HERO_SECONDARY_POST_ID_KEY, null);
     }
+    if (cleanId && this._evidencePostIds().includes(cleanId)) {
+      const nextEv = this._evidencePostIds().filter((id) => id !== cleanId);
+      this._evidencePostIds.set(nextEv);
+      this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, nextEv);
+    }
     this._catalogRevision.update((v) => v + 1);
+    return this.persistHomeSlotsToSupabase();
   }
 
   /**
-   * Define la única entrada secundaria del Hero (debajo de Comunidad y Redes, sin modificar BD).
-   * Al elegir una nueva entrada, reemplaza automáticamente la anterior.
+   * Define la única entrada secundaria del Hero (debajo de Comunidad y Redes) y sincroniza en Supabase.
    */
-  setHeroSecondaryPostId(postId: string | null): void {
+  async setHeroSecondaryPostId(postId: string | null): Promise<{ ok: boolean; error?: string }> {
     const cleanId = postId?.trim() || null;
     this._heroSecondaryPostId.set(cleanId);
     this.writeStoredKey(HERO_SECONDARY_POST_ID_KEY, cleanId);
@@ -264,14 +374,22 @@ export class BlogService {
       this._heroPostId.set(null);
       this.writeStoredKey(HERO_POST_ID_KEY, null);
     }
+    if (cleanId && this._evidencePostIds().includes(cleanId)) {
+      const nextEv = this._evidencePostIds().filter((id) => id !== cleanId);
+      this._evidencePostIds.set(nextEv);
+      this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, nextEv);
+    }
     this._catalogRevision.update((v) => v + 1);
+    return this.persistHomeSlotsToSupabase();
   }
 
   /**
-   * Alterna una entrada dentro de las 2 entradas secundarias de "Evidencia en 3 minutos"
-   * (máximo 2 seleccionadas; si ya hay 2, reemplaza la primera para mantener estrictamente 2).
+   * Alterna una entrada dentro de las 2 entradas secundarias de Evidencia (Evidencia 1 y 2)
+   * y sincroniza la selección en Supabase para todos los visitantes.
    */
-  toggleEvidencePostId(postId: string): { selected: boolean; ids: string[] } {
+  async toggleEvidencePostId(
+    postId: string,
+  ): Promise<{ selected: boolean; ids: string[]; ok: boolean; error?: string }> {
     const cleanId = postId.trim();
     const curr = this._evidencePostIds();
     let next: string[];
@@ -288,17 +406,30 @@ export class BlogService {
       selected = true;
     }
 
+    if (selected) {
+      if (this._heroPostId() === cleanId) {
+        this._heroPostId.set(null);
+        this.writeStoredKey(HERO_POST_ID_KEY, null);
+      }
+      if (this._heroSecondaryPostId() === cleanId) {
+        this._heroSecondaryPostId.set(null);
+        this.writeStoredKey(HERO_SECONDARY_POST_ID_KEY, null);
+      }
+    }
+
     this._evidencePostIds.set(next);
     this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, next);
     this._catalogRevision.update((v) => v + 1);
-    return { selected, ids: next };
+    const saved = await this.persistHomeSlotsToSupabase();
+    return { selected, ids: next, ...saved };
   }
 
-  removeEvidencePostId(postId: string): void {
+  async removeEvidencePostId(postId: string): Promise<{ ok: boolean; error?: string }> {
     const next = this._evidencePostIds().filter((id) => id !== postId);
     this._evidencePostIds.set(next);
     this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, next);
     this._catalogRevision.update((v) => v + 1);
+    return this.persistHomeSlotsToSupabase();
   }
 
   /**
@@ -3279,7 +3410,14 @@ export class BlogService {
   private normalizeSiteSettings(raw?: Partial<SiteVisualSettings>): SiteVisualSettings {
     const merged: SiteVisualSettings = { ...DEFAULT_SITE_SETTINGS, ...(raw ?? {}) };
     const cols = raw?.monthly_intro_columns === 2 ? 2 : 3;
-    const rawBody = Array.isArray(raw?.monthly_intro_body) ? raw.monthly_intro_body : [];
+    const rawField = raw?.monthly_intro_body as unknown;
+    const rawBody = Array.isArray(rawField)
+      ? (rawField as string[])
+      : rawField &&
+          typeof rawField === 'object' &&
+          Array.isArray((rawField as { columns?: unknown }).columns)
+        ? ((rawField as { columns: string[] }).columns)
+        : [];
     const body =
       rawBody.length >= 3
         ? rawBody.slice(0, 3)

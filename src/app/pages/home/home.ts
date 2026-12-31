@@ -42,11 +42,18 @@ export class HomeComponent {
   protected readonly latestEditorialPost = signal<BlogPost | null>(null);
   protected readonly mostReadLast30Days = signal<BlogPost[]>([]);
 
+  // Excluye artículos de Agenda del respaldo automático de portada (salvo selección manual en /admin)
+  private readonly nonAgendaLatestPosts = computed<BlogPost[]>(() => {
+    const all = this.latestPosts();
+    const filtered = all.filter((p) => !this.blogService.isAgendaCategory(p.category));
+    return filtered.length > 0 ? filtered : all;
+  });
+
   // Bloques principales de la portada editorial (sin duplicar artículos entre bloques)
   protected readonly heroPost = computed<BlogPost | null>(() => {
     const pinned = this.pinnedHeroPost();
     if (pinned) return pinned;
-    const all = this.latestPosts();
+    const all = this.nonAgendaLatestPosts();
     if (all.length === 0) return null;
     return all.find((p) => p.is_featured) ?? all[0];
   });
@@ -57,7 +64,7 @@ export class HomeComponent {
     if (pinnedSec && pinnedSec.id !== heroId) {
       return pinnedSec;
     }
-    return this.latestPosts().find((p) => p.id !== heroId) ?? null;
+    return this.nonAgendaLatestPosts().find((p) => p.id !== heroId) ?? null;
   });
 
   protected readonly latestBriefs = computed<BlogPost[]>(() => {
@@ -67,7 +74,7 @@ export class HomeComponent {
     const excluded = new Set<string>(
       [this.heroPost()?.id, this.secondaryHeroPost()?.id].filter(Boolean) as string[],
     );
-    return this.latestPosts()
+    return this.nonAgendaLatestPosts()
       .filter((p) => !excluded.has(p.id))
       .slice(0, 3);
   });
@@ -76,10 +83,10 @@ export class HomeComponent {
     const latestEd = this.latestEditorialPost();
     if (latestEd) return latestEd;
 
-    const fromLatest = this.latestPosts().find((p) =>
+    const fromLatest = this.nonAgendaLatestPosts().find((p) =>
       /editorial/i.test(`${p.category.slug} ${p.category.name}`),
     );
-    return fromLatest ?? this.latestPosts()[0] ?? null;
+    return fromLatest ?? this.nonAgendaLatestPosts()[0] ?? null;
   });
 
   protected readonly evidenceCards = computed<BlogPost[]>(() => {
@@ -97,7 +104,7 @@ export class HomeComponent {
     );
 
     const extra: BlogPost[] = [...pinned];
-    for (const p of this.latestPosts()) {
+    for (const p of this.nonAgendaLatestPosts()) {
       if (!used.has(p.id)) {
         used.add(p.id);
         extra.push(p);
@@ -124,6 +131,9 @@ export class HomeComponent {
   private async loadHomeSections(): Promise<void> {
     this.loading.set(true);
     try {
+      // Primero sincronizar site_settings para obtener la selección vigente de Hero, Secundaria y Evidencias 1 y 2
+      await this.blogService.loadSiteSettings();
+
       const [
         pinnedHero,
         pinnedSecondary,
@@ -136,7 +146,7 @@ export class HomeComponent {
         this.blogService.getHeroSecondaryPost(),
         this.blogService.getEvidencePosts(),
         this.blogService.getPosts({ categorySlug: 'editorial', limit: 1 }),
-        this.blogService.getPosts({ limit: 14 }),
+        this.blogService.getPosts({ limit: 30 }),
         this.blogService.getMostReadPostsLast30Days(3),
       ]);
 
