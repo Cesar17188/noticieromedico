@@ -1288,6 +1288,117 @@ export class BlogService {
   }
 
   /**
+   * Determina si una categoría corresponde a la sección Agenda.
+   */
+  isAgendaCategory(cat?: Partial<Pick<Category, 'slug' | 'name'>> | null): boolean {
+    if (!cat) return false;
+    const slugNorm = (cat.slug || '').trim().toLowerCase();
+    const nameNorm = (cat.name || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    return slugNorm === 'agenda' || nameNorm === 'agenda';
+  }
+
+  /**
+   * Devuelve las últimas (más recientes) noticias destacadas de una categoría (ej. Agenda),
+   * combinando entradas marcadas como destacadas (`is_featured = true`) y fijadas en
+   * `category.featured_post_ids`, ordenadas de la más reciente a la más antigua.
+   * - Si `limit` se omite, devuelve TODAS las destacadas (para mostrarlas en filas de 3 en 3).
+   * - Si no hay ninguna destacada y `fallbackCount > 0`, devuelve las más recientes de la categoría.
+   */
+  async getLatestFeaturedPostsForCategory(
+    category: Category,
+    options?: { limit?: number; fallbackCount?: number },
+  ): Promise<BlogPost[]> {
+    const maxLimit = options?.limit ? Math.max(1, options.limit) : null;
+    const fallbackCount = options?.fallbackCount ?? 3;
+    const pinnedIds = category.featured_post_ids ?? [];
+    const pinnedOrderMap = new Map<string, number>(pinnedIds.map((id, idx) => [id, idx]));
+
+    const sortLatestFeatured = (a: BlogPost, b: BlogPost) => {
+      const timeDiff = new Date(b.published_at).getTime() - new Date(a.published_at).getTime();
+      if (timeDiff !== 0) return timeDiff;
+      return (pinnedOrderMap.get(b.id) ?? -1) - (pinnedOrderMap.get(a.id) ?? -1);
+    };
+
+    if (this.supabase.client) {
+      try {
+        const pinnedPromise =
+          pinnedIds.length > 0
+            ? this.supabase.client
+                .from('posts')
+                .select(POST_SUMMARY_SELECT)
+                .in('id', pinnedIds)
+                .eq('is_published', true)
+            : Promise.resolve({ data: [], error: null });
+
+        const flaggedFeaturedPromise = this.supabase.client
+          .from('posts')
+          .select(POST_SUMMARY_SELECT)
+          .eq('category_id', category.id)
+          .eq('is_published', true)
+          .eq('is_featured', true)
+          .order('published_at', { ascending: false })
+          .limit(maxLimit ? maxLimit * 3 : 60);
+
+        const [pinnedRes, flaggedRes] = await Promise.all([pinnedPromise, flaggedFeaturedPromise]);
+
+        const featuredMap = new Map<string, BlogPost>();
+        for (const row of (pinnedRes.data as unknown as SupabasePostRow[]) || []) {
+          featuredMap.set(row.id, this.mapSupabasePost(row));
+        }
+        for (const row of (flaggedRes.data as unknown as SupabasePostRow[]) || []) {
+          if (!featuredMap.has(row.id)) {
+            featuredMap.set(row.id, this.mapSupabasePost(row));
+          }
+        }
+
+        const sortedFeatured = [...featuredMap.values()].sort(sortLatestFeatured);
+        const ordered: BlogPost[] = maxLimit
+          ? sortedFeatured.slice(0, maxLimit)
+          : sortedFeatured;
+
+        // Solo si no existe ninguna noticia destacada, usar respaldo con las más recientes
+        if (ordered.length === 0 && fallbackCount > 0) {
+          const { data: recentRows } = await this.supabase.client
+            .from('posts')
+            .select(POST_SUMMARY_SELECT)
+            .eq('category_id', category.id)
+            .eq('is_published', true)
+            .order('published_at', { ascending: false })
+            .limit(fallbackCount);
+
+          for (const row of (recentRows as unknown as SupabasePostRow[]) || []) {
+            ordered.push(this.mapSupabasePost(row));
+          }
+        }
+
+        this.supabase.reportConnected();
+        return maxLimit ? ordered.slice(0, maxLimit) : ordered;
+      } catch (err: any) {
+        this.supabase.reportConnectionError(
+          err?.message || `Error consultando destacadas recientes para ${category.name}`,
+        );
+      }
+    }
+
+    // Fallback local
+    const allInCategory = this.filterLocalPosts({ categorySlug: category.slug });
+    const pinnedSet = new Set(pinnedIds);
+    const featured = allInCategory
+      .filter((p) => p.is_featured || pinnedSet.has(p.id))
+      .sort(sortLatestFeatured);
+
+    if (featured.length > 0) {
+      return maxLimit ? featured.slice(0, maxLimit) : featured;
+    }
+
+    return fallbackCount > 0 ? allInCategory.slice(0, fallbackCount) : [];
+  }
+
+  /**
    * Determina si una categoría forma parte del grupo de Especiales
    * (marcada como especial en /admin, layout 'special', o la categoría 'especiales').
    */

@@ -52,6 +52,7 @@ async function fetchPostBySlug(slug) {
     'seo_description',
     'seo_og_image_url',
     'seo_canonical_url',
+    'seo_no_index',
     'published_at',
     'updated_at',
     'author:authors(full_name)',
@@ -97,6 +98,7 @@ export async function GET(request) {
   let modifiedTime = '';
   let sectionName = '';
   let authorName = '';
+  let isNoIndex = false;
 
   if (slug) {
     try {
@@ -121,6 +123,7 @@ export async function GET(request) {
         modifiedTime = post.updated_at || '';
         sectionName = post.category?.name || '';
         authorName = post.author?.full_name || '';
+        isNoIndex = Boolean(post.seo_no_index);
       }
     } catch (err) {
       console.error('[og-post] Error consultando entrada para Open Graph:', err?.message || err);
@@ -154,6 +157,7 @@ export async function GET(request) {
   <head>
     <meta charset="utf-8" />
     <title>${safeTitle}</title>
+    <meta name="robots" content="${isNoIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'}" />
     <meta name="description" content="${safeDesc}" />
     <link rel="canonical" href="${safeUrl}" />
 

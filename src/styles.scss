@@ -701,6 +701,82 @@ select {
   }
 }
 
+.nm-prose.nm-prose-cols-3 {
+  column-count: 3;
+  column-gap: 32px;
+  column-rule: 1px solid var(--nm-border);
+  font-size: 15.5px;
+  line-height: 1.65;
+
+  > p:first-of-type {
+    margin-top: 0;
+  }
+
+  p {
+    margin: 0 0 1em;
+    orphans: 3;
+    widows: 3;
+  }
+
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+    margin-top: 1.15em;
+  }
+
+  h2 {
+    font-size: 21px;
+    line-height: 1.24;
+  }
+
+  h3 {
+    font-size: 18px;
+    line-height: 1.28;
+  }
+
+  figure,
+  blockquote,
+  table,
+  .nm-table-scroll {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  figure {
+    margin: 1em 0 1.25em;
+  }
+
+  blockquote {
+    margin: 1.1em 0;
+    padding: 12px 14px;
+    font-size: 17px;
+  }
+
+  .nm-article-author,
+  .nm-author-affiliation,
+  .nm-references,
+  .nm-table-scroll {
+    column-span: all;
+  }
+}
+
+@media (max-width: 1024px) {
+  .nm-prose.nm-prose-cols-3 {
+    column-count: 2;
+    column-gap: 26px;
+  }
+}
+
+@media (max-width: 720px) {
+  .nm-prose.nm-prose-cols-3 {
+    column-count: 1;
+    column-rule: none;
+    font-size: 16.5px;
+  }
+}
+
 @media (max-width: 768px) {
   .nm-prose {
     font-size: 16.5px;

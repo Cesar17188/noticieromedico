@@ -6,10 +6,12 @@ import { DomSanitizer, Meta, SafeHtml, Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
 import { PostCardComponent } from '../../components/post-card/post-card';
+import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
 import { SmartImageDirective } from '../../directives/smart-image.directive';
-import { BlogPost, PostComment } from '../../models/blog.models';
+import { BlogPost, Category, PostComment } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
 import {
+  SentenceCasePipe,
   normalizeHtmlSentenceCase,
   toSpanishSentenceCase,
 } from '../../pipes/sentence-case.pipe';
@@ -20,10 +22,22 @@ import { SupabaseService } from '../../services/supabase.service';
 import { formatArticleContentHtml } from '../../utils/article-format.util';
 import { enhanceProsePersonImages } from '../../utils/person-framing.util';
 import {
+  SectionTheme,
+  SplitSectionTitle,
   buildSectionThemeVars,
   resolveSectionDisplayTitle,
   resolveSectionTheme,
+  splitSectionTitle,
 } from '../../utils/section-theme';
+
+interface VisibleSectionShowcase {
+  category: Category;
+  posts: BlogPost[];
+  theme: SectionTheme;
+  themeVars: Record<string, string>;
+  displayTitle: string;
+  titleParts: SplitSectionTitle;
+}
 
 @Component({
   selector: 'app-post-detail',
@@ -33,9 +47,11 @@ import {
     FormsModule,
     DecimalPipe,
     EsDatePipe,
+    SentenceCasePipe,
     StripHtmlPipe,
     BlogCategoryNavComponent,
     PostCardComponent,
+    PostMetaFooterComponent,
     SmartImageDirective,
   ],
   templateUrl: './post-detail.html',
@@ -56,6 +72,7 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   protected readonly post = signal<BlogPost | null>(null);
   protected readonly relatedPosts = signal<BlogPost[]>([]);
   protected readonly recentPosts = signal<BlogPost[]>([]);
+  protected readonly visibleSectionsShowcase = signal<VisibleSectionShowcase[]>([]);
   protected readonly comments = signal<PostComment[]>([]);
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
@@ -96,6 +113,20 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   protected readonly categoryDisplayName = computed<string>(() =>
     resolveSectionDisplayTitle(this.post()?.category),
   );
+
+  protected readonly isThreeColumnArticle = computed<boolean>(() => {
+    const p = this.post();
+    if (!p) return false;
+    const normTitle = stripHtml(p.title || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const normSlug = (p.slug || '').toLowerCase();
+    return (
+      normTitle.includes('las noticias que nos unieron') ||
+      normSlug.includes('las-noticias-que-nos-unieron')
+    );
+  });
 
   protected readonly safeTitleHtml = computed<SafeHtml>(() =>
     this.sanitizer.bypassSecurityTrustHtml(normalizeHtmlSentenceCase(this.post()?.title ?? '')),
@@ -145,6 +176,10 @@ export class PostDetailComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.analytics.endCurrentVisit();
+    this.metaService.updateTag({
+      name: 'robots',
+      content: 'index, follow, max-image-preview:large',
+    });
   }
 
   private async loadPost(slug: string): Promise<void> {
@@ -168,6 +203,27 @@ export class PostDetailComponent implements OnInit, OnDestroy {
     this.post.set(found);
     this.applySeoMetadata(found);
 
+    const showVisibleSections = this.isThreeColumnArticle();
+
+    if (showVisibleSections) {
+      const [sectionsShowcase, postComments, updatedViews] = await Promise.all([
+        this.loadVisibleSectionsTopYear(found.id),
+        this.blogService.getComments(found.id),
+        this.blogService.incrementViews(found),
+        this.analytics.trackPostVisit(`/post/${found.slug}`, found.id),
+      ]);
+
+      this.relatedPosts.set([]);
+      this.recentPosts.set([]);
+      this.visibleSectionsShowcase.set(sectionsShowcase);
+      this.comments.set(postComments);
+      this.post.update((p) =>
+        p ? { ...p, views_count: updatedViews, comments_count: postComments.length } : null,
+      );
+      this.loading.set(false);
+      return;
+    }
+
     const [related, recent, postComments, updatedViews] = await Promise.all([
       this.blogService.getRelatedPostsByTags(found, 3),
       this.blogService.getRecentPosts(found.slug, 3),
@@ -176,6 +232,7 @@ export class PostDetailComponent implements OnInit, OnDestroy {
       this.analytics.trackPostVisit(`/post/${found.slug}`, found.id),
     ]);
 
+    this.visibleSectionsShowcase.set([]);
     this.relatedPosts.set(related);
     this.recentPosts.set(recent);
     this.comments.set(postComments);
@@ -183,6 +240,71 @@ export class PostDetailComponent implements OnInit, OnDestroy {
       p ? { ...p, views_count: updatedViews, comments_count: postComments.length } : null,
     );
     this.loading.set(false);
+  }
+
+  protected getCategoryDisplayLabel(category?: Partial<Category> | null): string {
+    return resolveSectionDisplayTitle(category);
+  }
+
+  private async loadVisibleSectionsTopYear(excludePostId: string): Promise<VisibleSectionShowcase[]> {
+    const categories = await this.blogService.getCategories(true);
+    const visibleCategories = categories.filter((c) => c.show_on_home);
+
+    let specialInserted = false;
+    const targets: { category: Category; aggregateSpecials: boolean }[] = [];
+
+    for (const cat of visibleCategories) {
+      if (this.blogService.isSpecialCategory(cat)) {
+        if (!specialInserted) {
+          specialInserted = true;
+          const existingSpecialRoot = categories.find((c) => c.slug === 'especiales');
+          const consolidatedCategory: Category = existingSpecialRoot
+            ? {
+                ...existingSpecialRoot,
+                name: 'Especiales',
+                slug: 'especiales',
+                is_special: true,
+                home_layout: 'special',
+                section_subtitle: undefined,
+              }
+            : {
+                ...cat,
+                id: 'virtual-especiales',
+                name: 'Especiales',
+                slug: 'especiales',
+                is_special: true,
+                home_layout: 'special',
+                section_subtitle: undefined,
+              };
+          targets.push({ category: consolidatedCategory, aggregateSpecials: true });
+        }
+      } else {
+        targets.push({ category: cat, aggregateSpecials: false });
+      }
+    }
+
+    const built = await Promise.all(
+      targets.map(async ({ category, aggregateSpecials }) => {
+        const theme = resolveSectionTheme(category);
+        const displayTitle = resolveSectionDisplayTitle(category);
+        let posts = aggregateSpecials
+          ? await this.blogService.getTopViewedPostsForSpecialCategories(4, { withinYear: true })
+          : await this.blogService.getTopViewedPostsByCategoryInYear(category, 4);
+
+        posts = posts.filter((p) => p.id !== excludePostId).slice(0, 3);
+
+        return {
+          category,
+          posts,
+          theme,
+          themeVars: buildSectionThemeVars(category),
+          displayTitle,
+          titleParts: splitSectionTitle(displayTitle, theme.twoToneTitle),
+        };
+      }),
+    );
+
+    return built.filter((s) => s.posts.length > 0);
   }
 
   private applySeoMetadata(post: BlogPost): void {
@@ -205,7 +327,7 @@ export class PostDetailComponent implements OnInit, OnDestroy {
     this.metaService.updateTag({ name: 'keywords', content: seoKeywords });
     this.metaService.updateTag({
       name: 'robots',
-      content: post.seo_no_index ? 'noindex, nofollow' : 'index, follow',
+      content: post.seo_no_index ? 'noindex, nofollow' : 'index, follow, max-image-preview:large',
     });
     this.metaService.updateTag({ property: 'og:site_name', content: siteName });
     this.metaService.updateTag({ property: 'og:url', content: shareUrl });

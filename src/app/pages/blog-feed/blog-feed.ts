@@ -74,6 +74,7 @@ export class BlogFeedComponent implements OnInit {
 
   protected readonly posts = signal<BlogPost[]>([]);
   protected readonly topSpecialPosts = signal<BlogPost[]>([]);
+  protected readonly topAgendaFeaturedPosts = signal<BlogPost[]>([]);
   protected readonly totalPosts = signal(0);
   protected readonly categories = signal<Category[]>([]);
   protected readonly popularTags = signal<{ name: string; count: number }[]>([]);
@@ -235,6 +236,7 @@ export class BlogFeedComponent implements OnInit {
   }
 
   // En Especiales prioriza las 3 noticias más vistas de todas las categorías especiales;
+  // en Agenda prioriza las últimas (más recientes) noticias destacadas;
   // en el resto de secciones prioriza entradas fijadas como destacadas en /admin (si existen)
   protected readonly orderedPosts = computed<BlogPost[]>(() => {
     const all = this.posts();
@@ -245,7 +247,26 @@ export class BlogFeedComponent implements OnInit {
         return [...topSpecials, ...all.filter((p) => !topIds.has(p.id))];
       }
     }
-    const pinnedIds = this.activeCategory()?.featured_post_ids ?? [];
+    const activeCat = this.activeCategory();
+    if (this.blogService.isAgendaCategory(activeCat) && !this.searchQuery()) {
+      if (!this.activeYear()) {
+        const agendaTop = this.topAgendaFeaturedPosts();
+        if (agendaTop.length > 0) {
+          const topIds = new Set(agendaTop.map((p) => p.id));
+          return [...agendaTop, ...all.filter((p) => !topIds.has(p.id))];
+        }
+      }
+      // Si hay filtro de año/mes en Agenda, priorizar las destacadas más recientes de ese período
+      const pinnedSet = new Set(activeCat?.featured_post_ids ?? []);
+      const featuredInPeriod = all
+        .filter((p) => p.is_featured || pinnedSet.has(p.id))
+        .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+      if (featuredInPeriod.length > 0) {
+        const featIds = new Set(featuredInPeriod.map((p) => p.id));
+        return [...featuredInPeriod, ...all.filter((p) => !featIds.has(p.id))];
+      }
+    }
+    const pinnedIds = activeCat?.featured_post_ids ?? [];
     if (pinnedIds.length === 0 || this.searchQuery() || this.activeYear()) {
       return all;
     }
@@ -257,7 +278,28 @@ export class BlogFeedComponent implements OnInit {
     return [...pinned, ...all.filter((p) => !pinnedSet.has(p.id))];
   });
 
-  // 3 noticias principales del mes en formato grande
+  // Cuando en Agenda hay más de 3 noticias destacadas, se muestran todas en filas de 3 en 3
+  protected readonly agendaMultiFeaturedPosts = computed<BlogPost[]>(() => {
+    const activeCat = this.activeCategory();
+    if (!this.blogService.isAgendaCategory(activeCat) || this.searchQuery()) {
+      return [];
+    }
+    if (!this.activeYear()) {
+      const list = this.topAgendaFeaturedPosts();
+      return list.length > 3 ? list : [];
+    }
+    const pinnedSet = new Set(activeCat?.featured_post_ids ?? []);
+    const inPeriod = this.posts()
+      .filter((p) => p.is_featured || pinnedSet.has(p.id))
+      .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+    return inPeriod.length > 3 ? inPeriod : [];
+  });
+
+  protected readonly isAgendaMultiFeatured = computed<boolean>(
+    () => this.agendaMultiFeaturedPosts().length > 3,
+  );
+
+  // 3 noticias principales del mes en formato grande (cuando no aplica grilla multi-fila de Agenda)
   protected readonly featuredLead = computed<BlogPost | null>(
     () => this.orderedPosts()[0] ?? null,
   );
@@ -266,9 +308,13 @@ export class BlogFeedComponent implements OnInit {
   );
 
   // Publicaciones anteriores más pequeñas en 3 columnas debajo, agrupadas por Mes y Año
-  protected readonly archivePosts = computed<BlogPost[]>(() =>
-    this.orderedPosts().slice(3),
-  );
+  protected readonly archivePosts = computed<BlogPost[]>(() => {
+    if (this.isAgendaMultiFeatured()) {
+      const featuredIds = new Set(this.agendaMultiFeaturedPosts().map((p) => p.id));
+      return this.orderedPosts().filter((p) => !featuredIds.has(p.id));
+    }
+    return this.orderedPosts().slice(3);
+  });
 
   protected readonly groupedArchivePosts = computed<ArchiveMonthGroup[]>(() =>
     this.groupPostsByMonthYear(this.archivePosts()),
@@ -367,6 +413,12 @@ export class BlogFeedComponent implements OnInit {
 
     const initialLimit = opts.categorySlug ? SECTION_INITIAL_PAGE_SIZE : UNIFORM_INITIAL_PAGE_SIZE;
 
+    const cats =
+      this.categories().length > 0 ? this.categories() : await this.blogService.getCategories();
+    const matchedCat = opts.categorySlug
+      ? cats.find((c) => c.slug === opts.categorySlug) ?? null
+      : null;
+
     const topSpecialPromise =
       opts.categorySlug === 'especiales' && !opts.query
         ? this.blogService.getTopViewedPostsForSpecialCategories(3, {
@@ -375,7 +427,12 @@ export class BlogFeedComponent implements OnInit {
           })
         : Promise.resolve<BlogPost[]>([]);
 
-    const [page, topSpecials] = await Promise.all([
+    const topAgendaPromise =
+      matchedCat && this.blogService.isAgendaCategory(matchedCat) && !opts.query && !effectiveYear
+        ? this.blogService.getLatestFeaturedPostsForCategory(matchedCat, { fallbackCount: 0 })
+        : Promise.resolve<BlogPost[]>([]);
+
+    const [page, topSpecials, topAgenda] = await Promise.all([
       this.blogService.getPostsPage({
         categorySlug: opts.categorySlug,
         tag: opts.tag,
@@ -386,8 +443,10 @@ export class BlogFeedComponent implements OnInit {
         offset: 0,
       }),
       topSpecialPromise,
+      topAgendaPromise,
     ]);
     this.topSpecialPosts.set(topSpecials);
+    this.topAgendaFeaturedPosts.set(topAgenda);
     this.posts.set(page.items);
     this.totalPosts.set(page.total);
     this.loading.set(false);

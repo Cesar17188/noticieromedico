@@ -114,16 +114,26 @@ export class CurrentEditionComponent {
         editionTargets.map(async ({ category, aggregateSpecials }) => {
           const theme = resolveSectionTheme(category);
           const displayTitle = resolveSectionDisplayTitle(category);
+          const isAgenda = !aggregateSpecials && this.blogService.isAgendaCategory(category);
           let posts = aggregateSpecials
             ? await this.blogService.getTopViewedPostsForSpecialCategories(3, { withinYear: true })
-            : await this.blogService.getTopViewedPostsByCategoryInYear(
-                category,
-                spotlight && spotlight.category.id === category.id ? 4 : 3,
-              );
-          if (spotlight && !aggregateSpecials && posts.length > 3) {
-            posts = posts.filter((p) => p.id !== spotlight.id).slice(0, 3);
-          } else {
-            posts = posts.slice(0, 3);
+            : isAgenda
+              ? await this.blogService.getLatestFeaturedPostsForCategory(category, {
+                  fallbackCount: 3,
+                })
+              : await this.blogService.getTopViewedPostsByCategoryInYear(
+                  category,
+                  spotlight && spotlight.category.id === category.id ? 4 : 3,
+                );
+
+          if (!isAgenda) {
+            if (spotlight && !aggregateSpecials && posts.length > 3) {
+              posts = posts.filter((p) => p.id !== spotlight.id).slice(0, 3);
+            } else {
+              posts = posts.slice(0, 3);
+            }
+          } else if (spotlight) {
+            posts = posts.filter((p) => p.id !== spotlight.id);
           }
           return {
             category,
