@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
@@ -17,7 +16,7 @@ import {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, DecimalPipe, EsDatePipe, StripHtmlPipe, SentenceCasePipe, PostMetaFooterComponent, SmartImageDirective],
+  imports: [RouterLink, EsDatePipe, StripHtmlPipe, SentenceCasePipe, PostMetaFooterComponent, SmartImageDirective],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -40,7 +39,8 @@ export class HomeComponent {
   protected readonly pinnedSecondaryHeroPost = signal<BlogPost | null>(null);
   protected readonly pinnedEvidencePosts = signal<BlogPost[]>([]);
   protected readonly latestEditorialPost = signal<BlogPost | null>(null);
-  protected readonly mostReadLast30Days = signal<BlogPost[]>([]);
+  protected readonly agendaPosts = signal<BlogPost[]>([]);
+  protected readonly agendaCategory = signal<Category | null>(null);
 
   // Excluye artículos de Agenda del respaldo automático de portada (salvo selección manual en /admin)
   private readonly nonAgendaLatestPosts = computed<BlogPost[]>(() => {
@@ -67,17 +67,9 @@ export class HomeComponent {
     return this.nonAgendaLatestPosts().find((p) => p.id !== heroId) ?? null;
   });
 
-  protected readonly latestBriefs = computed<BlogPost[]>(() => {
-    const topRead = this.mostReadLast30Days();
-    if (topRead.length > 0) return topRead.slice(0, 3);
-
-    const excluded = new Set<string>(
-      [this.heroPost()?.id, this.secondaryHeroPost()?.id].filter(Boolean) as string[],
-    );
-    return this.nonAgendaLatestPosts()
-      .filter((p) => !excluded.has(p.id))
-      .slice(0, 3);
-  });
+  protected readonly agendaEvents = computed<BlogPost[]>(() =>
+    this.agendaPosts().slice(0, 5),
+  );
 
   protected readonly editorialSpotlight = computed<BlogPost | null>(() => {
     const latestEd = this.latestEditorialPost();
@@ -97,8 +89,8 @@ export class HomeComponent {
       [
         this.heroPost()?.id,
         this.secondaryHeroPost()?.id,
-        ...this.latestBriefs().map((p) => p.id),
         this.editorialSpotlight()?.id,
+        ...this.agendaEvents().map((p) => p.id),
         ...pinned.map((p) => p.id),
       ].filter(Boolean) as string[],
     );
@@ -141,22 +133,31 @@ export class HomeComponent {
         pinnedEvidence,
         editorialRecent,
         latest,
-        topRead30,
+        categories,
       ] = await Promise.all([
         this.blogService.getHeroPost(),
         this.blogService.getHeroSecondaryPost(),
         this.blogService.getEvidencePosts(),
         this.blogService.getPosts({ categorySlug: 'editorial', limit: 1 }),
         this.blogService.getPosts({ limit: 30 }),
-        this.blogService.getMostReadPostsLast30Days(3),
+        this.blogService.getCategories(),
       ]);
+
+      const agendaCat = categories.find((c) => this.blogService.isAgendaCategory(c)) ?? null;
+      const agendaList = agendaCat
+        ? await this.blogService.getLatestFeaturedPostsForCategory(agendaCat, {
+            limit: 5,
+            fallbackCount: 5,
+          })
+        : await this.blogService.getPosts({ categorySlug: 'agenda', limit: 5 });
 
       this.pinnedHeroPost.set(pinnedHero);
       this.pinnedSecondaryHeroPost.set(pinnedSecondary);
       this.pinnedEvidencePosts.set(pinnedEvidence);
       this.latestEditorialPost.set(editorialRecent[0] ?? null);
       this.latestPosts.set(latest);
-      this.mostReadLast30Days.set(topRead30);
+      this.agendaCategory.set(agendaCat);
+      this.agendaPosts.set(agendaList.slice(0, 5));
     } finally {
       this.loading.set(false);
     }

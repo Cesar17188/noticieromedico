@@ -3,7 +3,7 @@
     @if (loading()) {
       <div class="home-loading">Cargando publicaciones médicas...</div>
     } @else {
-      <!-- 1. GRILLA HERO DE PORTADA (12 columnas: Reportaje principal + 2 apiladas + Últimas noticias) -->
+      <!-- 1. GRILLA HERO DE PORTADA (12 columnas: Reportaje principal + Redes/Secundaria + Editorial) -->
       @if (heroPost(); as lead) {
         <section class="hero-grid" aria-label="Noticias destacadas">
           <!-- Columna izquierda (6 cols): Reportaje principal -->
@@ -113,35 +113,39 @@
             }
           </div>
 
-          <!-- Columna derecha (3 cols): Panel ÚLTIMAS NOTICIAS (3 más leídas de los últimos 30 días) -->
-          <aside class="latest-aside" aria-label="Noticias Más Leídas">
-            <h2 class="latest-aside-title">Noticias Más Leídas</h2>
-            <ol class="latest-list">
-              @for (item of latestBriefs(); track item.id; let idx = $index) {
-                <li>
-                  <a [routerLink]="['/post', item.slug]" class="latest-item-link">
-                    <span class="latest-index">0{{ idx + 1 }}</span>
-                    <div class="latest-item-copy">
-                      <span class="latest-item-title">{{ item.title | stripHtml | sentenceCase }}</span>
-                      <span class="latest-item-meta">
-                        {{ item.category.name | sentenceCase }}
-                        @if (item.views_count > 0) {
-                          &middot; {{ item.views_count | number }} lecturas
-                        } @else {
-                          &middot; {{ item.published_at | esDate: 'short' }}
-                        }
-                      </span>
-                    </div>
-                  </a>
-                </li>
-              }
-            </ol>
-          </aside>
+          <!-- Columna derecha (3 cols): Tarjeta Editorial en Verde petróleo -->
+          @if (editorialSpotlight(); as ed) {
+            <aside id="editorial" class="hero-editorial-aside" aria-label="Editorial">
+              <article class="editorial-petroleo-card">
+                <a [routerLink]="['/post', ed.slug]" class="editorial-petroleo-link">
+                  <div class="stitch-card-media editorial-petroleo-media">
+                    <img
+                      appSmartImage
+                      [smartCategory]="ed.category.slug"
+                      [smartHint]="ed.title | stripHtml"
+                      [src]="ed.cover_image_url || '/images/posts/og-hero.jpg'"
+                      [alt]="ed.title | stripHtml"
+                      decoding="async"
+                    />
+                  </div>
+                  <span class="editorial-theme-badge">{{ getCategoryDisplayLabel(ed.category) }}</span>
+                  <h2 class="editorial-petroleo-title">{{ ed.title | stripHtml | sentenceCase }}</h2>
+                  <app-post-meta-footer
+                    class="card-meta-bottom"
+                    [post]="ed"
+                    [compact]="true"
+                    [inverted]="true"
+                    [divider]="true"
+                  />
+                </a>
+              </article>
+            </aside>
+          }
         </section>
       }
 
-      <!-- 2. SECCIÓN: SELECCIÓN DESTACADA + TARJETA EDITORIAL VERDE PETRÓLEO -->
-      <section class="evidence-section" aria-label="Selección destacada y editorial">
+      <!-- 2. SECCIÓN: SELECCIÓN DESTACADA + AGENDA (HASTA 5 CONGRESOS) -->
+      <section class="evidence-section" aria-label="Selección destacada y agenda de congresos">
         <div class="section-head-row evidence-head-row">
           <a routerLink="/contenido" class="section-see-all">Ver toda la sección &rarr;</a>
         </div>
@@ -191,31 +195,45 @@
             </article>
           }
 
-          @if (editorialSpotlight(); as ed) {
-            <article id="editorial" class="editorial-petroleo-card">
-              <a [routerLink]="['/post', ed.slug]" class="editorial-petroleo-link">
-                <div class="stitch-card-media editorial-petroleo-media">
-                  <img
-                    appSmartImage
-                    [smartCategory]="ed.category.slug"
-                    [smartHint]="ed.title | stripHtml"
-                    [src]="ed.cover_image_url || '/images/posts/og-hero.jpg'"
-                    [alt]="ed.title | stripHtml"
-                    decoding="async"
-                  />
-                </div>
-                <span class="editorial-theme-badge">{{ getCategoryDisplayLabel(ed.category) }}</span>
-                <h3 class="editorial-petroleo-title">{{ ed.title | stripHtml | sentenceCase }}</h3>
-                <app-post-meta-footer
-                  class="card-meta-bottom"
-                  [post]="ed"
-                  [compact]="true"
-                  [inverted]="true"
-                  [divider]="true"
-                />
+          <!-- Posición inferior derecha: Sección de Agenda (hasta 5 congresos) -->
+          <aside id="agenda" class="agenda-home-card" aria-label="Agenda de congresos médicos">
+            <div class="agenda-home-header">
+              <h2
+                class="agenda-home-title"
+                [style.color]="getCategoryAccentColor(agendaCategory())"
+              >
+                {{ getCategoryDisplayLabel(agendaCategory() ?? { slug: 'agenda', name: 'Agenda' }) }}
+              </h2>
+              <a
+                [routerLink]="['/contenido/categories', agendaCategory()?.slug || 'agenda']"
+                class="agenda-home-see-all"
+              >
+                Ver agenda &rarr;
               </a>
-            </article>
-          }
+            </div>
+
+            @if (agendaEvents().length > 0) {
+              <ol class="agenda-home-list">
+                @for (event of agendaEvents(); track event.id; let idx = $index) {
+                  <li>
+                    <a [routerLink]="['/post', event.slug]" class="agenda-item-link">
+                      <span class="agenda-index">0{{ idx + 1 }}</span>
+                      <div class="agenda-item-copy">
+                        <span class="agenda-item-title">{{ event.title | stripHtml | sentenceCase }}</span>
+                        <span class="agenda-item-meta">
+                          {{ event.published_at | esDate: 'short' }}
+                        </span>
+                      </div>
+                    </a>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <p class="agenda-home-empty">
+                Próximamente nuevos congresos y eventos médicos en nuestra agenda.
+              </p>
+            }
+          </aside>
         </div>
       </section>
 
