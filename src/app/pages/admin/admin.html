@@ -1442,7 +1442,16 @@
 
                   <!-- Vista previa instantánea de título y subtítulo -->
                   <div class="typo-live-sample">
-                    <span class="sample-kicker">Vista previa de tamaño y fuente</span>
+                    <div class="typo-sample-top">
+                      <span class="sample-kicker">Vista previa de tamaño y fuente</span>
+                      <button
+                        type="button"
+                        class="nm-btn-outline btn-compact"
+                        (click)="applyEntryTypographyToBody()"
+                      >
+                        Aplicar esta fuente y tamaño a todo el contenido
+                      </button>
+                    </div>
                     <div
                       class="sample-title"
                       [style.fontFamily]="postTitleFont() || visualSettings().default_title_font"

@@ -1364,6 +1364,18 @@ export class AdminComponent implements OnInit, OnDestroy {
     this.previewMode.set(false);
   }
 
+  protected applyEntryTypographyToBody(): void {
+    const cleaned = formatArticleContentHtml(this.postContentHtml(), {
+      clearAllInlineTypography: true,
+    });
+    this.postContentHtml.set(cleaned);
+    this.postFeedback.set({
+      ok: true,
+      message:
+        'Se aplicaron la fuente y el tamaño seleccionados a todo el contenido del artículo (eliminando estilos heredados).',
+    });
+  }
+
   protected addTag(raw?: string): void {
     const source = raw ?? this.newTagInput();
     const parts = source

@@ -32,11 +32,15 @@ function isEmptyBlock(el: Element): boolean {
  */
 export function stripConflictingInlineTypography(
   container: HTMLElement,
-  options?: { keepColor?: boolean },
+  options?: { keepColor?: boolean; preserveUserTypography?: boolean },
 ): void {
+  const preserveUser = options?.preserveUserTypography ?? false;
   const cleanNode = (el: HTMLElement) => {
-    el.style.fontFamily = '';
-    el.style.fontSize = '';
+    const isUserStyled = preserveUser && el.hasAttribute('data-rte-typo');
+    if (!isUserStyled) {
+      el.style.fontFamily = '';
+      el.style.fontSize = '';
+    }
     el.style.backgroundColor = '';
     el.style.background = '';
     el.style.lineHeight = '';
@@ -55,19 +59,30 @@ export function stripConflictingInlineTypography(
 }
 
 /**
- * Normaliza un encabezado interno (H1–H4): aplica Caja Mixta y elimina estilos inline heredados
- * para que adopte automáticamente la tipografía oficial de encabezados editoriales.
+ * Normaliza un encabezado interno (H1–H4): aplica formato editorial y limpia estilos
+ * pegados ruidosos, preservando cualquier fuente o tamaño asignado manualmente en el editor.
  */
-export function normalizeHeadingElement(heading: HTMLElement): void {
-  stripConflictingInlineTypography(heading);
+export function normalizeHeadingElement(
+  heading: HTMLElement,
+  options?: { preserveUserTypography?: boolean },
+): void {
+  stripConflictingInlineTypography(heading, {
+    preserveUserTypography: options?.preserveUserTypography ?? false,
+  });
   heading.innerHTML = normalizeHtmlSentenceCase(heading.innerHTML);
 }
 
 /**
  * Aplica el formato estándar de firma de autor a un bloque en el editor o al renderizar.
  */
-export function styleAuthorElement(el: HTMLElement, kind: 'author' | 'affiliation'): void {
-  stripConflictingInlineTypography(el);
+export function styleAuthorElement(
+  el: HTMLElement,
+  kind: 'author' | 'affiliation',
+  options?: { preserveUserTypography?: boolean },
+): void {
+  stripConflictingInlineTypography(el, {
+    preserveUserTypography: options?.preserveUserTypography ?? false,
+  });
   el.classList.remove('nm-article-author', 'nm-author-affiliation');
   el.classList.add(kind === 'author' ? 'nm-article-author' : 'nm-author-affiliation');
 }
@@ -137,7 +152,10 @@ function looksLikeReferenceParagraph(el: HTMLElement): boolean {
  * 2. Estandariza la tipografía y Caja Mixta de encabezados (H1–H4) y líneas de autor/afiliación.
  * 3. Detecta y aplica formato compacto en letra gris pequeña (.nm-references) a las referencias.
  */
-export function formatArticleContentHtml(html: string | null | undefined): string {
+export function formatArticleContentHtml(
+  html: string | null | undefined,
+  options?: { normalizeBodyTypography?: boolean; clearAllInlineTypography?: boolean },
+): string {
   if (!html || !html.trim()) return html ?? '';
   if (typeof DOMParser === 'undefined') return html;
 
@@ -145,6 +163,38 @@ export function formatArticleContentHtml(html: string | null | undefined): strin
   const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
   const root = doc.body.firstElementChild as HTMLElement | null;
   if (!root) return html;
+
+  // 0. Si se solicita normalizar la tipografía del cuerpo (ej. al pulsar "Pulir formato",
+  // al pegar desde Word/Wix o al aplicar la tipografía global de la entrada), eliminamos
+  // estilos inline heredados de font-family/font-size y etiquetas <font> obsoletas para que
+  // el texto adopte la fuente y tamaño seleccionados (preservando data-rte-typo salvo clearAll).
+  if (options?.normalizeBodyTypography || options?.clearAllInlineTypography) {
+    const clearAll = Boolean(options.clearAllInlineTypography);
+    root.querySelectorAll('font').forEach((fontEl) => {
+      const span = doc.createElement('span');
+      const color = fontEl.getAttribute('color');
+      if (color) span.style.color = color;
+      while (fontEl.firstChild) {
+        span.appendChild(fontEl.firstChild);
+      }
+      fontEl.replaceWith(span);
+    });
+
+    root.querySelectorAll('*').forEach((node) => {
+      const el = node as HTMLElement;
+      if (clearAll) {
+        el.removeAttribute('data-rte-typo');
+        el.removeAttribute('data-user-typo');
+      } else if (el.hasAttribute('data-rte-typo')) {
+        return;
+      }
+      if (el.style.fontFamily) el.style.fontFamily = '';
+      if (el.style.fontSize) el.style.fontSize = '';
+      if (!el.getAttribute('style')?.trim()) {
+        el.removeAttribute('style');
+      }
+    });
+  }
 
   // 1. Limpiar párrafos vacíos espaciadores después de encabezados y vacíos consecutivos
   const topChildren = Array.from(root.children) as HTMLElement[];
@@ -163,11 +213,11 @@ export function formatArticleContentHtml(html: string | null | undefined): strin
     }
   }
 
-  // 2. Normalizar encabezados internos (Source Serif 4 editorial + Caja Mixta)
+  // 2. Normalizar encabezados internos (respetando fuente/tamaño personalizados con data-rte-typo)
   root.querySelectorAll('h1, h2, h3, h4').forEach((node) => {
     const heading = node as HTMLElement;
     if (heading.closest('.nm-references')) return;
-    normalizeHeadingElement(heading);
+    normalizeHeadingElement(heading, { preserveUserTypography: true });
   });
 
   // 3. Detectar y formatear automáticamente líneas de autor y afiliación en la apertura del artículo
@@ -180,14 +230,14 @@ export function formatArticleContentHtml(html: string | null | undefined): strin
 
     scannedTextBlocks++;
     if (looksLikeAuthorParagraph(el)) {
-      styleAuthorElement(el, 'author');
+      styleAuthorElement(el, 'author', { preserveUserTypography: true });
       // Revisar hasta 2 líneas inmediatas de afiliación / cargo / institución
       let nextIdx = i + 1;
       let affCount = 0;
       while (nextIdx < childrenAfterClean.length && affCount < 2) {
         const nextEl = childrenAfterClean[nextIdx];
         if (looksLikeAuthorAffiliation(nextEl)) {
-          styleAuthorElement(nextEl, 'affiliation');
+          styleAuthorElement(nextEl, 'affiliation', { preserveUserTypography: true });
           affCount++;
           nextIdx++;
         } else {
@@ -206,7 +256,7 @@ export function formatArticleContentHtml(html: string | null | undefined): strin
   // 4. Detectar y envolver referencias en .nm-references (letra gris más pequeña y junta)
   const existingRefBlocks = Array.from(root.querySelectorAll('.nm-references')) as HTMLElement[];
   for (const refBlock of existingRefBlocks) {
-    stripConflictingInlineTypography(refBlock);
+    stripConflictingInlineTypography(refBlock, { preserveUserTypography: true });
   }
 
   if (existingRefBlocks.length === 0) {
@@ -253,7 +303,7 @@ export function formatArticleContentHtml(html: string | null | undefined): strin
         if (idx === 0 && REFERENCES_HEADING_RE.test(getCleanText(node))) {
           node.classList.add('nm-references-heading');
         }
-        stripConflictingInlineTypography(node);
+        stripConflictingInlineTypography(node, { preserveUserTypography: true });
         wrapper.appendChild(node);
       });
     }

@@ -206,7 +206,8 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return;
     const anchor = sel.anchorNode;
-    if (!anchor || !surface.contains(anchor)) return;
+    const focus = sel.focusNode;
+    if (!anchor || !focus || !surface.contains(anchor) || !surface.contains(focus)) return;
     this.savedRange = sel.getRangeAt(0).cloneRange();
     this.inspectActiveFormatting();
   };
@@ -407,6 +408,19 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
       }
     }
 
+    // Si apuntamos a un bloque o contenedor que envuelve nodos de texto estilizados (ej. <p><span style="...">),
+    // descender hasta el primer nodo de texto visible dentro del rango para leer su tipografía real.
+    if (node.nodeType === Node.ELEMENT_NODE && surface.contains(node)) {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      let firstText = walker.nextNode() as Text | null;
+      while (firstText && (firstText.nodeValue ?? '').trim().length === 0) {
+        firstText = walker.nextNode() as Text | null;
+      }
+      if (firstText && firstText.parentElement && surface.contains(firstText.parentElement)) {
+        node = firstText;
+      }
+    }
+
     let el =
       node.nodeType === Node.ELEMENT_NODE
         ? (node as HTMLElement)
@@ -588,8 +602,17 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
    * ======================================================================== */
 
   protected saveSelection(): void {
+    const surface = this.editorEl()?.nativeElement;
+    if (!surface) return;
     const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0) {
+    if (
+      sel &&
+      sel.rangeCount > 0 &&
+      sel.anchorNode &&
+      sel.focusNode &&
+      surface.contains(sel.anchorNode) &&
+      surface.contains(sel.focusNode)
+    ) {
       this.savedRange = sel.getRangeAt(0).cloneRange();
       this.inspectActiveFormatting();
     }
@@ -597,8 +620,15 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
 
   private restoreSelection(): void {
     const surface = this.editorEl()?.nativeElement;
-    if (surface) surface.focus();
-    if (this.savedRange) {
+    if (!surface) return;
+    surface.focus();
+    if (
+      this.savedRange &&
+      this.savedRange.startContainer.isConnected &&
+      this.savedRange.endContainer.isConnected &&
+      surface.contains(this.savedRange.startContainer) &&
+      surface.contains(this.savedRange.endContainer)
+    ) {
       const sel = window.getSelection();
       if (sel) {
         sel.removeAllRanges();
@@ -687,11 +717,13 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
 
   protected onSurfacePaste(): void {
     if (this.mode() !== 'full' || this.htmlMode()) return;
-    // Tras pegar desde Word/Docs/web, normalizamos encabezados, autores, espacios y referencias
+    // Tras pegar desde Word/Docs/web, normalizamos encabezados, autores, espacios, tipografía heredada y referencias
     setTimeout(() => {
       const surface = this.editorEl()?.nativeElement;
       if (!surface) return;
-      const formatted = formatArticleContentHtml(surface.innerHTML);
+      const formatted = formatArticleContentHtml(surface.innerHTML, {
+        normalizeBodyTypography: true,
+      });
       if (formatted !== surface.innerHTML) {
         surface.innerHTML = formatted;
       }
@@ -705,7 +737,9 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     const surface = this.editorEl()?.nativeElement;
     if (!surface) return;
     this.flushPendingHistory();
-    const formatted = formatArticleContentHtml(surface.innerHTML);
+    const formatted = formatArticleContentHtml(surface.innerHTML, {
+      normalizeBodyTypography: true,
+    });
     surface.innerHTML = formatted;
     this.emitCurrentSurface(true);
     this.inspectActiveFormatting();
@@ -861,7 +895,7 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     const select = event.target as HTMLSelectElement;
     const family = select.value;
     if (!family || this.htmlMode()) return;
-    this.wrapSelectionWithStyle({ fontFamily: family });
+    this.applyTypographyStyle('fontFamily', family);
     this.inspectActiveFormatting();
   }
 
@@ -869,7 +903,7 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     const select = event.target as HTMLSelectElement;
     const size = select.value;
     if (!size || this.htmlMode()) return;
-    this.wrapSelectionWithStyle({ fontSize: size });
+    this.applyTypographyStyle('fontSize', size);
     this.inspectActiveFormatting();
   }
 
@@ -1011,6 +1045,140 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     return [];
   }
 
+  /**
+   * Aplica fontFamily o fontSize de forma segura sobre cualquier selección:
+   * - Funciona dentro de un mismo párrafo, encabezados (H1-H4), listas, tablas o múltiples párrafos.
+   * - Sobrescribe cualquier <span style="..."> o <font> previo heredado de Word/Wix sin generar
+   *   HTML inválido (nunca envuelve bloques <p>/<h2> dentro de <span>).
+   * - Marca cada nodo con `data-rte-typo="1"` para que el auto-formateador respete el ajuste manual.
+   */
+  private applyTypographyStyle(prop: 'fontFamily' | 'fontSize', value: string): void {
+    const surface = this.editorEl()?.nativeElement;
+    if (!surface) return;
+
+    this.flushPendingHistory();
+    this.restoreSelection();
+
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+
+    const range = sel.getRangeAt(0);
+    if (!surface.contains(range.commonAncestorContainer)) return;
+
+    // Caso 1: cursor colapsado (sin texto resaltado) -> preparar span activo donde escribirá el usuario
+    if (range.collapsed) {
+      const span = document.createElement('span');
+      span.setAttribute('data-rte-typo', '1');
+      span.style[prop] = value;
+      const zwsp = document.createTextNode('\u200B');
+      span.appendChild(zwsp);
+      range.insertNode(span);
+
+      const newRange = document.createRange();
+      newRange.setStart(zwsp, 1);
+      newRange.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(newRange);
+      this.savedRange = newRange.cloneRange();
+
+      if (prop === 'fontFamily') {
+        const matched = this.matchFontOption(value);
+        this.activeFont.set(matched?.value ?? value);
+        this.activeFontLabel.set(
+          matched?.label.split(' (')[0] ?? value.split(',')[0]?.replace(/['"]/g, '').trim() ?? '',
+        );
+      } else {
+        this.activeFontSize.set(value);
+      }
+
+      this.emitCurrentSurface(true);
+      return;
+    }
+
+    // Caso 2: selección de texto (simple o multipárrafo) -> estilizar cada tramo de texto directamente
+    const textNodes: Text[] = [];
+    const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+    let curr = walker.nextNode() as Text | null;
+    while (curr) {
+      if (range.intersectsNode(curr)) {
+        textNodes.push(curr);
+      }
+      curr = walker.nextNode() as Text | null;
+    }
+
+    if (textNodes.length === 0) return;
+
+    const startContainer = range.startContainer;
+    const startOffset = range.startOffset;
+    const endContainer = range.endContainer;
+    const endOffset = range.endOffset;
+
+    const styledTextNodes: Text[] = [];
+
+    for (const rawNode of textNodes) {
+      let target: Text = rawNode;
+
+      const isStart = rawNode === startContainer;
+      const isEnd = rawNode === endContainer;
+      const sliceStart = isStart ? Math.max(0, Math.min(startOffset, target.length)) : 0;
+      const sliceEnd = isEnd ? Math.max(sliceStart, Math.min(endOffset, target.length)) : target.length;
+
+      if (sliceEnd <= sliceStart) continue;
+
+      const selectedSlice = target.data.slice(sliceStart, sliceEnd);
+      // Ignorar espacios estructurales sueltos entre bloques (saltos de línea de indentación HTML)
+      if (!selectedSlice.trim() && target.parentElement === surface) continue;
+
+      // Dividir primero el final y luego el inicio para aislar exactamente el texto seleccionado
+      if (sliceEnd < target.length) {
+        target.splitText(sliceEnd);
+      }
+      if (sliceStart > 0) {
+        target = target.splitText(sliceStart);
+      }
+
+      // Si el padre inmediato ya es un <span> que envuelve únicamente este texto, actualizarlo in-place
+      const parent = target.parentElement;
+      if (
+        parent &&
+        parent !== surface &&
+        parent.tagName === 'SPAN' &&
+        parent.childNodes.length === 1
+      ) {
+        parent.setAttribute('data-rte-typo', '1');
+        parent.style[prop] = value;
+      } else {
+        const span = document.createElement('span');
+        span.setAttribute('data-rte-typo', '1');
+        span.style[prop] = value;
+        target.before(span);
+        span.appendChild(target);
+      }
+
+      // Si el texto estilizado vive dentro de un encabezado (H1-H4), marcar el encabezado
+      // para que formatArticleContentHtml preserve la tipografía elegida manualmente.
+      const headingAncestor = target.parentElement?.closest('h1, h2, h3, h4');
+      if (headingAncestor && surface.contains(headingAncestor)) {
+        headingAncestor.setAttribute('data-user-typo', '1');
+      }
+
+      styledTextNodes.push(target);
+    }
+
+    if (styledTextNodes.length > 0) {
+      const firstText = styledTextNodes[0];
+      const lastText = styledTextNodes[styledTextNodes.length - 1];
+      const newRange = document.createRange();
+      newRange.setStart(firstText, 0);
+      newRange.setEnd(lastText, lastText.length);
+      sel.removeAllRanges();
+      sel.addRange(newRange);
+      this.savedRange = newRange.cloneRange();
+    }
+
+    this.emitCurrentSurface(true);
+  }
+
   private wrapSelectionWithStyle(styles: Partial<CSSStyleDeclaration>): void {
     this.flushPendingHistory();
     this.restoreSelection();
@@ -1022,10 +1190,11 @@ export class RichTextEditorComponent implements AfterViewInit, OnDestroy {
     Object.assign(span.style, styles);
 
     if (range.collapsed) {
-      span.innerHTML = '&#8203;';
+      const zwsp = document.createTextNode('\u200B');
+      span.appendChild(zwsp);
       range.insertNode(span);
       const newRange = document.createRange();
-      newRange.setStart(span, 1);
+      newRange.setStart(zwsp, 1);
       newRange.collapse(true);
       sel.removeAllRanges();
       sel.addRange(newRange);

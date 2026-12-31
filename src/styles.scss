@@ -215,8 +215,8 @@ select {
   h2,
   h3,
   h4 {
-    span,
-    strong {
+    span:not([data-rte-typo]),
+    strong:not([data-rte-typo]) {
       font-family: inherit;
       font-size: inherit;
       line-height: inherit;
@@ -242,8 +242,8 @@ select {
     padding-left: 12px;
     border-left: 3px solid var(--nm-verde-clinico);
 
-    strong,
-    span {
+    strong:not([data-rte-typo]),
+    span:not([data-rte-typo]) {
       font-family: inherit;
       font-size: inherit;
       color: inherit;
@@ -265,7 +265,7 @@ select {
     padding-left: 12px;
     border-left: 3px solid var(--nm-menta-suave);
 
-    span {
+    span:not([data-rte-typo]) {
       font-family: inherit;
       font-size: inherit;
       color: inherit;
