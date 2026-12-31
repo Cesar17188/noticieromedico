@@ -152,6 +152,112 @@ function looksLikeReferenceParagraph(el: HTMLElement): boolean {
  * 2. Estandariza la tipografía y Caja Mixta de encabezados (H1–H4) y líneas de autor/afiliación.
  * 3. Detecta y aplica formato compacto en letra gris pequeña (.nm-references) a las referencias.
  */
+const BLOCK_CHILD_SELECTOR = 'p, div, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, table, figure, hr';
+const WORD_CLASS_RE = /^Mso/i;
+const WORD_FONT_RE = /\b(times\s+new\s+roman|calibri|cambria|arial|tahoma|verdana)\b/i;
+
+function isWordLegacyElement(el: HTMLElement): boolean {
+  if (el.hasAttribute('data-rte-typo')) return false;
+  if (Array.from(el.classList).some((c) => WORD_CLASS_RE.test(c))) return true;
+  if (el.hasAttribute('lang')) return true;
+  const rawStyle = el.getAttribute('style') || '';
+  if (/mso-/i.test(rawStyle)) return true;
+  if (/\bfont-size\s*:\s*[\d.]+\s*pt\b/i.test(rawStyle)) return true;
+  if (el.style.fontFamily && WORD_FONT_RE.test(el.style.fontFamily)) return true;
+  return false;
+}
+
+function cleanWordAndLegacyMarkup(root: HTMLElement): void {
+  // 1. Desenvolver <span> inválidos que contienen elementos de bloque (<p>, <h2>, <ul>, etc.)
+  let unwrapped = true;
+  while (unwrapped) {
+    unwrapped = false;
+    const spans = Array.from(root.querySelectorAll('span')) as HTMLElement[];
+    for (const span of spans) {
+      if (!span.isConnected) continue;
+      if (span.querySelector(BLOCK_CHILD_SELECTOR)) {
+        const parent = span.parentNode;
+        if (!parent) continue;
+        while (span.firstChild) {
+          parent.insertBefore(span.firstChild, span);
+        }
+        span.remove();
+        unwrapped = true;
+      }
+    }
+  }
+
+  // 2. Limpiar clases y estilos heredados de Microsoft Word (MsoNoSpacing, MsoNormal, Times New Roman, 12pt, line-height: 1)
+  // Primero marcamos todos los nodos Word y sus descendientes antes de quitar las clases Mso*
+  const allEls = Array.from(root.querySelectorAll('*')) as HTMLElement[];
+  const msoNodes = new Set<HTMLElement>();
+  for (const el of allEls) {
+    if (Array.from(el.classList).some((c) => WORD_CLASS_RE.test(c))) {
+      msoNodes.add(el);
+      el.querySelectorAll('*').forEach((desc) => msoNodes.add(desc as HTMLElement));
+    }
+  }
+
+  for (const el of allEls) {
+    if (el.hasAttribute('data-rte-typo')) continue;
+    const isMsoTree = msoNodes.has(el);
+    const isWordNode = isMsoTree || isWordLegacyElement(el);
+
+    if (!isWordNode) continue;
+
+    for (const cls of Array.from(el.classList)) {
+      if (WORD_CLASS_RE.test(cls)) {
+        el.classList.remove(cls);
+      }
+    }
+    if (!el.getAttribute('class')?.trim()) {
+      el.removeAttribute('class');
+    }
+    if (el.hasAttribute('lang')) {
+      el.removeAttribute('lang');
+    }
+
+    el.style.fontFamily = '';
+    el.style.fontSize = '';
+    el.style.lineHeight = '';
+    el.style.backgroundColor = '';
+    el.style.background = '';
+    if (isMsoTree) {
+      el.style.textAlign = '';
+      el.style.margin = '';
+      el.style.marginTop = '';
+      el.style.marginBottom = '';
+      el.style.color = '';
+    }
+
+    if (!el.getAttribute('style')?.trim()) {
+      el.removeAttribute('style');
+    }
+  }
+
+  // 3. Eliminar <span> vacíos o sin atributos redundantes (sin tocar los marcados con data-rte-typo)
+  const spansAfter = Array.from(root.querySelectorAll('span')) as HTMLElement[];
+  for (const span of spansAfter) {
+    if (!span.isConnected || span.hasAttribute('data-rte-typo')) continue;
+    if (span.attributes.length === 0) {
+      const parent = span.parentNode;
+      if (!parent) continue;
+      while (span.firstChild) {
+        parent.insertBefore(span.firstChild, span);
+      }
+      span.remove();
+    }
+  }
+
+  // 4. Eliminar bloques vacíos (párrafos vacíos con solo <br>/<b>/<span> de Word)
+  Array.from(root.children).forEach((child) => {
+    const el = child as HTMLElement;
+    if (isEmptyBlock(el)) {
+      el.remove();
+    }
+  });
+}
+
 export function formatArticleContentHtml(
   html: string | null | undefined,
   options?: { normalizeBodyTypography?: boolean; clearAllInlineTypography?: boolean },
@@ -164,7 +270,10 @@ export function formatArticleContentHtml(
   const root = doc.body.firstElementChild as HTMLElement | null;
   if (!root) return html;
 
-  // 0. Si se solicita normalizar la tipografía del cuerpo (ej. al pulsar "Pulir formato",
+  // 0a. Limpiar siempre envoltorios inválidos (<span> alrededor de <p>) y formato heredado de Word (Mso*)
+  cleanWordAndLegacyMarkup(root);
+
+  // 0b. Si se solicita normalizar la tipografía del cuerpo (ej. al pulsar "Pulir formato",
   // al pegar desde Word/Wix o al aplicar la tipografía global de la entrada), eliminamos
   // estilos inline heredados de font-family/font-size y etiquetas <font> obsoletas para que
   // el texto adopte la fuente y tamaño seleccionados (preservando data-rte-typo salvo clearAll).
