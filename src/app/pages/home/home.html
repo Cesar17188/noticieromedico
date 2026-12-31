@@ -260,7 +260,7 @@
               </div>
 
               <div class="category-cards-grid" [class.agenda-two-rows]="sec.isAgenda && sec.posts.length > 3">
-                @for (post of sec.posts; track post.id; let isOdd = $odd) {
+                @for (post of sec.posts; track post.id; let isOdd = $odd; let idx = $index) {
                   <article
                     class="stitch-card"
                     [class.surface-white]="!isOdd"
@@ -280,6 +280,9 @@
                       </div>
                       @if (getCategoryDisplayLabel(post.category); as catLabel) {
                         <span class="kicker section-kicker">{{ catLabel }}</span>
+                      }
+                      @if (sec.isAgenda) {
+                        <span class="agenda-congress-label">Congreso #{{ idx + 1 }}, 2027</span>
                       }
                       <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                       @if (post.excerpt) {

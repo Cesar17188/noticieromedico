@@ -286,7 +286,7 @@
         @if (isAgendaMultiFeatured()) {
           <!-- Si hay más de 3 noticias destacadas en Agenda: filas de 3 en 3 dejando espacios en blanco si la última fila no se completa -->
           <div class="agenda-featured-grid-3">
-            @for (post of agendaMultiFeaturedPosts(); track post.id) {
+            @for (post of agendaMultiFeaturedPosts(); track post.id; let idx = $index) {
               <article class="featured-large-card">
                 <a [routerLink]="['/post', post.slug]" class="featured-large-link">
                   <div class="featured-large-media">
@@ -306,6 +306,7 @@
                         {{ catLabel }}
                       </span>
                     }
+                    <span class="agenda-congress-label">Congreso #{{ idx + 1 }}, 2027</span>
                     <h3 class="featured-large-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                     @if (post.excerpt) {
                       <p class="featured-large-excerpt">{{ post.excerpt }}</p>
@@ -337,6 +338,9 @@
                       {{ catLabel }}
                     </span>
                   }
+                  @if (isAgendaView()) {
+                    <span class="agenda-congress-label">Congreso #1, 2027</span>
+                  }
                   <h2 class="featured-lead-title">{{ lead.title | stripHtml | sentenceCase }}</h2>
                   @if (lead.excerpt) {
                     <p class="featured-lead-excerpt">{{ lead.excerpt }}</p>
@@ -349,7 +353,7 @@
 
           @if (featuredPair().length > 0) {
             <div class="featured-pair-grid">
-              @for (post of featuredPair(); track post.id) {
+              @for (post of featuredPair(); track post.id; let idx = $index) {
                 <article class="featured-large-card">
                   <a [routerLink]="['/post', post.slug]" class="featured-large-link">
                     <div class="featured-large-media">
@@ -368,6 +372,9 @@
                         <span class="card-kicker" [style.color]="getCategoryAccentColor(post.category)">
                           {{ catLabel }}
                         </span>
+                      }
+                      @if (isAgendaView()) {
+                        <span class="agenda-congress-label">Congreso #{{ idx + 2 }}, 2027</span>
                       }
                       <h3 class="featured-large-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                       @if (post.excerpt) {

@@ -23,6 +23,7 @@ interface EditionSectionView {
   themeVars: Record<string, string>;
   displayTitle: string;
   titleParts: SplitSectionTitle;
+  isAgenda: boolean;
 }
 
 @Component({
@@ -142,6 +143,7 @@ export class CurrentEditionComponent {
             themeVars: buildSectionThemeVars(category),
             displayTitle,
             titleParts: splitSectionTitle(displayTitle, theme.twoToneTitle),
+            isAgenda,
           };
         }),
       );

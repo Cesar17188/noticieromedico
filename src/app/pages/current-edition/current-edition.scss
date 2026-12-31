@@ -363,6 +363,17 @@
   color: var(--sec-accent, var(--nm-verde-clinico));
 }
 
+.agenda-congress-label {
+  display: inline-block;
+  font-family: var(--nm-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.15px;
+  color: var(--nm-text-muted);
+  margin-top: -4px;
+}
+
 .card-headline-sm {
   margin: 0;
   font-family: var(--nm-font-display);

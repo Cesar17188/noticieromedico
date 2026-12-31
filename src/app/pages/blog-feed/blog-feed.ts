@@ -278,6 +278,10 @@ export class BlogFeedComponent implements OnInit {
     return [...pinned, ...all.filter((p) => !pinnedSet.has(p.id))];
   });
 
+  protected readonly isAgendaView = computed<boolean>(() =>
+    this.blogService.isAgendaCategory(this.activeCategory()),
+  );
+
   // Cuando en Agenda hay más de 3 noticias destacadas, se muestran todas en filas de 3 en 3
   protected readonly agendaMultiFeaturedPosts = computed<BlogPost[]>(() => {
     const activeCat = this.activeCategory();
