@@ -196,24 +196,56 @@
   text-wrap: pretty;
 }
 
-/* Columna central (3 cols): Comunidad LinkedIn + Secundaria */
-.hero-center-col {
-  grid-column: span 3;
+/* Mitad derecha (6 cols): arriba Redes + Franjas por sección (3 más vistas), abajo Editorial a 2 columnas */
+.hero-right-col {
+  grid-column: span 6;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
+}
+
+.hero-right-top {
+  display: grid;
+  grid-template-columns: minmax(0, 4.4fr) minmax(0, 7.6fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.hero-editorial-wide {
+  width: 100%;
+}
+
+.editorial-two-col-link {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.editorial-two-col-media {
+  aspect-ratio: 16 / 10;
+  height: 100%;
+  min-height: 150px;
+}
+
+.editorial-two-col-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
 .community-card {
   background: var(--nm-marfil-calido);
   border: 1px solid var(--nm-border);
   border-radius: var(--nm-radius);
-  padding: 18px 16px;
+  padding: 20px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .social-pill-btn {
@@ -286,27 +318,212 @@
   }
 }
 
-.secondary-hero-card {
-  background: var(--nm-bg);
+/* Panel compacto de franjas por sección (3 más vistas cada una) */
+.section-strips-panel {
+  background: #ffffff;
+  border: 1px solid var(--nm-border);
   border-radius: var(--nm-radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 330px;
+  min-width: 0;
 }
 
-.secondary-hero-link {
+.section-strips-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--nm-border);
+  flex-shrink: 0;
+}
+
+.section-strips-heading {
+  margin: 0;
+  font-family: var(--nm-font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--nm-blue-navy);
+}
+
+.section-strips-count {
+  font-family: var(--nm-font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--nm-blue);
+  background: var(--nm-blue-tint);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.section-strips-scroll {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow-y: auto;
+  padding-right: 4px;
+  flex: 1;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #c2d7d1 transparent;
 
-  &:hover .interactive-title {
-    color: var(--nm-blue);
+  &::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #c2d7d1;
+    border-radius: 999px;
   }
 }
 
-.secondary-hero-media {
+.section-mini-strip {
+  border: 1px solid var(--nm-border);
+  border-left: 3.5px solid var(--sec-accent, var(--nm-verde-clinico));
+  border-radius: var(--nm-radius-sm);
+  background: var(--nm-bg);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.mini-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--sec-soft-bg, var(--nm-marfil-calido));
+  border-bottom: 1px solid var(--nm-border);
+}
+
+.mini-strip-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--nm-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sec-title, var(--nm-blue-navy));
+  letter-spacing: 0.1px;
+  min-width: 0;
+
+  &:hover {
+    color: var(--sec-accent, var(--nm-blue));
+  }
+}
+
+.mini-strip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sec-accent, var(--nm-verde-clinico));
+  flex-shrink: 0;
+}
+
+.mini-strip-more {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sec-accent, var(--nm-blue));
+  flex-shrink: 0;
+  transition: transform var(--nm-transition);
+
+  &:hover {
+    transform: translateX(2px);
+  }
+}
+
+.mini-strip-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 10px 6px;
+  display: flex;
+  flex-direction: column;
+
+  li {
+    padding: 5px 0;
+    border-bottom: 1px dashed #e6ecea;
+
+    &:last-child {
+      border-bottom: 0;
+      padding-bottom: 2px;
+    }
+  }
+}
+
+.mini-strip-post-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--nm-blue-navy);
+  transition: color var(--nm-transition);
+
+  &:hover {
+    color: var(--sec-accent, var(--nm-blue));
+  }
+}
+
+.mini-strip-num {
+  font-family: var(--nm-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sec-accent, var(--nm-blue));
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.mini-strip-post-title {
+  font-family: var(--nm-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 17.5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ========== 2. SEGUNDA FRANJA PRINCIPAL (DESTACADO 17.900 VISUALIZACIONES) ========== */
+.home-spotlight-band {
+  width: 100%;
+}
+
+.home-spotlight-card {
+  background: var(--nm-marfil-calido);
+  border: 1px solid var(--nm-border);
+  border-radius: var(--nm-radius-md);
+  overflow: hidden;
+  transition: border-color var(--nm-transition);
+
+  &:hover {
+    border-color: var(--sec-accent, var(--nm-verde-clinico));
+
+    .interactive-title {
+      color: var(--sec-accent, var(--nm-verde-clinico));
+    }
+  }
+}
+
+.home-spotlight-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 28px;
+  padding: 22px;
+  align-items: stretch;
+}
+
+.home-spotlight-media {
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: var(--nm-radius-sm);
+  border-radius: var(--nm-radius);
   overflow: hidden;
-  background: var(--nm-marfil-calido);
+  background: var(--nm-surface);
 
   img {
     width: 100%;
@@ -316,125 +533,28 @@
   }
 }
 
-/* Columna derecha (3 cols): Editorial en Verde petróleo */
-.hero-editorial-aside {
-  grid-column: span 3;
+.home-spotlight-body {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  padding: 4px 4px 2px 0;
 }
 
-/* Recuadro de Agenda en la fila inferior (hasta 5 congresos) */
-.agenda-home-card {
-  background: var(--nm-blue-tint);
-  color: var(--nm-blue-navy);
-  border: 1px solid var(--nm-outline);
-  border-radius: var(--nm-radius);
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  height: 100%;
-}
-
-.agenda-home-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  border-bottom: 1px solid var(--nm-outline);
-  padding-bottom: 10px;
-}
-
-.agenda-home-title {
+.home-spotlight-title {
   margin: 0;
   font-family: var(--nm-font-display);
-  font-size: 20px;
+  font-size: 30px;
   font-weight: 700;
-  line-height: 24px;
-  letter-spacing: -0.1px;
-  color: var(--nm-blue);
-}
-
-.agenda-home-see-all {
-  font-family: var(--nm-font-sans);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--nm-blue);
-  white-space: nowrap;
-  transition: color var(--nm-transition);
-
-  &:hover {
-    color: var(--nm-blue-navy);
-  }
-}
-
-.agenda-home-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-
-  li {
-    padding: 11px 0;
-    border-bottom: 1px solid var(--nm-outline);
-
-    &:first-child {
-      padding-top: 0;
-    }
-
-    &:last-child {
-      padding-bottom: 0;
-      border-bottom: 0;
-    }
-  }
-}
-
-.agenda-item-link {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-
-  &:hover .agenda-item-title {
-    color: var(--nm-blue);
-  }
-}
-
-.agenda-index {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--nm-blue);
-  font-variant-numeric: tabular-nums;
-  line-height: 20px;
-  flex-shrink: 0;
-}
-
-.agenda-item-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.agenda-item-title {
-  font-family: var(--nm-font-sans);
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--nm-blue-navy);
+  line-height: 1.22;
+  letter-spacing: -0.3px;
+  color: var(--nm-petroleo);
   transition: color var(--nm-transition);
 }
 
-.agenda-item-meta {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--nm-text-muted);
-}
-
-.agenda-home-empty {
-  margin: 0;
-  font-size: 14px;
-  color: var(--nm-text-muted);
+.home-sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
 }
 
 /* ========== 2. EVIDENCIA EN 3 MINUTOS + EDITORIAL VERDE PETRÓLEO ========== */
@@ -609,6 +729,24 @@
   &.cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  /* Agenda: 5 entradas ajustadas en 2 filas equilibradas (3 arriba + 2 abajo a ancho completo) */
+  &.agenda-two-rows {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+
+    > .stitch-card {
+      grid-column: span 2;
+    }
+
+    > .stitch-card:nth-child(n + 4) {
+      grid-column: span 3;
+    }
+
+    .stitch-card-media {
+      aspect-ratio: auto;
+      height: 210px;
+    }
+  }
 }
 
 .section-empty-card {
@@ -710,14 +848,8 @@
   }
 
   .hero-lead,
-  .hero-center-col,
-  .hero-editorial-aside {
+  .hero-right-col {
     grid-column: span 1;
-  }
-
-  .hero-center-col {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -749,11 +881,52 @@
     font-size: 28px;
   }
 
-  .hero-center-col,
+  .hero-right-top,
+  .editorial-two-col-link,
+  .home-spotlight-link,
   .evidence-grid,
   .category-cards-grid,
-  .category-cards-grid.cols-2 {
+  .category-cards-grid.cols-2,
+  .category-cards-grid.agenda-two-rows {
     grid-template-columns: 1fr;
+  }
+
+  .category-cards-grid.agenda-two-rows {
+    > .stitch-card,
+    > .stitch-card:nth-child(n + 4) {
+      grid-column: span 1;
+    }
+
+    .stitch-card-media {
+      height: auto;
+      aspect-ratio: 16 / 10;
+    }
+  }
+
+  .home-spotlight-link {
+    gap: 18px;
+    padding: 16px;
+  }
+
+  .home-spotlight-title {
+    font-size: 24px;
+  }
+
+  .home-spotlight-media {
+    aspect-ratio: auto;
+    max-height: none;
+    background: var(--nm-bg);
+
+    img {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+    }
+  }
+
+  .section-strips-panel {
+    height: auto;
+    max-height: 380px;
   }
 
   .hero-lead-media {

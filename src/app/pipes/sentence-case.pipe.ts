@@ -84,12 +84,20 @@ function applySpanishMixedCase(text: string, state: { forceNextCap: boolean }): 
   );
 }
 
+function applyInitialCapitalOnly(text: string, state: { capitalized: boolean }): string {
+  const lower = text.toLocaleLowerCase('es');
+  if (state.capitalized) return lower;
+  return lower.replace(/[a-záéíóúüñ]/i, (ch) => {
+    state.capitalized = true;
+    return ch.toLocaleUpperCase('es');
+  });
+}
+
 /**
- * Aplica formato de Caja Mixta editorial en español (ej. "Diseño Editorial",
- * "Laboratorio Clínico en Hígado Graso") a títulos y subtítulos, conservando
- * siglas médicas, números romanos y conectores breves en minúscula.
+ * Aplica formato de Caja Mixta editorial en español (ej. "Ciencia y Tecnología",
+ * "Consulta Externa") para nombres de secciones.
  */
-export function toSpanishSentenceCase(value: string | null | undefined): string {
+export function toSpanishMixedCase(value: string | null | undefined): string {
   if (!value) return '';
   const trimmed = value.trim();
   if (!trimmed) return '';
@@ -97,8 +105,19 @@ export function toSpanishSentenceCase(value: string | null | undefined): string 
 }
 
 /**
- * Normaliza un fragmento HTML de título o subtítulo a Caja Mixta conservando todas
- * las etiquetas inline (<strong>, <em>, <span>, <sup>, <br>).
+ * Aplica formato de oración estricto para títulos de entradas:
+ * solo la primera letra al inicio en mayúscula y todas las demás en minúscula.
+ */
+export function toSpanishSentenceCase(value: string | null | undefined): string {
+  if (!value) return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  return applyInitialCapitalOnly(trimmed, { capitalized: false });
+}
+
+/**
+ * Normaliza un fragmento HTML de título dejando solo la primera letra al inicio en mayúscula
+ * y el resto en minúscula, conservando todas las etiquetas inline (<strong>, <em>, <span>, <sup>, <br>).
  */
 export function normalizeHtmlSentenceCase(html: string | null | undefined): string {
   if (!html) return '';
@@ -114,13 +133,13 @@ export function normalizeHtmlSentenceCase(html: string | null | undefined): stri
   const root = doc.body.firstElementChild;
   if (!root) return html;
 
-  const state = { forceNextCap: true };
+  const state = { capitalized: false };
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node = walker.nextNode();
   while (node) {
     const raw = node.nodeValue || '';
     if (raw.length > 0) {
-      node.nodeValue = applySpanishMixedCase(raw, state);
+      node.nodeValue = applyInitialCapitalOnly(raw, state);
     }
     node = walker.nextNode();
   }

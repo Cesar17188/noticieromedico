@@ -1,5 +1,5 @@
 import { Category } from '../models/blog.models';
-import { toSpanishSentenceCase } from '../pipes/sentence-case.pipe';
+import { toSpanishMixedCase } from '../pipes/sentence-case.pipe';
 
 export type SectionThemeKey =
   | 'terracota'
@@ -323,7 +323,7 @@ export function resolveSectionDisplayTitle(
   category?: Partial<Pick<Category, 'name' | 'slug' | 'is_special' | 'home_layout' | 'section_subtitle'>> | null,
 ): string {
   if (!category) return '';
-  return toSpanishSentenceCase(category.name ?? '');
+  return toSpanishMixedCase(category.name ?? '');
 }
 
 /**

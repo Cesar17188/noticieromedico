@@ -3,7 +3,7 @@
     @if (loading()) {
       <div class="home-loading">Cargando publicaciones médicas...</div>
     } @else {
-      <!-- 1. GRILLA HERO DE PORTADA (12 columnas: Reportaje principal + Redes/Secundaria + Editorial) -->
+      <!-- 1. GRILLA HERO DE PORTADA (12 columnas: Principal 6 cols | Derecha 6 cols: Redes + Franjas más vistas por sección arriba y Editorial en 2 columnas abajo) -->
       @if (heroPost(); as lead) {
         <section class="hero-grid" aria-label="Noticias destacadas">
           <!-- Columna izquierda (6 cols): Reportaje principal -->
@@ -32,220 +32,270 @@
             </a>
           </article>
 
-          <!-- Columna central (3 cols): Tarjeta de Comunidad en Marfil cálido + Tarjeta secundaria -->
-          <div class="hero-center-col">
-            <article class="community-card" aria-label="Redes sociales de Noticiero Médico">
-              <h2 class="card-headline-sm">Noticiero Médico en Redes</h2>
+          <!-- Mitad derecha (6 cols): arriba Redes + Franjas por sección (3 más vistas), abajo Editorial ocupando las 2 columnas -->
+          <div class="hero-right-col">
+            <div class="hero-right-top">
+              <article class="community-card" aria-label="Redes sociales de Noticiero Médico">
+                <h2 class="card-headline-sm">Noticiero Médico en Redes</h2>
 
-              <a
-                [href]="officialSocialLinks.linkedin"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="social-pill-btn social-linkedin"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
-                </svg>
-                <span>Seguir en LinkedIn</span>
-              </a>
-
-              <div class="social-icon-row" aria-label="Otras redes oficiales">
                 <a
-                  [href]="officialSocialLinks.facebook"
+                  [href]="officialSocialLinks.linkedin"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="social-icon-btn social-facebook"
-                  aria-label="Facebook de Noticiero Médico"
-                  title="Facebook"
+                  class="social-pill-btn social-linkedin"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.84c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.78-1.63 1.57v1.89h2.78l-.44 2.91h-2.34V22c4.78-.76 8.43-4.92 8.43-9.94z" />
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
                   </svg>
+                  <span>Seguir en LinkedIn</span>
                 </a>
 
-                <a
-                  [href]="officialSocialLinks.instagram"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="social-icon-btn social-instagram"
-                  aria-label="Instagram de Noticiero Médico"
-                  title="Instagram"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-                  </svg>
-                </a>
+                <div class="social-icon-row" aria-label="Otras redes oficiales">
+                  <a
+                    [href]="officialSocialLinks.facebook"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="social-icon-btn social-facebook"
+                    aria-label="Facebook de Noticiero Médico"
+                    title="Facebook"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.84c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.78-1.63 1.57v1.89h2.78l-.44 2.91h-2.34V22c4.78-.76 8.43-4.92 8.43-9.94z" />
+                    </svg>
+                  </a>
 
-                <a
-                  [href]="officialSocialLinks.email"
-                  class="social-icon-btn social-email"
-                  aria-label="Enviar correo a noticieromedico@gmail.com"
-                  title="Escribir a noticieromedico@gmail.com"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="2" y="4" width="20" height="16" rx="2" />
-                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                  </svg>
-                </a>
-              </div>
-            </article>
+                  <a
+                    [href]="officialSocialLinks.instagram"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="social-icon-btn social-instagram"
+                    aria-label="Instagram de Noticiero Médico"
+                    title="Instagram"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                    </svg>
+                  </a>
 
-            @if (secondaryHeroPost(); as secPost) {
-              <article class="secondary-hero-card">
-                <a [routerLink]="['/post', secPost.slug]" class="secondary-hero-link">
-                  <div class="secondary-hero-media">
-                    <img
-                      appSmartImage
-                      [smartCategory]="secPost.category.slug"
-                      [smartHint]="secPost.title | stripHtml"
-                      [src]="secPost.cover_image_url || '/images/posts/og-hero.jpg'"
-                      [alt]="secPost.title | stripHtml"
-                      decoding="async"
-                    />
-                  </div>
-                  @if (getCategoryDisplayLabel(secPost.category); as catLabel) {
-                    <span class="kicker" [style.color]="getCategoryAccentColor(secPost.category)">
-                      {{ catLabel }}
-                    </span>
-                  }
-                  <h2 class="card-headline-sm interactive-title">{{ secPost.title | stripHtml | sentenceCase }}</h2>
-                  <app-post-meta-footer [post]="secPost" [compact]="true" [divider]="true" />
-                </a>
+                  <a
+                    [href]="officialSocialLinks.email"
+                    class="social-icon-btn social-email"
+                    aria-label="Enviar correo a noticieromedico@gmail.com"
+                    title="Escribir a noticieromedico@gmail.com"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="2" y="4" width="20" height="16" rx="2" />
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                    </svg>
+                  </a>
+                </div>
               </article>
+
+              @if (sectionTopStrips().length > 0) {
+                <section
+                  class="section-strips-panel"
+                  aria-label="Noticias más vistas por sección"
+                >
+                  <div class="section-strips-header">
+                    <h2 class="section-strips-heading">Más vistas por sección</h2>
+                    <span class="section-strips-count">{{ sectionTopStrips().length }} secciones</span>
+                  </div>
+
+                  <div class="section-strips-scroll">
+                    @for (strip of sectionTopStrips(); track strip.category.id) {
+                      <div class="section-mini-strip" [style]="strip.themeVars">
+                        <div class="mini-strip-head">
+                          <a
+                            [routerLink]="['/contenido/categories', strip.category.slug]"
+                            class="mini-strip-section-link"
+                          >
+                            <span class="mini-strip-dot" aria-hidden="true"></span>
+                            <span>{{ strip.displayTitle }}</span>
+                          </a>
+                          <a
+                            [routerLink]="['/contenido/categories', strip.category.slug]"
+                            class="mini-strip-more"
+                            [attr.aria-label]="'Ver sección ' + strip.displayTitle"
+                          >
+                            &rarr;
+                          </a>
+                        </div>
+
+                        <ol class="mini-strip-list">
+                          @for (item of strip.posts; track item.id; let idx = $index) {
+                            <li>
+                              <a
+                                [routerLink]="['/post', item.slug]"
+                                class="mini-strip-post-link"
+                                [title]="item.title | stripHtml | sentenceCase"
+                              >
+                                <span class="mini-strip-num">{{ idx + 1 }}</span>
+                                <span class="mini-strip-post-title">
+                                  {{ item.title | stripHtml | sentenceCase }}
+                                </span>
+                              </a>
+                            </li>
+                          }
+                        </ol>
+                      </div>
+                    }
+                  </div>
+                </section>
+              }
+            </div>
+
+            <!-- Debajo de Redes y Secundaria: Editorial ocupando las 2 columnas (imagen + título/datos) -->
+            @if (editorialSpotlight(); as ed) {
+              <aside id="editorial" class="hero-editorial-wide" aria-label="Editorial">
+                <article class="editorial-petroleo-card editorial-two-col">
+                  <a [routerLink]="['/post', ed.slug]" class="editorial-two-col-link">
+                    <div class="stitch-card-media editorial-petroleo-media editorial-two-col-media">
+                      <img
+                        appSmartImage
+                        [smartCategory]="ed.category.slug"
+                        [smartHint]="ed.title | stripHtml"
+                        [src]="ed.cover_image_url || '/images/posts/og-hero.jpg'"
+                        [alt]="ed.title | stripHtml"
+                        decoding="async"
+                      />
+                    </div>
+                    <div class="editorial-two-col-body">
+                      @if (getCategoryDisplayLabel(ed.category); as catLabel) {
+                        <span class="editorial-theme-badge">{{ catLabel }}</span>
+                      }
+                      <h2 class="editorial-petroleo-title">{{ ed.title | stripHtml | sentenceCase }}</h2>
+                      <app-post-meta-footer
+                        class="card-meta-bottom"
+                        [post]="ed"
+                        [compact]="true"
+                        [inverted]="true"
+                        [divider]="true"
+                      />
+                    </div>
+                  </a>
+                </article>
+              </aside>
             }
           </div>
-
-          <!-- Columna derecha (3 cols): Tarjeta Editorial en Verde petróleo -->
-          @if (editorialSpotlight(); as ed) {
-            <aside id="editorial" class="hero-editorial-aside" aria-label="Editorial">
-              <article class="editorial-petroleo-card">
-                <a [routerLink]="['/post', ed.slug]" class="editorial-petroleo-link">
-                  <div class="stitch-card-media editorial-petroleo-media">
-                    <img
-                      appSmartImage
-                      [smartCategory]="ed.category.slug"
-                      [smartHint]="ed.title | stripHtml"
-                      [src]="ed.cover_image_url || '/images/posts/og-hero.jpg'"
-                      [alt]="ed.title | stripHtml"
-                      decoding="async"
-                    />
-                  </div>
-                  @if (getCategoryDisplayLabel(ed.category); as catLabel) {
-                    <span class="editorial-theme-badge">{{ catLabel }}</span>
-                  }
-                  <h2 class="editorial-petroleo-title">{{ ed.title | stripHtml | sentenceCase }}</h2>
-                  <app-post-meta-footer
-                    class="card-meta-bottom"
-                    [post]="ed"
-                    [compact]="true"
-                    [inverted]="true"
-                    [divider]="true"
-                  />
-                </a>
-              </article>
-            </aside>
-          }
         </section>
       }
 
-      <!-- 2. SECCIÓN: SELECCIÓN DESTACADA + AGENDA (HASTA 5 CONGRESOS) -->
-      <section class="evidence-section" aria-label="Selección destacada y agenda de congresos">
-        <div class="section-head-row evidence-head-row">
-          <a routerLink="/contenido" class="section-see-all">Ver toda la sección &rarr;</a>
-        </div>
+      <!-- 2. SEGUNDA FRANJA PRINCIPAL: Noticiero Médico Ecuador (más de 17.900 visualizaciones en 2026) -->
+      @if (spotlightPost(); as spot) {
+        <section
+          class="home-spotlight-band"
+          [style]="getCategoryThemeVars(spot.category)"
+          aria-label="Publicación principal destacada"
+        >
+          <article class="home-spotlight-card">
+            <a [routerLink]="['/post', spot.slug]" class="home-spotlight-link">
+              <div class="home-spotlight-media">
+                <img
+                  appSmartImage
+                  [smartCategory]="spot.category.slug"
+                  [smartHint]="spot.title | stripHtml"
+                  [src]="spot.cover_image_url || '/images/posts/og-hero.jpg'"
+                  [alt]="spot.title | stripHtml"
+                  decoding="async"
+                />
+              </div>
 
-        <div class="evidence-grid">
-          @if (evidenceCards()[0]; as ev1) {
-            <article class="stitch-card surface-white">
-              <a [routerLink]="['/post', ev1.slug]" class="stitch-card-link">
-                <div class="stitch-card-media">
-                  <img
-                    appSmartImage
-                    [smartCategory]="ev1.category.slug"
-                    [smartHint]="ev1.title | stripHtml"
-                    [src]="ev1.cover_image_url || '/images/posts/og-hero.jpg'"
-                    [alt]="ev1.title | stripHtml"
-                    decoding="async"
-                  />
-                </div>
-                @if (getCategoryDisplayLabel(ev1.category); as catLabel) {
-                  <span class="kicker" [style.color]="getCategoryAccentColor(ev1.category)">
-                    {{ catLabel }}
-                  </span>
+              <div class="home-spotlight-body">
+                @if (getCategoryDisplayLabel(spot.category); as catLabel) {
+                  <span class="kicker section-kicker">{{ catLabel }}</span>
                 }
-                <h3 class="card-headline-sm interactive-title">{{ ev1.title | stripHtml | sentenceCase }}</h3>
-                <app-post-meta-footer class="card-meta-bottom" [post]="ev1" [compact]="true" [divider]="true" />
-              </a>
-            </article>
-          }
-
-          @if (evidenceCards()[1]; as ev2) {
-            <article class="stitch-card surface-marfil">
-              <a [routerLink]="['/post', ev2.slug]" class="stitch-card-link">
-                <div class="stitch-card-media">
-                  <img
-                    appSmartImage
-                    [smartCategory]="ev2.category.slug"
-                    [smartHint]="ev2.title | stripHtml"
-                    [src]="ev2.cover_image_url || '/images/posts/og-hero.jpg'"
-                    [alt]="ev2.title | stripHtml"
-                    decoding="async"
-                  />
-                </div>
-                @if (getCategoryDisplayLabel(ev2.category); as catLabel) {
-                  <span class="kicker" [style.color]="getCategoryAccentColor(ev2.category)">
-                    {{ catLabel }}
-                  </span>
+                <h2 class="home-spotlight-title interactive-title">
+                  {{ spot.title | stripHtml | sentenceCase }}
+                </h2>
+                @if (spot.excerpt) {
+                  <p class="card-body-md clamp-3">{{ spot.excerpt }}</p>
                 }
-                <h3 class="card-headline-sm interactive-title">{{ ev2.title | stripHtml | sentenceCase }}</h3>
-                <app-post-meta-footer class="card-meta-bottom" [post]="ev2" [compact]="true" [divider]="true" />
-              </a>
-            </article>
-          }
+                <app-post-meta-footer
+                  class="card-meta-bottom"
+                  [post]="spot"
+                  [divider]="true"
+                />
+              </div>
+            </a>
+          </article>
+        </section>
+      }
 
-          <!-- Posición inferior derecha: Sección de Agenda (hasta 5 congresos) -->
-          <aside id="agenda" class="agenda-home-card" aria-label="Agenda de congresos médicos">
-            <div class="agenda-home-header">
-              <h2
-                class="agenda-home-title"
-                [style.color]="getCategoryAccentColor(agendaCategory())"
-              >
-                {{ getCategoryDisplayLabel(agendaCategory() ?? { slug: 'agenda', name: 'Agenda' }) }}
-              </h2>
-              <a
-                [routerLink]="['/contenido/categories', agendaCategory()?.slug || 'agenda']"
-                class="agenda-home-see-all"
-              >
-                Ver agenda &rarr;
-              </a>
-            </div>
+      <!-- 3. SECCIONES VISIBLES CON LAS 3 NOTICIAS MÁS VISTAS DEL AÑO -->
+      @if (homeSections().length > 0) {
+        <div class="home-sections-stack">
+          @for (sec of homeSections(); track sec.category.id) {
+            <section
+              [id]="'sec-' + sec.category.slug"
+              class="category-showcase-section"
+              [class.is-special]="sec.theme.isSpecial"
+              [attr.data-section-theme]="sec.theme.key"
+              [style]="sec.themeVars"
+            >
+              <div class="section-head-row">
+                <div class="section-title-cluster">
+                  <h2 class="nm-section-wordmark section-headline-md">
+                    <span>{{ sec.titleParts.lead }}</span>
+                    @if (sec.titleParts.accent) {
+                      <span class="title-accent">{{ ' ' + sec.titleParts.accent }}</span>
+                    }
+                  </h2>
+                  @if (
+                    !sec.theme.isSpecial &&
+                    sec.category.section_subtitle &&
+                    sec.category.section_subtitle.trim().toLowerCase() !== sec.displayTitle.trim().toLowerCase()
+                  ) {
+                    <span class="section-sub-credit">{{ sec.category.section_subtitle | sentenceCase }}</span>
+                  }
+                </div>
 
-            @if (agendaEvents().length > 0) {
-              <ol class="agenda-home-list">
-                @for (event of agendaEvents(); track event.id; let idx = $index) {
-                  <li>
-                    <a [routerLink]="['/post', event.slug]" class="agenda-item-link">
-                      <span class="agenda-index">0{{ idx + 1 }}</span>
-                      <div class="agenda-item-copy">
-                        <span class="agenda-item-title">{{ event.title | stripHtml | sentenceCase }}</span>
-                        <span class="agenda-item-meta">
-                          {{ event.published_at | esDate: 'short' }}
-                        </span>
+                <a [routerLink]="['/contenido/categories', sec.category.slug]" class="section-see-all">
+                  Ver toda la sección &rarr;
+                </a>
+              </div>
+
+              <div class="category-cards-grid" [class.agenda-two-rows]="sec.isAgenda && sec.posts.length > 3">
+                @for (post of sec.posts; track post.id; let isOdd = $odd) {
+                  <article
+                    class="stitch-card"
+                    [class.surface-white]="!isOdd"
+                    [class.surface-marfil]="isOdd"
+                  >
+                    <a [routerLink]="['/post', post.slug]" class="stitch-card-link">
+                      <div class="stitch-card-media">
+                        <img
+                          appSmartImage
+                          [smartCategory]="post.category.slug"
+                          [smartHint]="post.title | stripHtml"
+                          [src]="post.cover_image_url || '/images/posts/og-hero.jpg'"
+                          [alt]="post.title | stripHtml"
+                          loading="lazy"
+                          decoding="async"
+                        />
                       </div>
+                      @if (getCategoryDisplayLabel(post.category); as catLabel) {
+                        <span class="kicker section-kicker">{{ catLabel }}</span>
+                      }
+                      <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
+                      @if (post.excerpt) {
+                        <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
+                      }
+                      <app-post-meta-footer
+                        class="card-meta-bottom"
+                        [post]="post"
+                        [compact]="true"
+                        [divider]="true"
+                      />
                     </a>
-                  </li>
+                  </article>
                 }
-              </ol>
-            } @else {
-              <p class="agenda-home-empty">
-                Próximamente nuevos congresos y eventos médicos en nuestra agenda.
-              </p>
-            }
-          </aside>
+              </div>
+            </section>
+          }
         </div>
-      </section>
+      }
 
       <!-- Acciones finales: Ver edición actual y Ver todas las secciones -->
       <section class="home-directory-cta" aria-label="Navegación de ediciones y secciones">
