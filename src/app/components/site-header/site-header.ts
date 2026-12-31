@@ -119,10 +119,17 @@ export class SiteHeaderComponent implements OnInit {
 
   private buildMenuItems(categories: Category[]): PrimaryMenuItem[] {
     const items: PrimaryMenuItem[] = [
-      { label: 'Inicio', commands: ['/'], exact: true },
+      { label: 'Portada', commands: ['/'], exact: true },
       {
         label: 'Gremiales',
         commands: ['/contenido/categories', this.resolveCategorySlug(categories, 'Gremiales', 'gremiales')],
+      },
+      {
+        label: 'Actualidad',
+        commands: [
+          '/contenido/categories',
+          this.resolveCategorySlug(categories, 'Actualidad', 'actualidad'),
+        ],
       },
       {
         label: 'Ciencia y Tecnología',
@@ -132,11 +139,8 @@ export class SiteHeaderComponent implements OnInit {
         ],
       },
       {
-        label: 'Consulta Externa',
-        commands: [
-          '/contenido/categories',
-          this.resolveCategorySlug(categories, 'Consulta Externa', 'consulta_externa'),
-        ],
+        label: 'Noticias',
+        commands: ['/contenido/categories', this.resolveCategorySlug(categories, 'Noticias', 'noticias')],
       },
       {
         label: 'Coleccionable',
@@ -145,12 +149,11 @@ export class SiteHeaderComponent implements OnInit {
           this.resolveCategorySlug(categories, 'Coleccionable', 'coleccionable'),
         ],
       },
-      { label: 'Especiales', commands: ['/contenido/categories', 'especiales'] },
       {
-        label: 'Perfiles',
-        commands: ['/contenido/categories', this.resolveCategorySlug(categories, 'Perfiles', 'perfiles')],
+        label: 'Editorial',
+        commands: ['/contenido/categories', this.resolveCategorySlug(categories, 'Editorial', 'editorial')],
       },
-      { label: 'Ediciones Anteriores', commands: ['/contenido'], exact: true },
+      { label: 'Especiales', commands: ['/contenido/categories', 'especiales'] },
     ];
     return items.map((item) => ({
       ...item,
@@ -161,19 +164,22 @@ export class SiteHeaderComponent implements OnInit {
   private buildSecondaryMenuItems(categories: Category[]): PrimaryMenuItem[] {
     const items: PrimaryMenuItem[] = [
       {
-        label: 'Noticias',
-        commands: ['/contenido/categories', this.resolveCategorySlug(categories, 'Noticias', 'noticias')],
-      },
-      {
-        label: 'Actualidad',
+        label: 'Consulta Externa',
         commands: [
           '/contenido/categories',
-          this.resolveCategorySlug(categories, 'Actualidad', 'actualidad'),
+          this.resolveCategorySlug(categories, 'Consulta Externa', 'consulta_externa'),
         ],
       },
       {
-        label: 'Editorial',
-        commands: ['/contenido/categories', this.resolveCategorySlug(categories, 'Editorial', 'editorial')],
+        label: 'Perfiles',
+        commands: ['/contenido/categories', this.resolveCategorySlug(categories, 'Perfiles', 'perfiles')],
+      },
+      {
+        label: 'Salud Mental',
+        commands: [
+          '/contenido/categories',
+          this.resolveCategorySlug(categories, 'Salud Mental', 'salud-mental'),
+        ],
       },
       {
         label: 'Agenda',
@@ -181,6 +187,7 @@ export class SiteHeaderComponent implements OnInit {
       },
       { label: 'Quiénes Somos', commands: ['/quienes-somos'] },
       { label: 'Contacto', commands: ['/contacto'] },
+      { label: 'Ediciones Anteriores', commands: ['/contenido'], exact: true },
     ];
     return items.map((item) => ({
       ...item,
