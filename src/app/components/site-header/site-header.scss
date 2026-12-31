@@ -358,6 +358,15 @@
   color: var(--nm-text-muted);
 }
 
+.brand-edition {
+  font-family: var(--nm-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.2px;
+  color: var(--nm-blue);
+}
+
 .header-controls {
   display: flex;
   flex-direction: column;
