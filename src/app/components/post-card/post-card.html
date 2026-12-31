@@ -74,13 +74,15 @@
     </a>
 
     <div class="recent-body">
-      <a
-        [routerLink]="['/contenido/categories', post().category.slug]"
-        class="recent-kicker"
-        [style.color]="categoryAccentColor"
-      >
-        {{ categoryDisplayLabel }}
-      </a>
+      @if (categoryDisplayLabel) {
+        <a
+          [routerLink]="['/contenido/categories', post().category.slug]"
+          class="recent-kicker"
+          [style.color]="categoryAccentColor"
+        >
+          {{ categoryDisplayLabel }}
+        </a>
+      }
 
       <a [routerLink]="['/post', post().slug]" class="recent-title">
         {{ post().title | stripHtml | sentenceCase }}
@@ -141,16 +143,18 @@
     </a>
 
     <div class="editorial-body">
-      <div class="editorial-meta">
-        <a
-          [routerLink]="['/contenido/categories', post().category.slug]"
-          class="meta-cat-chip"
-          [style.color]="categoryAccentColor"
-          [style.background]="categorySoftBg"
-        >
-          {{ categoryDisplayLabel }}
-        </a>
-      </div>
+      @if (categoryDisplayLabel) {
+        <div class="editorial-meta">
+          <a
+            [routerLink]="['/contenido/categories', post().category.slug]"
+            class="meta-cat-chip"
+            [style.color]="categoryAccentColor"
+            [style.background]="categorySoftBg"
+          >
+            {{ categoryDisplayLabel }}
+          </a>
+        </div>
+      }
 
       <a [routerLink]="['/post', post().slug]" class="editorial-text-link">
         <h2 class="editorial-title">{{ post().title | stripHtml | sentenceCase }}</h2>

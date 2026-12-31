@@ -21,9 +21,11 @@
               </div>
 
               <div class="hero-lead-body">
-                <span class="kicker" [style.color]="getCategoryAccentColor(lead.category)">
-                  {{ getCategoryDisplayLabel(lead.category) }}
-                </span>
+                @if (getCategoryDisplayLabel(lead.category); as catLabel) {
+                  <span class="kicker" [style.color]="getCategoryAccentColor(lead.category)">
+                    {{ catLabel }}
+                  </span>
+                }
                 <h1 class="hero-lead-title">{{ lead.title | stripHtml | sentenceCase }}</h1>
                 <app-post-meta-footer [post]="lead" [divider]="true" />
               </div>
@@ -103,9 +105,11 @@
                       decoding="async"
                     />
                   </div>
-                  <span class="kicker" [style.color]="getCategoryAccentColor(secPost.category)">
-                    {{ getCategoryDisplayLabel(secPost.category) }}
-                  </span>
+                  @if (getCategoryDisplayLabel(secPost.category); as catLabel) {
+                    <span class="kicker" [style.color]="getCategoryAccentColor(secPost.category)">
+                      {{ catLabel }}
+                    </span>
+                  }
                   <h2 class="card-headline-sm interactive-title">{{ secPost.title | stripHtml | sentenceCase }}</h2>
                   <app-post-meta-footer [post]="secPost" [compact]="true" [divider]="true" />
                 </a>
@@ -128,7 +132,9 @@
                       decoding="async"
                     />
                   </div>
-                  <span class="editorial-theme-badge">{{ getCategoryDisplayLabel(ed.category) }}</span>
+                  @if (getCategoryDisplayLabel(ed.category); as catLabel) {
+                    <span class="editorial-theme-badge">{{ catLabel }}</span>
+                  }
                   <h2 class="editorial-petroleo-title">{{ ed.title | stripHtml | sentenceCase }}</h2>
                   <app-post-meta-footer
                     class="card-meta-bottom"
@@ -164,9 +170,11 @@
                     decoding="async"
                   />
                 </div>
-                <span class="kicker" [style.color]="getCategoryAccentColor(ev1.category)">
-                  {{ getCategoryDisplayLabel(ev1.category) }}
-                </span>
+                @if (getCategoryDisplayLabel(ev1.category); as catLabel) {
+                  <span class="kicker" [style.color]="getCategoryAccentColor(ev1.category)">
+                    {{ catLabel }}
+                  </span>
+                }
                 <h3 class="card-headline-sm interactive-title">{{ ev1.title | stripHtml | sentenceCase }}</h3>
                 <app-post-meta-footer class="card-meta-bottom" [post]="ev1" [compact]="true" [divider]="true" />
               </a>
@@ -186,9 +194,11 @@
                     decoding="async"
                   />
                 </div>
-                <span class="kicker" [style.color]="getCategoryAccentColor(ev2.category)">
-                  {{ getCategoryDisplayLabel(ev2.category) }}
-                </span>
+                @if (getCategoryDisplayLabel(ev2.category); as catLabel) {
+                  <span class="kicker" [style.color]="getCategoryAccentColor(ev2.category)">
+                    {{ catLabel }}
+                  </span>
+                }
                 <h3 class="card-headline-sm interactive-title">{{ ev2.title | stripHtml | sentenceCase }}</h3>
                 <app-post-meta-footer class="card-meta-bottom" [post]="ev2" [compact]="true" [divider]="true" />
               </a>

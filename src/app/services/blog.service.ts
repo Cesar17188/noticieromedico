@@ -9,6 +9,7 @@ import {
   ContactMessageInput,
   DEFAULT_SITE_SETTINGS,
   DashboardPeriodExportData,
+  EMPTY_CATEGORY,
   ExportPostRow,
   HomeSectionLayout,
   PostComment,
@@ -2043,7 +2044,8 @@ export class BlogService {
       .filter((c) => c.id !== post.id && c.slug !== post.slug)
       .map((candidate) => {
         const sharedTags = candidate.tags.filter((t) => targetTags.has(t.toLowerCase())).length;
-        const sameCat = candidate.category.slug === post.category.slug ? 1 : 0;
+        const sameCat =
+          post.category.slug && candidate.category.slug === post.category.slug ? 1 : 0;
         return { candidate, score: sharedTags * 10 + sameCat * 3 };
       })
       .filter((x) => x.score > 0)
@@ -2445,7 +2447,10 @@ export class BlogService {
   async savePost(input: SavePostInput): Promise<{ post?: BlogPost; error?: string }> {
     const slug = (input.slug?.trim() || this.slugify(input.title)).toLowerCase();
     const categories = await this.getCategories();
-    const category = categories.find((c) => c.slug === input.category_slug) ?? categories[0];
+    const requestedSlug = (input.category_slug ?? '').trim();
+    const category = requestedSlug
+      ? (categories.find((c) => c.slug === requestedSlug) ?? EMPTY_CATEGORY)
+      : EMPTY_CATEGORY;
     const cleanTags = input.tags.map((t) => t.trim().toLowerCase()).filter(Boolean);
 
     const forceDraft = this.supabase.isHelper();
@@ -2467,7 +2472,7 @@ export class BlogService {
         content_markdown: stripHtml(input.content_html),
         cover_image_url: input.cover_image_url.trim() || '/images/posts/og-hero.jpg',
         cover_image_caption: input.cover_image_caption?.trim() || null,
-        category_id: category.id,
+        category_id: category.id || null,
         author_id: authorRow?.id ?? null,
         tags: cleanTags,
         reading_time_minutes: Math.max(1, Number(input.reading_time_minutes) || 3),
@@ -3475,7 +3480,7 @@ export class BlogService {
       cover_image_caption: row.cover_image_caption ?? undefined,
       created_by: row.created_by ?? undefined,
       author: row.author ?? SEED_AUTHORS['redaccion'],
-      category: row.category ? this.normalizeCategory(row.category) : SEED_CATEGORIES[0],
+      category: row.category ? this.normalizeCategory(row.category) : EMPTY_CATEGORY,
       tags: row.tags ?? [],
       reading_time_minutes: row.reading_time_minutes ?? 3,
       views_count: row.views_count ?? 0,

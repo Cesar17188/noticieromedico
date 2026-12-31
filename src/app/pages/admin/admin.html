@@ -733,7 +733,12 @@
                     <span class="hero-banner-kicker">Noticia principal del Hero (grande)</span>
                     @if (heroPostSummary(); as hero) {
                       <strong class="hero-banner-title">{{ hero.title | stripHtml | sentenceCase }}</strong>
-                      <span class="row-meta">{{ hero.category.name }} &middot; {{ hero.published_at | esDate: 'full' }}</span>
+                      <span class="row-meta">
+                        @if (hero.category.name) {
+                          {{ hero.category.name }} &middot;
+                        }
+                        {{ hero.published_at | esDate: 'full' }}
+                      </span>
                     } @else {
                       <span class="row-meta">
                         Automática — usa <strong>☆ Principal Hero</strong> en la tabla para elegir una.
@@ -752,7 +757,12 @@
                     <span class="hero-banner-kicker">Noticia secundaria del Hero (debajo de Comunidad)</span>
                     @if (heroSecondarySummary(); as heroSec) {
                       <strong class="hero-banner-title">{{ heroSec.title | stripHtml | sentenceCase }}</strong>
-                      <span class="row-meta">{{ heroSec.category.name }} &middot; {{ heroSec.published_at | esDate: 'full' }}</span>
+                      <span class="row-meta">
+                        @if (heroSec.category.name) {
+                          {{ heroSec.category.name }} &middot;
+                        }
+                        {{ heroSec.published_at | esDate: 'full' }}
+                      </span>
                     } @else {
                       <span class="row-meta">
                         Automática — usa <strong>◇ Secundaria Hero</strong> en la tabla para elegir una.
@@ -838,7 +848,7 @@
                         }
                       </div>
                       <span class="row-meta">
-                        <strong>{{ post.category.name }}</strong> &middot;
+                        <strong>{{ post.category.name || 'Ninguna' }}</strong> &middot;
                         {{ post.author.full_name }} &middot;
                         {{ post.published_at | esDate: 'full' }} &middot;
                         {{ post.tags.length }} etiquetas &middot;
@@ -1064,8 +1074,10 @@
                 [style.--post-body-size]="postBodySize() + 'px'"
               >
                 <div class="preview-meta">
-                  {{ postAuthorName() }} &middot; {{ postReadingTime() }} min de lectura &middot;
-                  {{ postCategorySlug() }}
+                  {{ postAuthorName() }} &middot; {{ postReadingTime() }} min de lectura
+                  @if (postCategorySlug()) {
+                    &middot; {{ postCategorySlug() }}
+                  }
                 </div>
                 <h1 class="preview-h1" [innerHTML]="safePreviewTitleHtml()"></h1>
                 @if (postSubtitle()) {
@@ -1145,12 +1157,13 @@
 
                   <div class="field-grid-2">
                     <label>
-                      <span>Categoría (Sección) *</span>
+                      <span>Categoría (Sección)</span>
                       <select
                         name="postCategorySlug"
                         [ngModel]="postCategorySlug()"
                         (ngModelChange)="postCategorySlug.set($event)"
                       >
+                        <option value="">Ninguna</option>
                         @for (cat of categories(); track cat.id) {
                           <option [value]="cat.slug">{{ cat.name }}</option>
                         }

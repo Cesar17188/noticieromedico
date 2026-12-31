@@ -237,12 +237,14 @@
                         />
                       </div>
                       <div class="compact-archive-body">
-                        <span
-                          class="card-kicker compact-kicker"
-                          [style.color]="getCategoryAccentColor(post.category)"
-                        >
-                          {{ getCategoryDisplayLabel(post.category) }}
-                        </span>
+                        @if (getCategoryDisplayLabel(post.category); as catLabel) {
+                          <span
+                            class="card-kicker compact-kicker"
+                            [style.color]="getCategoryAccentColor(post.category)"
+                          >
+                            {{ catLabel }}
+                          </span>
+                        }
                         <h3 class="compact-archive-title">
                           {{ post.title | stripHtml | sentenceCase }}
                         </h3>
@@ -299,9 +301,11 @@
                     />
                   </div>
                   <div class="featured-large-body">
-                    <span class="card-kicker" [style.color]="getCategoryAccentColor(post.category)">
-                      {{ getCategoryDisplayLabel(post.category) }}
-                    </span>
+                    @if (getCategoryDisplayLabel(post.category); as catLabel) {
+                      <span class="card-kicker" [style.color]="getCategoryAccentColor(post.category)">
+                        {{ catLabel }}
+                      </span>
+                    }
                     <h3 class="featured-large-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                     @if (post.excerpt) {
                       <p class="featured-large-excerpt">{{ post.excerpt }}</p>
@@ -328,9 +332,11 @@
                 </div>
 
                 <div class="featured-lead-body">
-                  <span class="card-kicker" [style.color]="getCategoryAccentColor(lead.category)">
-                    {{ getCategoryDisplayLabel(lead.category) }}
-                  </span>
+                  @if (getCategoryDisplayLabel(lead.category); as catLabel) {
+                    <span class="card-kicker" [style.color]="getCategoryAccentColor(lead.category)">
+                      {{ catLabel }}
+                    </span>
+                  }
                   <h2 class="featured-lead-title">{{ lead.title | stripHtml | sentenceCase }}</h2>
                   @if (lead.excerpt) {
                     <p class="featured-lead-excerpt">{{ lead.excerpt }}</p>
@@ -358,9 +364,11 @@
                       />
                     </div>
                     <div class="featured-large-body">
-                      <span class="card-kicker" [style.color]="getCategoryAccentColor(post.category)">
-                        {{ getCategoryDisplayLabel(post.category) }}
-                      </span>
+                      @if (getCategoryDisplayLabel(post.category); as catLabel) {
+                        <span class="card-kicker" [style.color]="getCategoryAccentColor(post.category)">
+                          {{ catLabel }}
+                        </span>
+                      }
                       <h3 class="featured-large-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                       @if (post.excerpt) {
                         <p class="featured-large-excerpt">{{ post.excerpt }}</p>
@@ -403,12 +411,14 @@
                           />
                         </div>
                         <div class="compact-archive-body">
-                          <span
-                            class="card-kicker compact-kicker"
-                            [style.color]="getCategoryAccentColor(post.category)"
-                          >
-                            {{ getCategoryDisplayLabel(post.category) }}
-                          </span>
+                          @if (getCategoryDisplayLabel(post.category); as catLabel) {
+                            <span
+                              class="card-kicker compact-kicker"
+                              [style.color]="getCategoryAccentColor(post.category)"
+                            >
+                              {{ catLabel }}
+                            </span>
+                          }
                           <h3 class="compact-archive-title">
                             {{ post.title | stripHtml | sentenceCase }}
                           </h3>

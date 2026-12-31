@@ -115,6 +115,25 @@ export interface Category {
   seo_description?: string;
 }
 
+export const EMPTY_CATEGORY: Category = {
+  id: '',
+  name: '',
+  slug: '',
+  display_order: 999,
+  is_primary_nav: false,
+  is_special: false,
+  show_on_home: false,
+  home_layout: 'grid-3',
+  home_posts_limit: 0,
+  featured_post_ids: [],
+};
+
+export function hasAssignedCategory(
+  category?: Partial<Pick<Category, 'slug' | 'name'>> | null,
+): boolean {
+  return Boolean(category?.slug?.trim() && category?.name?.trim());
+}
+
 export interface SaveCategoryInput {
   id?: string;
   name: string;

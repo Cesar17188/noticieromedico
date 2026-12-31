@@ -70,7 +70,9 @@
               </div>
 
               <div class="edition-spotlight-body">
-                <span class="kicker section-kicker">{{ getCategoryDisplayLabel(lead.category) }}</span>
+                @if (getCategoryDisplayLabel(lead.category); as catLabel) {
+                  <span class="kicker section-kicker">{{ catLabel }}</span>
+                }
                 <h2 class="edition-spotlight-title interactive-title">
                   {{ lead.title | stripHtml | sentenceCase }}
                 </h2>
@@ -139,7 +141,9 @@
                           decoding="async"
                         />
                       </div>
-                      <span class="kicker section-kicker">{{ getCategoryDisplayLabel(post.category) }}</span>
+                      @if (getCategoryDisplayLabel(post.category); as catLabel) {
+                        <span class="kicker section-kicker">{{ catLabel }}</span>
+                      }
                       <h3 class="card-headline-sm interactive-title">{{ post.title | stripHtml | sentenceCase }}</h3>
                       <p class="card-body-md clamp-3">{{ post.excerpt }}</p>
                       <app-post-meta-footer

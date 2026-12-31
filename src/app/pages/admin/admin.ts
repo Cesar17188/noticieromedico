@@ -1327,7 +1327,7 @@ export class AdminComponent implements OnInit, OnDestroy {
       this.postTitle.set(post.title);
       this.postSlug.set(post.slug);
       this.postSubtitle.set(post.subtitle ?? '');
-      this.postCategorySlug.set(post.category.slug);
+      this.postCategorySlug.set(post.category?.slug ?? '');
       this.postAuthorName.set(post.author.full_name);
       this.postCoverUrl.set(post.cover_image_url);
       this.postCoverCaption.set(post.cover_image_caption ?? '');

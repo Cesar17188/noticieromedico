@@ -8,7 +8,7 @@ import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blo
 import { PostCardComponent } from '../../components/post-card/post-card';
 import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
 import { SmartImageDirective } from '../../directives/smart-image.directive';
-import { BlogPost, Category, PostComment } from '../../models/blog.models';
+import { BlogPost, Category, PostComment, hasAssignedCategory } from '../../models/blog.models';
 import { EsDatePipe } from '../../pipes/es-date.pipe';
 import {
   SentenceCasePipe,
@@ -108,6 +108,10 @@ export class PostDetailComponent implements OnInit, OnDestroy {
 
   protected readonly categoryThemeVars = computed<Record<string, string>>(() =>
     buildSectionThemeVars(this.post()?.category),
+  );
+
+  protected readonly hasCategory = computed<boolean>(() =>
+    hasAssignedCategory(this.post()?.category),
   );
 
   protected readonly categoryDisplayName = computed<string>(() =>

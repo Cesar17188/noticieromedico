@@ -1,5 +1,5 @@
 <!-- Barra superior de categorías y buscador (idéntica a Wix Blog de noticieromedico.com) -->
-<app-blog-category-nav [activeCategorySlug]="post()?.category?.slug ?? null" />
+<app-blog-category-nav [activeCategorySlug]="post()?.category?.slug || null" />
 
 <div class="post-page-shell">
   <div class="nm-blog-container">
@@ -216,17 +216,19 @@
             </p>
           }
 
-          <div class="post-section-kicker-row" [style]="categoryThemeVars()">
-            @if (categoryTheme().isSpecial) {
-              <span class="post-special-pill">Sección Especial</span>
-            }
-            <a
-              [routerLink]="['/contenido/categories', article.category.slug]"
-              class="post-section-kicker"
-            >
-              {{ categoryDisplayName() }}
-            </a>
-          </div>
+          @if (hasCategory()) {
+            <div class="post-section-kicker-row" [style]="categoryThemeVars()">
+              @if (categoryTheme().isSpecial) {
+                <span class="post-special-pill">Sección Especial</span>
+              }
+              <a
+                [routerLink]="['/contenido/categories', article.category.slug]"
+                class="post-section-kicker"
+              >
+                {{ categoryDisplayName() }}
+              </a>
+            </div>
+          }
 
           <h1 class="post-title" data-hook="post-title" [innerHTML]="safeTitleHtml()"></h1>
 
@@ -290,11 +292,13 @@
             </section>
           }
 
-          <section class="post-categories-section" aria-label="Categorías de la entrada" [style]="categoryThemeVars()">
-            <a [routerLink]="['/contenido/categories', article.category.slug]" class="post-cat-link">
-              {{ categoryDisplayName() }}
-            </a>
-          </section>
+          @if (hasCategory()) {
+            <section class="post-categories-section" aria-label="Categorías de la entrada" [style]="categoryThemeVars()">
+              <a [routerLink]="['/contenido/categories', article.category.slug]" class="post-cat-link">
+                {{ categoryDisplayName() }}
+              </a>
+            </section>
+          }
 
           <div class="post-actions-bar" data-hook="post-main-actions-desktop">
             <div class="share-icons nm-no-print">
@@ -440,7 +444,9 @@
                           decoding="async"
                         />
                       </div>
-                      <span class="kicker section-kicker">{{ getCategoryDisplayLabel(item.category) }}</span>
+                      @if (getCategoryDisplayLabel(item.category); as catLabel) {
+                        <span class="kicker section-kicker">{{ catLabel }}</span>
+                      }
                       <h3 class="card-headline-sm interactive-title">{{ item.title | stripHtml | sentenceCase }}</h3>
                       <p class="card-body-md clamp-3">{{ item.excerpt }}</p>
                       <app-post-meta-footer
@@ -465,9 +471,13 @@
                 <h2>Entradas relacionadas</h2>
                 <span class="related-note">Sugeridas según las etiquetas y temática de esta entrada</span>
               </div>
-              <a [routerLink]="['/contenido/categories', article.category.slug]" class="see-all-link">
-                Ver {{ article.category.name }}
-              </a>
+              @if (hasCategory()) {
+                <a [routerLink]="['/contenido/categories', article.category.slug]" class="see-all-link">
+                  Ver {{ article.category.name }}
+                </a>
+              } @else {
+                <a routerLink="/contenido" class="see-all-link">Ver todo</a>
+              }
             </header>
 
             <div class="recent-grid">
