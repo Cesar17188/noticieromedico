@@ -1,19 +1,27 @@
 .post-page-shell {
   padding-bottom: 32px;
+
+  .nm-blog-container {
+    width: 100%;
+    max-width: 100%;
+    padding-inline: clamp(14px, 2vw, 32px);
+  }
 }
 
-/* Contenedor principal de la entrada (ancho editorial amplio y cómodo para lectura) */
+/* Contenedor principal de la entrada (widescreen a pantalla completa) */
 .post-article {
-  max-width: 1120px;
+  width: 100%;
+  max-width: none;
   margin-inline: auto;
   background: var(--nm-bg);
   border: 1px solid var(--nm-border);
   border-radius: var(--nm-radius-md);
-  padding: 52px 76px 46px;
+  padding: 44px clamp(24px, 4vw, 64px) 44px;
 
   &.is-three-column-article {
-    max-width: 1200px;
-    padding: 48px 52px 46px;
+    width: 100%;
+    max-width: none;
+    padding: 44px clamp(24px, 3.5vw, 56px) 44px;
   }
 }
 
@@ -530,7 +538,8 @@
 
 /* ========== SECCIONES VISIBLES CON SUS 3 MÁS VISTAS DEL AÑO ========== */
 .article-sections-showcase {
-  max-width: 1200px;
+  width: 100%;
+  max-width: none;
   margin: 48px auto 0;
   display: flex;
   flex-direction: column;
@@ -706,12 +715,13 @@
 
 /* ========== COMENTARIOS ========== */
 .comments-section {
-  max-width: 1120px;
+  width: 100%;
+  max-width: none;
   margin: 42px auto 0;
   background: var(--nm-bg);
   border: 1px solid var(--nm-border);
   border-radius: var(--nm-radius-md);
-  padding: 36px 76px 42px;
+  padding: 36px clamp(24px, 4vw, 64px) 42px;
 }
 
 .comments-header {
