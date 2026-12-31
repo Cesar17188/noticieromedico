@@ -363,6 +363,9 @@ export class AdminComponent implements OnInit, OnDestroy {
   protected readonly heroPostId = this.blogService.heroPostId;
   protected readonly heroSecondaryPostId = this.blogService.heroSecondaryPostId;
   protected readonly evidencePostIds = this.blogService.evidencePostIds;
+  protected readonly hasRemoteHomeSlots = this.blogService.hasRemoteHomeSlots;
+  protected readonly homeSlotsDirty = this.blogService.homeSlotsDirty;
+  protected readonly syncingHomeSlots = signal(false);
   protected readonly heroPostSummary = signal<BlogPost | null>(null);
   protected readonly heroSecondarySummary = signal<BlogPost | null>(null);
   protected readonly evidenceSummaries = signal<BlogPost[]>([]);
@@ -488,6 +491,31 @@ export class AdminComponent implements OnInit, OnDestroy {
         this.blogService.getPopularTags(24),
         this.blogService.loadSiteSettings(),
       ]);
+
+      // Si el admin ya tenía selecciones locales de Hero/Secundaria/Evidencias que aún no se
+      // habían subido a site_settings en Supabase, sincronizarlas automáticamente al abrir /admin.
+      const hasLocalSlots = Boolean(
+        this.heroPostId() || this.heroSecondaryPostId() || this.evidencePostIds().length > 0,
+      );
+      if (
+        this.supabase.canEditVisualSettings() &&
+        !this.blogService.hasRemoteHomeSlots() &&
+        hasLocalSlots
+      ) {
+        const autoSync = await this.blogService.syncHomeSlotsToSupabase();
+        if (autoSync.ok) {
+          this.heroFeedback.set({
+            ok: true,
+            message:
+              'Selección de portada (Hero, Secundaria y Evidencias) sincronizada automáticamente con el servidor para todos los visitantes.',
+          });
+        } else {
+          this.heroFeedback.set({
+            ok: false,
+            message: `No se pudo sincronizar automáticamente la selección de portada: ${autoSync.error}`,
+          });
+        }
+      }
 
       const [heroPost, heroSecondary, evidencePosts] = await Promise.all([
         this.blogService.getHeroPost(),
@@ -926,9 +954,15 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   protected async onToggleEvidencePost(post: BlogPost): Promise<void> {
     if (!post.is_published) return;
-    const res = await this.blogService.toggleEvidencePostId(post.id);
-    const { selected, ids } = res;
-    if (selected) {
+    const prevIds = this.evidencePostIds();
+    const willSelect = !prevIds.includes(post.id);
+    const optimisticIds = willSelect
+      ? prevIds.length < 2
+        ? [...prevIds, post.id]
+        : [prevIds[1], post.id]
+      : prevIds.filter((id) => id !== post.id);
+
+    if (willSelect) {
       if (this.heroPostSummary()?.id === post.id) this.heroPostSummary.set(null);
       if (this.heroSecondarySummary()?.id === post.id) this.heroSecondarySummary.set(null);
     }
@@ -936,7 +970,16 @@ export class AdminComponent implements OnInit, OnDestroy {
       [...this.evidenceSummaries(), post].map((p) => [p.id, p]),
     );
     this.evidenceSummaries.set(
-      ids.map((id) => currentById.get(id)).filter((p): p is BlogPost => Boolean(p)),
+      optimisticIds.map((id) => currentById.get(id)).filter((p): p is BlogPost => Boolean(p)),
+    );
+
+    const res = await this.blogService.toggleEvidencePostId(post.id);
+    const { selected, ids } = res;
+    const finalById = new Map<string, BlogPost>(
+      [...this.evidenceSummaries(), post].map((p) => [p.id, p]),
+    );
+    this.evidenceSummaries.set(
+      ids.map((id) => finalById.get(id)).filter((p): p is BlogPost => Boolean(p)),
     );
     this.heroFeedback.set({
       ok: res.ok,
@@ -946,6 +989,37 @@ export class AdminComponent implements OnInit, OnDestroy {
           : `«${stripHtml(post.title)}» retirada de Evidencias.`
         : `Guardada solo localmente (error en servidor: ${res.error}).`,
     });
+  }
+
+  protected async onSyncHomeSlotsNow(): Promise<void> {
+    if (this.syncingHomeSlots()) return;
+    this.syncingHomeSlots.set(true);
+    try {
+      const res = await this.blogService.syncHomeSlotsToSupabase();
+      if (res.ok) {
+        await this.blogService.loadSiteSettings();
+        const [heroPost, heroSecondary, evidencePosts] = await Promise.all([
+          this.blogService.getHeroPost(),
+          this.blogService.getHeroSecondaryPost(),
+          this.blogService.getEvidencePosts(),
+        ]);
+        this.heroPostSummary.set(heroPost);
+        this.heroSecondarySummary.set(heroSecondary);
+        this.evidenceSummaries.set(evidencePosts);
+        this.heroFeedback.set({
+          ok: true,
+          message:
+            'Portada sincronizada en Supabase: Hero, Secundaria, Evidencia 1 y Evidencia 2 ya coinciden para todos los visitantes.',
+        });
+      } else {
+        this.heroFeedback.set({
+          ok: false,
+          message: `No se pudo sincronizar con Supabase: ${res.error}`,
+        });
+      }
+    } finally {
+      this.syncingHomeSlots.set(false);
+    }
   }
 
   protected async onRemoveEvidencePost(postId: string): Promise<void> {

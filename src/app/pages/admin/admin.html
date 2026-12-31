@@ -708,6 +708,25 @@
             </div>
 
             @if (supabase.canEditVisualSettings()) {
+              <div class="hero-slots-sync-bar">
+                <span class="hero-sync-status" [class.synced]="hasRemoteHomeSlots() && !homeSlotsDirty()">
+                  <span class="hero-sync-dot" aria-hidden="true"></span>
+                  @if (hasRemoteHomeSlots() && !homeSlotsDirty()) {
+                    Portada sincronizada en el servidor (visible para todos los visitantes)
+                  } @else {
+                    Selección pendiente de sincronizar con el servidor
+                  }
+                </span>
+                <button
+                  type="button"
+                  class="row-action primary"
+                  [disabled]="syncingHomeSlots()"
+                  (click)="onSyncHomeSlotsNow()"
+                >
+                  {{ syncingHomeSlots() ? 'Sincronizando...' : 'Sincronizar portada ahora' }}
+                </button>
+              </div>
+
               <div class="hero-slots-grid">
                 <div class="hero-selector-banner">
                   <div class="hero-banner-copy">

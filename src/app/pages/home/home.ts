@@ -131,7 +131,8 @@ export class HomeComponent {
   private async loadHomeSections(): Promise<void> {
     this.loading.set(true);
     try {
-      // Primero sincronizar site_settings para obtener la selección vigente de Hero, Secundaria y Evidencias 1 y 2
+      // Esperar cualquier escritura pendiente del admin y luego sincronizar site_settings desde Supabase
+      await this.blogService.waitForPendingHomeSlotsWrites();
       await this.blogService.loadSiteSettings();
 
       const [

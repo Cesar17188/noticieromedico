@@ -160,13 +160,23 @@ export class BlogService {
   private readonly _evidencePostIds = signal<string[]>(
     this.readStoredIdList(EVIDENCE_POST_IDS_KEY, 2),
   );
+  private readonly _hasRemoteHomeSlots = signal(false);
+  private readonly _homeSlotsDirty = signal(false);
   private readonly _catalogRevision = signal(0);
 
   readonly siteSettings = this._siteSettings.asReadonly();
   readonly heroPostId = this._heroPostId.asReadonly();
   readonly heroSecondaryPostId = this._heroSecondaryPostId.asReadonly();
   readonly evidencePostIds = this._evidencePostIds.asReadonly();
+  readonly hasRemoteHomeSlots = this._hasRemoteHomeSlots.asReadonly();
+  readonly homeSlotsDirty = this._homeSlotsDirty.asReadonly();
   readonly catalogRevision = this._catalogRevision.asReadonly();
+
+  private homeSlotsMutationVersion = 0;
+  private homeSlotsPendingWrites = 0;
+  private homeSlotsWriteChain: Promise<{ ok: boolean; error?: string }> = Promise.resolve({
+    ok: true,
+  });
 
   private localCategories: Category[] = this.loadLocalCategories();
   private localPosts: BlogPost[] = this.loadLocalPosts();
@@ -190,6 +200,7 @@ export class BlogService {
 
   async loadSiteSettings(): Promise<SiteVisualSettings> {
     if (this.supabase.client) {
+      const versionBefore = this.homeSlotsMutationVersion;
       try {
         const { data, error } = await this.supabase.client
           .from('site_settings')
@@ -198,7 +209,17 @@ export class BlogService {
           .maybeSingle();
         if (!error && data) {
           this.supabase.reportConnected();
-          this.syncHomeSlotsFromRawSettings(data as Record<string, unknown>);
+          const raw = data as Record<string, unknown>;
+          const hasRemoteSlots = this.hasRemoteHomeSlotsInRaw(raw);
+          this._hasRemoteHomeSlots.set(hasRemoteSlots);
+          if (
+            hasRemoteSlots &&
+            this.homeSlotsPendingWrites === 0 &&
+            this.homeSlotsMutationVersion === versionBefore &&
+            !this._homeSlotsDirty()
+          ) {
+            this.syncHomeSlotsFromRawSettings(raw);
+          }
           const merged = this.normalizeSiteSettings(data as Partial<SiteVisualSettings>);
           this._siteSettings.set(merged);
           this.applyThemeTokens(merged);
@@ -234,12 +255,21 @@ export class BlogService {
       if (error) {
         return { ok: false, error: error.message };
       }
+      this._hasRemoteHomeSlots.set(true);
+      this._homeSlotsDirty.set(false);
     }
 
     this._siteSettings.set(clean);
     this.saveLocalSettings(clean);
     this.applyThemeTokens(clean);
     return { ok: true };
+  }
+
+  private hasRemoteHomeSlotsInRaw(raw: Record<string, unknown>): boolean {
+    const rawBody = raw?.['monthly_intro_body'];
+    if (!rawBody || Array.isArray(rawBody) || typeof rawBody !== 'object') return false;
+    const slots = (rawBody as { home_slots?: unknown }).home_slots;
+    return Boolean(slots && typeof slots === 'object');
   }
 
   private buildMonthlyIntroPayload(columns: string[]): {
@@ -250,12 +280,21 @@ export class BlogService {
       evidence_post_ids: string[];
     };
   } {
+    const heroId = this._heroPostId();
+    const rawSecId = this._heroSecondaryPostId();
+    const secId = rawSecId && rawSecId !== heroId ? rawSecId : null;
+    const evIds = Array.from(
+      new Set(
+        this._evidencePostIds().filter((id) => Boolean(id) && id !== heroId && id !== secId),
+      ),
+    ).slice(0, 2);
+
     return {
       columns: Array.isArray(columns) ? columns : [...DEFAULT_SITE_SETTINGS.monthly_intro_body],
       home_slots: {
-        hero_post_id: this._heroPostId(),
-        hero_secondary_post_id: this._heroSecondaryPostId(),
-        evidence_post_ids: this._evidencePostIds().slice(0, 2),
+        hero_post_id: heroId,
+        hero_secondary_post_id: secId,
+        evidence_post_ids: evIds,
       },
     };
   }
@@ -273,7 +312,10 @@ export class BlogService {
     };
 
     if ('hero_post_id' in s) {
-      const heroId = typeof s.hero_post_id === 'string' && s.hero_post_id.trim() ? s.hero_post_id.trim() : null;
+      const heroId =
+        typeof s.hero_post_id === 'string' && s.hero_post_id.trim()
+          ? s.hero_post_id.trim()
+          : null;
       this._heroPostId.set(heroId);
       this.writeStoredKey(HERO_POST_ID_KEY, heroId);
     }
@@ -286,15 +328,54 @@ export class BlogService {
       this.writeStoredKey(HERO_SECONDARY_POST_ID_KEY, secId);
     }
     if (Array.isArray(s.evidence_post_ids)) {
-      const evIds = s.evidence_post_ids
-        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
-        .slice(0, 2);
+      const evIds = Array.from(
+        new Set(
+          s.evidence_post_ids
+            .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+            .map((v) => v.trim()),
+        ),
+      ).slice(0, 2);
       this._evidencePostIds.set(evIds);
       this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, evIds);
     }
   }
 
-  private async persistHomeSlotsToSupabase(): Promise<{ ok: boolean; error?: string }> {
+  async waitForPendingHomeSlotsWrites(): Promise<void> {
+    try {
+      await this.homeSlotsWriteChain;
+    } catch {
+      // ignore
+    }
+  }
+
+  async syncHomeSlotsToSupabase(): Promise<{ ok: boolean; error?: string }> {
+    const res = await this.persistHomeSlotsToSupabase();
+    if (res.ok) {
+      this._catalogRevision.update((v) => v + 1);
+    }
+    return res;
+  }
+
+  private persistHomeSlotsToSupabase(): Promise<{ ok: boolean; error?: string }> {
+    if (!this.supabase.client) {
+      this._homeSlotsDirty.set(false);
+      return Promise.resolve({ ok: true });
+    }
+
+    // Serializar escrituras para que clics rápidos en Hero, Secundaria y Evidencia 1/2
+    // nunca se sobrescriban fuera de orden en Supabase.
+    this.homeSlotsPendingWrites += 1;
+    const queued = this.homeSlotsWriteChain
+      .catch(() => ({ ok: false }))
+      .then(() => this.executePersistHomeSlotsToSupabase())
+      .finally(() => {
+        this.homeSlotsPendingWrites = Math.max(0, this.homeSlotsPendingWrites - 1);
+      });
+    this.homeSlotsWriteChain = queued;
+    return queued;
+  }
+
+  private async executePersistHomeSlotsToSupabase(): Promise<{ ok: boolean; error?: string }> {
     if (!this.supabase.client) return { ok: true };
     try {
       const payload = this.buildMonthlyIntroPayload(this._siteSettings().monthly_intro_body);
@@ -305,10 +386,11 @@ export class BlogService {
           updated_at: new Date().toISOString(),
         })
         .eq('id', 'default')
-        .select('id')
+        .select('id, monthly_intro_body')
         .maybeSingle();
 
       if (error) {
+        this._homeSlotsDirty.set(true);
         return { ok: false, error: error.message };
       }
 
@@ -322,22 +404,28 @@ export class BlogService {
             monthly_intro_body: payload,
             updated_at: new Date().toISOString(),
           })
-          .select('id')
+          .select('id, monthly_intro_body')
           .maybeSingle();
 
         if (upsertErr) {
+          this._homeSlotsDirty.set(true);
           return { ok: false, error: upsertErr.message };
         }
         if (!upserted) {
+          this._homeSlotsDirty.set(true);
           return {
             ok: false,
-            error: 'No se pudo actualizar site_settings (verifica que tu usuario tenga rol admin).',
+            error:
+              'No se pudo actualizar site_settings en Supabase (verifica que tu sesión siga activa con rol admin).',
           };
         }
       }
 
+      this._hasRemoteHomeSlots.set(true);
+      this._homeSlotsDirty.set(false);
       return { ok: true };
     } catch (err: any) {
+      this._homeSlotsDirty.set(true);
       return { ok: false, error: err?.message || 'No se pudo guardar la selección de portada.' };
     }
   }
@@ -348,6 +436,8 @@ export class BlogService {
    */
   async setHeroPostId(postId: string | null): Promise<{ ok: boolean; error?: string }> {
     const cleanId = postId?.trim() || null;
+    this.homeSlotsMutationVersion += 1;
+    this._homeSlotsDirty.set(true);
     this._heroPostId.set(cleanId);
     this.writeStoredKey(HERO_POST_ID_KEY, cleanId);
     if (cleanId && this._heroSecondaryPostId() === cleanId) {
@@ -359,8 +449,9 @@ export class BlogService {
       this._evidencePostIds.set(nextEv);
       this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, nextEv);
     }
+    const saved = await this.persistHomeSlotsToSupabase();
     this._catalogRevision.update((v) => v + 1);
-    return this.persistHomeSlotsToSupabase();
+    return saved;
   }
 
   /**
@@ -368,6 +459,8 @@ export class BlogService {
    */
   async setHeroSecondaryPostId(postId: string | null): Promise<{ ok: boolean; error?: string }> {
     const cleanId = postId?.trim() || null;
+    this.homeSlotsMutationVersion += 1;
+    this._homeSlotsDirty.set(true);
     this._heroSecondaryPostId.set(cleanId);
     this.writeStoredKey(HERO_SECONDARY_POST_ID_KEY, cleanId);
     if (cleanId && this._heroPostId() === cleanId) {
@@ -379,8 +472,9 @@ export class BlogService {
       this._evidencePostIds.set(nextEv);
       this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, nextEv);
     }
+    const saved = await this.persistHomeSlotsToSupabase();
     this._catalogRevision.update((v) => v + 1);
-    return this.persistHomeSlotsToSupabase();
+    return saved;
   }
 
   /**
@@ -406,6 +500,9 @@ export class BlogService {
       selected = true;
     }
 
+    this.homeSlotsMutationVersion += 1;
+    this._homeSlotsDirty.set(true);
+
     if (selected) {
       if (this._heroPostId() === cleanId) {
         this._heroPostId.set(null);
@@ -419,17 +516,20 @@ export class BlogService {
 
     this._evidencePostIds.set(next);
     this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, next);
-    this._catalogRevision.update((v) => v + 1);
     const saved = await this.persistHomeSlotsToSupabase();
+    this._catalogRevision.update((v) => v + 1);
     return { selected, ids: next, ...saved };
   }
 
   async removeEvidencePostId(postId: string): Promise<{ ok: boolean; error?: string }> {
     const next = this._evidencePostIds().filter((id) => id !== postId);
+    this.homeSlotsMutationVersion += 1;
+    this._homeSlotsDirty.set(true);
     this._evidencePostIds.set(next);
     this.writeStoredIdList(EVIDENCE_POST_IDS_KEY, next);
+    const saved = await this.persistHomeSlotsToSupabase();
     this._catalogRevision.update((v) => v + 1);
-    return this.persistHomeSlotsToSupabase();
+    return saved;
   }
 
   /**
@@ -453,8 +553,13 @@ export class BlogService {
           );
           return ids.map((id) => byId.get(id)).filter((p): p is BlogPost => Boolean(p));
         }
-      } catch {
-        // Fallback local
+        if (error) {
+          console.warn('[BlogService] Error cargando Evidencias 1 y 2:', error.message);
+        }
+        return [];
+      } catch (err: any) {
+        console.warn('[BlogService] Excepción cargando Evidencias 1 y 2:', err?.message ?? err);
+        return [];
       }
     }
 
@@ -538,8 +643,13 @@ export class BlogService {
           this.supabase.reportConnected();
           return this.mapSupabasePost(data as unknown as SupabasePostRow);
         }
-      } catch {
-        // Fallback local
+        if (error) {
+          console.warn('[BlogService] Error cargando entrada de portada:', error.message);
+        }
+        return null;
+      } catch (err: any) {
+        console.warn('[BlogService] Excepción cargando entrada de portada:', err?.message ?? err);
+        return null;
       }
     }
 
