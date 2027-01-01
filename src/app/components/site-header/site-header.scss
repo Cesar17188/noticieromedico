@@ -121,11 +121,11 @@
 }
 
 .header-shell {
-  padding-top: 22px;
-  padding-bottom: 16px;
+  padding-top: 10px;
+  padding-bottom: 14px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .header-top-row {
@@ -133,14 +133,15 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px 24px;
+  gap: 12px 24px;
 }
 
 .header-left-col {
-  flex: 1 1 420px;
+  flex: 1 1 520px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
+  padding: 0;
 }
 
 /* Botón y franja desplegable de suscripción (ubicado debajo de Administrador) */
@@ -333,7 +334,25 @@
 .brand-lockup {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.brand-logo-img {
+  display: block;
+  height: clamp(111px, 10.5vw, 156px);
+  width: auto;
+  max-width: min(840px, 100%);
+  padding: 0;
+  margin: 0;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.is-admin-header .brand-logo-img {
+  height: clamp(90px, 7.5vw, 114px);
+  max-width: min(660px, 100%);
 }
 
 .brand-wordmark {
@@ -351,11 +370,14 @@
 
 .brand-subtitle {
   font-family: var(--nm-font-sans);
-  font-size: 12.5px;
+  font-size: clamp(10.5px, 1.15vw, 13px);
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.25;
   letter-spacing: 0.1px;
   color: var(--nm-text-muted);
+  white-space: nowrap;
+  margin: 0;
+  padding: 0;
 }
 
 .brand-edition {
@@ -365,6 +387,8 @@
   line-height: 16px;
   letter-spacing: 0.2px;
   color: var(--nm-blue);
+  margin: 2px 0 0;
+  padding: 0;
 }
 
 .header-controls {
@@ -711,6 +735,15 @@
 }
 
 @media (max-width: 820px) {
+  .brand-logo-img {
+    height: clamp(86px, 20vw, 114px);
+    max-width: 100%;
+  }
+
+  .brand-subtitle {
+    font-size: clamp(9.5px, 2.55vw, 12px);
+  }
+
   .brand-wordmark {
     font-size: 28px;
   }
