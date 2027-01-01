@@ -8,6 +8,13 @@ import { SupabaseService } from './supabase.service';
 const VISITOR_ID_KEY = 'nm_visitor_id_v1';
 const SESSION_ID_KEY = 'nm_session_id_v1';
 const HEARTBEAT_INTERVAL_MS = 20_000;
+const GA_MEASUREMENT_ID = 'G-VE0MVNSYPV';
+
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) => void;
+  }
+}
 
 @Injectable({
   providedIn: 'root',
@@ -20,6 +27,7 @@ export class AnalyticsService {
   private initialized = false;
   private activeVisitId: string | null = null;
   private activePath = '';
+  private lastGaTrackedUrl = '';
   private accumulatedActiveMs = 0;
   private visibleSinceMs: number | null = null;
   private lastFlushedSeconds = -1;
@@ -61,7 +69,9 @@ export class AnalyticsService {
    * y tiempo real promedio de lectura).
    */
   async trackPostVisit(path: string, postId: string): Promise<string | null> {
-    return this.startVisit(this.normalizePath(path), postId);
+    const cleanPath = this.normalizePath(path);
+    this.sendGoogleAnalyticsPageView(cleanPath);
+    return this.startVisit(cleanPath, postId);
   }
 
   /**
@@ -85,17 +95,38 @@ export class AnalyticsService {
       return;
     }
 
-    // Las entradas de artículo se registran desde PostDetailComponent con su post_id real
+    // Las entradas de artículo se registran desde PostDetailComponent con su post_id y título real
     if (path.startsWith('/post/')) {
       this.endCurrentVisit();
       return;
     }
+
+    // Esperar un ciclo breve para que el componente actualice document.title antes de enviar a GA4
+    setTimeout(() => {
+      this.sendGoogleAnalyticsPageView(path);
+    }, 80);
 
     if (path === this.activePath && this.activeVisitId) {
       return;
     }
 
     void this.startVisit(path, null);
+  }
+
+  private sendGoogleAnalyticsPageView(path: string): void {
+    if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;
+    if (path.startsWith('/admin')) return;
+
+    const fullLocation = window.location.href;
+    if (this.lastGaTrackedUrl === fullLocation) return;
+    this.lastGaTrackedUrl = fullLocation;
+
+    window.gtag('event', 'page_view', {
+      send_to: GA_MEASUREMENT_ID,
+      page_path: path,
+      page_location: fullLocation,
+      page_title: this.document.title || 'Noticiero Médico Ecuador',
+    });
   }
 
   private async startVisit(path: string, postId: string | null): Promise<string | null> {
