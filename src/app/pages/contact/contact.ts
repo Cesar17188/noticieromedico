@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Title } from '@angular/platform-browser';
 import { BlogService } from '../../services/blog.service';
+import { SITE_CANONICAL_ORIGIN, SeoService } from '../../services/seo.service';
 
 @Component({
   selector: 'app-contact',
@@ -12,7 +12,7 @@ import { BlogService } from '../../services/blog.service';
 })
 export class ContactComponent implements OnInit {
   private readonly blogService = inject(BlogService);
-  private readonly titleService = inject(Title);
+  private readonly seo = inject(SeoService);
 
   protected readonly name = signal('');
   protected readonly email = signal('');
@@ -22,7 +22,40 @@ export class ContactComponent implements OnInit {
   protected readonly feedback = signal<{ ok: boolean; message: string } | null>(null);
 
   ngOnInit(): void {
-    this.titleService.setTitle('Contacto | Noticiero Médico Ecuador');
+    const title = 'Contacto | Noticiero Médico Ecuador';
+    const description =
+      'Comunícate con el equipo editorial de Noticiero Médico Ecuador para enviar aportes científicos, notas de prensa o consultas institucionales.';
+    const url = this.seo.buildCanonicalUrl('/contacto');
+
+    this.seo.setPageMeta({
+      title,
+      description,
+      path: '/contacto',
+      jsonLd: [
+        this.seo.buildOrganizationRef(),
+        this.seo.buildWebSiteRef(),
+        {
+          '@type': 'ContactPage',
+          '@id': `${url}#webpage`,
+          url,
+          name: title,
+          description,
+          inLanguage: 'es-EC',
+          isPartOf: { '@id': `${SITE_CANONICAL_ORIGIN}/#website` },
+          mainEntity: {
+            '@type': 'ContactPoint',
+            contactType: 'editorial',
+            email: 'noticieromedico@gmail.com',
+            areaServed: 'EC',
+            availableLanguage: ['Spanish'],
+          },
+        },
+        this.seo.buildBreadcrumbSchema([
+          { name: 'Portada', path: '/' },
+          { name: 'Contacto', path: '/contacto' },
+        ]),
+      ],
+    });
   }
 
   protected async onSubmit(): Promise<void> {

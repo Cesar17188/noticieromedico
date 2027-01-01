@@ -1,5 +1,4 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
 import { SmartImageDirective } from '../../directives/smart-image.directive';
@@ -7,6 +6,7 @@ import { BlogPost, Category } from '../../models/blog.models';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
+import { SITE_DEFAULT_DESCRIPTION, SeoService } from '../../services/seo.service';
 import {
   SectionTheme,
   SplitSectionTitle,
@@ -35,7 +35,7 @@ interface HomeSectionShowcase {
 })
 export class HomeComponent {
   private readonly blogService = inject(BlogService);
-  private readonly titleService = inject(Title);
+  private readonly seo = inject(SeoService);
 
   protected readonly settings = this.blogService.siteSettings;
   protected readonly loading = signal(true);
@@ -44,7 +44,7 @@ export class HomeComponent {
   protected readonly officialSocialLinks = {
     linkedin: 'https://www.linkedin.com/company/noticiero-m%C3%A9dico-ecuador/posts/?viewAsMember=true',
     facebook: 'https://www.facebook.com/NoticieroMedico?locale=es_LA',
-    instagram: 'https://www.instagram.com',
+    instagram: 'https://www.instagram.com/noticieromedico_ec/',
     email: 'mailto:noticieromedico@gmail.com',
   };
   protected readonly latestPosts = signal<BlogPost[]>([]);
@@ -89,7 +89,34 @@ export class HomeComponent {
   constructor() {
     effect(() => {
       const s = this.settings();
-      this.titleService.setTitle(`${s.site_name} | ${s.tagline}`);
+      const lead = this.heroPost();
+      const spot = this.spotlightPost();
+      const sectionPosts = this.homeSections().flatMap((sec) => sec.posts.slice(0, 2));
+      const featuredList = [lead, spot, ...sectionPosts].filter((p): p is BlogPost => Boolean(p));
+      const uniqueFeatured: BlogPost[] = [];
+      const seen = new Set<string>();
+      for (const p of featuredList) {
+        if (!seen.has(p.id)) {
+          seen.add(p.id);
+          uniqueFeatured.push(p);
+        }
+      }
+
+      this.seo.setPageMeta({
+        title: `${s.site_name} | ${s.tagline}`,
+        description: SITE_DEFAULT_DESCRIPTION,
+        path: '/',
+        image: lead?.cover_image_url,
+        imageAlt: s.site_name,
+        type: 'website',
+        jsonLd: this.seo.buildCollectionPageSchema({
+          name: `${s.site_name} | ${s.tagline}`,
+          description: SITE_DEFAULT_DESCRIPTION,
+          path: '/',
+          posts: uniqueFeatured.slice(0, 12),
+          breadcrumbs: [{ name: 'Portada', path: '/' }],
+        }),
+      });
     });
 
     effect(() => {

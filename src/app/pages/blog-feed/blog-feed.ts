@@ -1,6 +1,5 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
@@ -10,6 +9,7 @@ import { ArchivePeriod, BlogPost, Category } from '../../models/blog.models';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
+import { SITE_DEFAULT_DESCRIPTION, SeoService } from '../../services/seo.service';
 import {
   SectionTheme,
   SplitSectionTitle,
@@ -69,7 +69,7 @@ export class BlogFeedComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly blogService = inject(BlogService);
-  private readonly titleService = inject(Title);
+  private readonly seo = inject(SeoService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly posts = signal<BlogPost[]>([]);
@@ -455,6 +455,8 @@ export class BlogFeedComponent implements OnInit {
     this.totalPosts.set(page.total);
     this.loading.set(false);
 
+    const visiblePosts = this.orderedPosts().slice(0, 12);
+
     if (opts.categorySlug) {
       const cats =
         this.categories().length > 0 ? this.categories() : await this.blogService.getCategories();
@@ -464,22 +466,121 @@ export class BlogFeedComponent implements OnInit {
         : opts.categorySlug === 'especiales'
           ? 'Especiales'
           : opts.categorySlug;
-      this.titleService.setTitle(`${label} | Contenido · Noticiero Médico Ecuador`);
+      const catTitle =
+        matched?.seo_title?.trim() || `${label} | Contenido · Noticiero Médico Ecuador`;
+      const catDesc =
+        matched?.seo_description?.trim() ||
+        matched?.description?.trim() ||
+        `Artículos, noticias clínicas y publicaciones de la sección ${label} en Noticiero Médico Ecuador.`;
+      const catPath = `/contenido/categories/${encodeURIComponent(opts.categorySlug)}`;
+
+      this.seo.setPageMeta({
+        title: catTitle,
+        description: catDesc,
+        path: catPath,
+        image: visiblePosts[0]?.cover_image_url,
+        jsonLd: this.seo.buildCollectionPageSchema({
+          name: label,
+          description: catDesc,
+          path: catPath,
+          category: matched,
+          posts: visiblePosts,
+          breadcrumbs: [
+            { name: 'Portada', path: '/' },
+            { name: 'Contenido', path: '/contenido' },
+            { name: label, path: catPath },
+          ],
+        }),
+      });
     } else if (opts.tag) {
-      this.titleService.setTitle(`Etiqueta: ${opts.tag} | Noticiero Médico Ecuador`);
+      const tagTitle = `Etiqueta: ${opts.tag} | Noticiero Médico Ecuador`;
+      const tagDesc = `Publicaciones médicas relacionadas con la etiqueta ${opts.tag} en Noticiero Médico Ecuador.`;
+      const tagPath = `/contenido/tags/${encodeURIComponent(opts.tag)}`;
+      this.seo.setPageMeta({
+        title: tagTitle,
+        description: tagDesc,
+        path: tagPath,
+        image: visiblePosts[0]?.cover_image_url,
+        jsonLd: this.seo.buildCollectionPageSchema({
+          name: `Etiqueta: ${opts.tag}`,
+          description: tagDesc,
+          path: tagPath,
+          posts: visiblePosts,
+          breadcrumbs: [
+            { name: 'Portada', path: '/' },
+            { name: 'Contenido', path: '/contenido' },
+            { name: `#${opts.tag}`, path: tagPath },
+          ],
+        }),
+      });
     } else if (opts.query) {
-      this.titleService.setTitle(`Resultados para "${opts.query}" | Noticiero Médico Ecuador`);
+      this.seo.setPageMeta({
+        title: `Resultados para "${opts.query}" | Noticiero Médico Ecuador`,
+        description: `Resultados de búsqueda para "${opts.query}" en Noticiero Médico Ecuador.`,
+        path: '/contenido',
+        noIndex: true,
+        noFollow: false,
+      });
     } else if (opts.currentEdition && effectiveYear && effectiveMonth) {
-      this.titleService.setTitle(
-        `Edición Actual (${MONTH_NAMES_ES[effectiveMonth - 1]} ${effectiveYear}) | Noticiero Médico Ecuador`,
-      );
+      const edTitle = `Edición Actual (${MONTH_NAMES_ES[effectiveMonth - 1]} ${effectiveYear}) | Noticiero Médico Ecuador`;
+      this.seo.setPageMeta({
+        title: edTitle,
+        description: SITE_DEFAULT_DESCRIPTION,
+        path: '/contenido',
+        image: visiblePosts[0]?.cover_image_url,
+        jsonLd: this.seo.buildCollectionPageSchema({
+          name: edTitle,
+          description: SITE_DEFAULT_DESCRIPTION,
+          path: '/contenido',
+          posts: visiblePosts,
+          breadcrumbs: [
+            { name: 'Portada', path: '/' },
+            { name: 'Ediciones Anteriores', path: '/contenido' },
+          ],
+        }),
+      });
     } else if (effectiveYear) {
       const periodSuffix = effectiveMonth
         ? `${MONTH_NAMES_ES[effectiveMonth - 1]} ${effectiveYear}`
         : `${effectiveYear}`;
-      this.titleService.setTitle(`Histórico ${periodSuffix} | Noticiero Médico Ecuador`);
+      const archTitle = `Histórico ${periodSuffix} | Noticiero Médico Ecuador`;
+      const archDesc = `Archivo editorial de publicaciones médicas de ${periodSuffix} en Noticiero Médico Ecuador.`;
+      this.seo.setPageMeta({
+        title: archTitle,
+        description: archDesc,
+        path: '/contenido',
+        image: visiblePosts[0]?.cover_image_url,
+        jsonLd: this.seo.buildCollectionPageSchema({
+          name: archTitle,
+          description: archDesc,
+          path: '/contenido',
+          posts: visiblePosts,
+          breadcrumbs: [
+            { name: 'Portada', path: '/' },
+            { name: 'Ediciones Anteriores', path: '/contenido' },
+          ],
+        }),
+      });
     } else {
-      this.titleService.setTitle('Ediciones Anteriores | Noticiero Médico Ecuador');
+      const defaultTitle = 'Ediciones Anteriores | Noticiero Médico Ecuador';
+      const defaultDesc =
+        'Explora todas las ediciones anteriores, secciones médicas y archivo histórico por mes y año de Noticiero Médico Ecuador.';
+      this.seo.setPageMeta({
+        title: defaultTitle,
+        description: defaultDesc,
+        path: '/contenido',
+        image: visiblePosts[0]?.cover_image_url,
+        jsonLd: this.seo.buildCollectionPageSchema({
+          name: 'Ediciones Anteriores',
+          description: defaultDesc,
+          path: '/contenido',
+          posts: visiblePosts,
+          breadcrumbs: [
+            { name: 'Portada', path: '/' },
+            { name: 'Ediciones Anteriores', path: '/contenido' },
+          ],
+        }),
+      });
     }
   }
 

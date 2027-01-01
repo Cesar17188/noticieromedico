@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeHtml, Title } from '@angular/platform-browser';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { RichTextEditorComponent } from '../../components/rich-text-editor/rich-text-editor';
 import {
@@ -28,6 +28,7 @@ import {
   SuggestedImage,
   SuggestedImageService,
 } from '../../services/suggested-image.service';
+import { SeoService } from '../../services/seo.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { formatArticleContentHtml } from '../../utils/article-format.util';
 import {
@@ -60,7 +61,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   private readonly blogService = inject(BlogService);
   private readonly docImportService = inject(DocumentImportService);
   private readonly suggestedImageService = inject(SuggestedImageService);
-  private readonly titleService = inject(Title);
+  private readonly seo = inject(SeoService);
   private readonly route = inject(ActivatedRoute);
   private readonly sanitizer = inject(DomSanitizer);
 
@@ -372,7 +373,12 @@ export class AdminComponent implements OnInit, OnDestroy {
   protected readonly heroFeedback = signal<{ ok: boolean; message: string } | null>(null);
 
   async ngOnInit(): Promise<void> {
-    this.titleService.setTitle('Módulo de Administrador | Noticiero Médico Ecuador');
+    this.seo.setPageMeta({
+      title: 'Módulo de Administrador | Noticiero Médico Ecuador',
+      path: '/admin',
+      noIndex: true,
+      noFollow: true,
+    });
     await this.supabase.ready;
     await this.refreshAll();
     this.startDashboardRealtime();

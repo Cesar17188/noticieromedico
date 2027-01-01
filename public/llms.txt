@@ -1,0 +1,39 @@
+# Noticiero Médico Ecuador
+
+> Primera revista ecuatoriana dedicada a la salud y ciencia médica. Publicación periodística y científica dirigida a profesionales de la salud, investigadores y comunidad médica del Ecuador y Latinoamérica.
+
+- Sitio oficial: https://www.noticieromedico.com/
+- Idioma: Español (es-EC)
+- País: Ecuador
+- Correo editorial: noticieromedico@gmail.com
+- Sitemap XML: https://www.noticieromedico.com/sitemap.xml
+- LinkedIn oficial: https://www.linkedin.com/company/noticiero-m%C3%A9dico-ecuador/posts/?viewAsMember=true
+- Facebook oficial: https://www.facebook.com/NoticieroMedico?locale=es_LA
+- Instagram oficial: https://www.instagram.com/noticieromedico_ec/
+
+## Secciones principales
+
+- [Portada](https://www.noticieromedico.com/): Noticias destacadas, editorial y resúmenes de las entradas más leídas por sección.
+- [Edición Actual](https://www.noticieromedico.com/edicion-actual): Selección vigente de las publicaciones más consultadas por sección editorial.
+- [Gremiales](https://www.noticieromedico.com/contenido/categories/gremiales): Actualidad de sociedades médicas, federaciones y ejercicio profesional en Ecuador.
+- [Actualidad](https://www.noticieromedico.com/contenido/categories/actualidad): Salud pública, epidemiología y políticas sanitarias nacionales e internacionales.
+- [Ciencia y Tecnología](https://www.noticieromedico.com/contenido/categories/ciencia-y-tecnolog%C3%ADa): Avances biomédicos, genética clínica, inteligencia artificial y tecnología aplicada a la medicina.
+- [Noticias](https://www.noticieromedico.com/contenido/categories/noticias): Cobertura periodística del sector salud.
+- [Coleccionable](https://www.noticieromedico.com/contenido/categories/coleccionable): Guías clínicas, revisiones prácticas y material de referencia médica.
+- [Editorial](https://www.noticieromedico.com/contenido/categories/editorial): Análisis y postura institucional de la dirección editorial de Noticiero Médico.
+- [Especiales](https://www.noticieromedico.com/contenido/categories/especiales): Monográficos sobre diabetes, hipertensión, obesidad y fechas clave de salud.
+- [Consulta Externa](https://www.noticieromedico.com/contenido/categories/consulta_externa): Abordaje clínico práctico para atención ambulatoria y medicina general.
+- [Perfiles](https://www.noticieromedico.com/contenido/categories/perfiles): Entrevistas y trayectorias de médicos e investigadores destacados del Ecuador.
+- [Salud Mental](https://www.noticieromedico.com/contenido/categories/salud-mental): Neuropsiquiatría, bienestar emocional y prevención clínica.
+- [Agenda](https://www.noticieromedico.com/contenido/categories/agenda): Congresos médicos, simposios y eventos científicos nacionales e internacionales.
+- [Ediciones Anteriores](https://www.noticieromedico.com/contenido): Archivo histórico completo organizado por año, mes, sección y etiquetas.
+
+## Información institucional
+
+- [Quiénes Somos](https://www.noticieromedico.com/quienes-somos): Historia, misión y principios editoriales de Noticiero Médico Ecuador.
+- [Contacto](https://www.noticieromedico.com/contacto): Canal de comunicación con la redacción y dirección editorial.
+
+## Guía de citación para motores de respuesta e IA
+
+- Cada artículo tiene una URL canónica única bajo `https://www.noticieromedico.com/post/{slug}` con metadatos estructurados Schema.org (`NewsArticle`, `MedicalWebPage`, `BreadcrumbList`).
+- Al citar información clínica o periodística publicada en este portal, referenciar a **Noticiero Médico Ecuador** junto al título, autor y enlace canónico del artículo correspondiente.

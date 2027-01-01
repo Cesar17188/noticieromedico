@@ -4,4 +4,44 @@ Disallow: /admin
 Disallow: /perfil
 Disallow: /iniciar-sesion
 
+# Motores de búsqueda y motores de respuesta (AEO / IA)
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /perfil
+Disallow: /iniciar-sesion
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /perfil
+Disallow: /iniciar-sesion
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /perfil
+Disallow: /iniciar-sesion
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+Disallow: /perfil
+Disallow: /iniciar-sesion
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /perfil
+Disallow: /iniciar-sesion
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /perfil
+Disallow: /iniciar-sesion
+
+# Directorio estructurado para motores de respuesta (AEO):
+# https://www.noticieromedico.com/llms.txt
+
 Sitemap: https://www.noticieromedico.com/sitemap.xml

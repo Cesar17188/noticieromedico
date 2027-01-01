@@ -1,5 +1,4 @@
 import { Component, effect, inject, signal } from '@angular/core';
-import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { PostMetaFooterComponent } from '../../components/post-meta-footer/post-meta-footer';
 import { SmartImageDirective } from '../../directives/smart-image.directive';
@@ -7,6 +6,7 @@ import { ArchivePeriod, BlogPost, Category } from '../../models/blog.models';
 import { SentenceCasePipe } from '../../pipes/sentence-case.pipe';
 import { StripHtmlPipe } from '../../pipes/strip-html.pipe';
 import { BlogService } from '../../services/blog.service';
+import { SeoService } from '../../services/seo.service';
 import {
   SectionTheme,
   SplitSectionTitle,
@@ -35,7 +35,7 @@ interface EditionSectionView {
 })
 export class CurrentEditionComponent {
   private readonly blogService = inject(BlogService);
-  private readonly titleService = inject(Title);
+  private readonly seo = inject(SeoService);
 
   protected readonly settings = this.blogService.siteSettings;
   protected readonly loading = signal(true);
@@ -48,7 +48,30 @@ export class CurrentEditionComponent {
       const siteName = this.settings().site_name;
       const latest = this.latestEdition();
       const suffix = latest ? ` (${latest.label})` : '';
-      this.titleService.setTitle(`Edición Actual${suffix} | ${siteName}`);
+      const pageTitle = `Edición Actual${suffix} | ${siteName}`;
+      const description =
+        'Selección vigente con las 3 publicaciones médicas más consultadas del año en cada sección destacada de Noticiero Médico Ecuador.';
+      const posts = [
+        ...(this.spotlightPost() ? [this.spotlightPost()!] : []),
+        ...this.sections().flatMap((sec) => sec.posts.slice(0, 2)),
+      ];
+
+      this.seo.setPageMeta({
+        title: pageTitle,
+        description,
+        path: '/edicion-actual',
+        image: this.spotlightPost()?.cover_image_url,
+        jsonLd: this.seo.buildCollectionPageSchema({
+          name: pageTitle,
+          description,
+          path: '/edicion-actual',
+          posts: posts.slice(0, 12),
+          breadcrumbs: [
+            { name: 'Portada', path: '/' },
+            { name: 'Edición Actual', path: '/edicion-actual' },
+          ],
+        }),
+      });
     });
 
     effect(() => {

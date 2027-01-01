@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
+import { SeoService } from '../../services/seo.service';
 import { SupabaseService } from '../../services/supabase.service';
 
 @Component({
@@ -13,7 +13,7 @@ import { SupabaseService } from '../../services/supabase.service';
 })
 export class ProfileComponent implements OnInit {
   private readonly router = inject(Router);
-  private readonly titleService = inject(Title);
+  private readonly seo = inject(SeoService);
   protected readonly supabase = inject(SupabaseService);
 
   // Modo de acceso (iniciar sesión vs crear cuenta)
@@ -73,11 +73,14 @@ export class ProfileComponent implements OnInit {
 
   private updateTitle(): void {
     const isAuth = this.supabase.isAuthenticated();
-    this.titleService.setTitle(
-      isAuth
+    this.seo.setPageMeta({
+      title: isAuth
         ? 'Perfil de usuario | Noticiero Médico Ecuador'
         : 'Iniciar sesión | Noticiero Médico Ecuador',
-    );
+      path: isAuth ? '/perfil' : '/iniciar-sesion',
+      noIndex: true,
+      noFollow: true,
+    });
   }
 
   protected setAuthMode(mode: 'login' | 'register'): void {

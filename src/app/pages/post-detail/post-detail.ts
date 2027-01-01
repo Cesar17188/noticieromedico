@@ -2,7 +2,7 @@ import { DecimalPipe, DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, Meta, SafeHtml, Title } from '@angular/platform-browser';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BlogCategoryNavComponent } from '../../components/blog-category-nav/blog-category-nav';
 import { PostCardComponent } from '../../components/post-card/post-card';
@@ -18,6 +18,7 @@ import {
 import { StripHtmlPipe, stripHtml } from '../../pipes/strip-html.pipe';
 import { AnalyticsService } from '../../services/analytics.service';
 import { BlogService } from '../../services/blog.service';
+import { SeoService } from '../../services/seo.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { formatArticleContentHtml } from '../../utils/article-format.util';
 import { enhanceProsePersonImages } from '../../utils/person-framing.util';
@@ -61,9 +62,8 @@ export class PostDetailComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly analytics = inject(AnalyticsService);
   private readonly blogService = inject(BlogService);
+  private readonly seo = inject(SeoService);
   protected readonly supabase = inject(SupabaseService);
-  private readonly titleService = inject(Title);
-  private readonly metaService = inject(Meta);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
@@ -180,10 +180,7 @@ export class PostDetailComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.analytics.endCurrentVisit();
-    this.metaService.updateTag({
-      name: 'robots',
-      content: 'index, follow, max-image-preview:large',
-    });
+    this.seo.clearJsonLd();
   }
 
   private async loadPost(slug: string): Promise<void> {
@@ -200,7 +197,12 @@ export class PostDetailComponent implements OnInit, OnDestroy {
       this.post.set(null);
       this.notFound.set(true);
       this.loading.set(false);
-      this.titleService.setTitle(`Entrada no encontrada | ${this.settings().site_name}`);
+      this.seo.setPageMeta({
+        title: `Entrada no encontrada | ${this.settings().site_name}`,
+        path: `/post/${encodeURIComponent(slug)}`,
+        noIndex: true,
+        noFollow: false,
+      });
       return;
     }
 
@@ -315,49 +317,30 @@ export class PostDetailComponent implements OnInit, OnDestroy {
     const siteName = this.settings().site_name;
     const plainTitle = toSpanishSentenceCase(stripHtml(post.title));
     const seoTitle = post.seo_title?.trim() || `${plainTitle} | ${siteName}`;
-    const seoDesc = post.seo_description?.trim() || post.excerpt;
+    const seoDesc = post.seo_description?.trim() || stripHtml(post.excerpt);
     const seoKeywords = post.seo_keywords?.trim() || post.tags.join(', ');
     const rawOgImage = post.seo_og_image_url?.trim() || post.cover_image_url?.trim() || '';
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.noticieromedico.com';
-    const ogImage = rawOgImage
-      ? /^https?:\/\//i.test(rawOgImage)
-        ? rawOgImage
-        : `${origin}${rawOgImage.startsWith('/') ? rawOgImage : `/${rawOgImage}`}`
-      : `${origin}/images/posts/og-hero.jpg`;
-    const shareUrl = this.currentUrl || `${origin}/post/${encodeURIComponent(post.slug)}`;
+    const postPath = `/post/${encodeURIComponent(post.slug)}`;
+    const canonicalUrl = post.seo_canonical_url?.trim()
+      ? this.seo.resolveAbsoluteUrl(post.seo_canonical_url.trim())
+      : this.seo.buildCanonicalUrl(postPath);
 
-    this.titleService.setTitle(seoTitle);
-    this.metaService.updateTag({ name: 'description', content: seoDesc });
-    this.metaService.updateTag({ name: 'keywords', content: seoKeywords });
-    this.metaService.updateTag({
-      name: 'robots',
-      content: post.seo_no_index ? 'noindex, nofollow' : 'index, follow, max-image-preview:large',
+    this.seo.setPageMeta({
+      title: seoTitle,
+      description: seoDesc,
+      keywords: seoKeywords,
+      path: postPath,
+      canonicalUrl,
+      image: rawOgImage,
+      imageAlt: plainTitle,
+      type: 'article',
+      noIndex: Boolean(post.seo_no_index),
+      publishedTime: post.published_at,
+      modifiedTime: post.updated_at || post.published_at,
+      section: hasAssignedCategory(post.category) ? post.category.name : undefined,
+      author: post.author?.full_name,
+      jsonLd: this.seo.buildPostStructuredData(post, canonicalUrl),
     });
-    this.metaService.updateTag({ property: 'og:site_name', content: siteName });
-    this.metaService.updateTag({ property: 'og:url', content: shareUrl });
-    this.metaService.updateTag({ property: 'og:title', content: seoTitle });
-    this.metaService.updateTag({ property: 'og:description', content: seoDesc });
-    this.metaService.updateTag({ property: 'og:type', content: 'article' });
-    this.metaService.updateTag({ property: 'og:image', content: ogImage });
-    this.metaService.updateTag({ property: 'og:image:secure_url', content: ogImage });
-    this.metaService.updateTag({ property: 'og:image:alt', content: plainTitle });
-    this.metaService.updateTag({ name: 'twitter:card', content: 'summary_large_image' });
-    this.metaService.updateTag({ name: 'twitter:title', content: seoTitle });
-    this.metaService.updateTag({ name: 'twitter:description', content: seoDesc });
-    this.metaService.updateTag({ name: 'twitter:image', content: ogImage });
-
-    // URL canónica
-    let canonical = this.document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-    if (post.seo_canonical_url?.trim()) {
-      if (!canonical) {
-        canonical = this.document.createElement('link');
-        canonical.setAttribute('rel', 'canonical');
-        this.document.head.appendChild(canonical);
-      }
-      canonical.setAttribute('href', post.seo_canonical_url.trim());
-    } else if (canonical) {
-      canonical.remove();
-    }
   }
 
   protected isLiked(): boolean {
